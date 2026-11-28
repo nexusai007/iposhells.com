@@ -1,25 +1,43 @@
-RUN AUDIT — 75-SECOND EXECUTIVE OVERVIEW
-Brand asset: public/run-logo.jpg (the supplied Run Audit logo appears in the overview throughout).
-Format: responsive animated web overview at /overview.
-Narration: optional browser-generated voice; on-screen captions are always available.
+RUN AUDIT — 81-SECOND EXECUTIVE COMMERCIAL
+Voice: Chuck Miller — deep, raspy, American.
+Format: 1920 × 1080 MP4, 24 fps, 80.587 seconds.
+Brand: Run Audit. Midnight Navy, Metallic Gold, Emerald Green, and Warm Ivory.
 
-SCENE 1 — THE CHALLENGE (0:00–0:15)
-Automation is accelerating. But are costs, decisions and risks fully visible? Leaders need more than automation. They need clarity about what it costs, what it changes, and whether it stays within control.
+NARRATION
 
-SCENE 2 — ONE CONTROL LAYER (0:15–0:30)
-Run Audit is designed to bring operational performance, financial visibility and automation governance together in one place.
+Automation without accountability is a liability.
 
-SCENE 3 — THE CFO VIEW (0:30–0:45)
-See workflow costs, operational trends, exceptions and recovered capacity. Connect every reported measure to its source and assumptions. Recovered capacity is not automatically a cash saving.
+Run Audit puts you in command of every workflow your operation runs.
 
-SCENE 4 — THE CONTROL VIEW (0:45–1:00)
-Create an accountable record of automated activity, permissions, human approvals, policy checks and exceptions, with evidence ready to review.
+Choose the level of operational control that fits your business.
 
-SCENE 5 — THE OUTCOME (1:00–1:15)
-Give finance, operations, risk and audit teams a shared view of automation performance and accountability. Run Audit. Secure workflows. Verified audit trails.
+Start with Core Ops and Controls at two hundred forty-nine dollars per month. Four essential workflows designed to bring visibility, control, and accountability to your operation.
 
-FINAL CTA
-Calculate your opportunity · Start a 14-day trial
+Move up to Finance, Data and Governance at six hundred ninety-nine dollars per month, expanding your capabilities with powerful data intelligence, financial oversight, and governance controls.
+
+Or take command of everything with the Enterprise Suite, starting at one thousand one hundred ninety-nine dollars per month. All fifteen workflows. One integrated platform.
+
+And here's the advantage: purchasing the full suite individually would cost one thousand four hundred seventy-five dollars per month.
+
+With the Enterprise Suite, you save two hundred seventy-six dollars every month. That's three thousand three hundred twelve dollars a year — approximately nineteen percent less.
+
+Every workflow is designed to deliver measurable results, improve efficiency, and help prove your return on investment.
+
+Calculate your opportunity with the Run Audit ROI calculator.
+
+Start your fourteen-day free trial.
+
+Run Audit. Complete operational control. Measurable performance. Real accountability.
+
+Run your operation with authority.
+
+ON-SCREEN CALLOUTS
+00:13–00:24  Core Ops & Controls — $249/month — Four essential workflows
+00:24–00:35  Finance, Data & Governance — $699/month — Nine integrated workflows
+00:35–00:50  Full Enterprise Suite — From $1,199/month — All fifteen workflows
+00:50–01:01  Full-suite savings — $276 every month — $3,312 per year — 19 percent less
+01:01–01:11  Calculate your opportunity — Run Audit ROI calculator
+01:11–01:20  14-day free trial — Run your operation with authority
 
 DISCLOSURE
-Product vision overview. Visuals are illustrative and do not represent live customer data or imply certifications, customer results, or features not yet released.
+Product overview. Visuals are illustrative and do not represent live customer data or imply certifications, customer results, or features not yet released.
