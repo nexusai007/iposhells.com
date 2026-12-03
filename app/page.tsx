@@ -60,6 +60,37 @@ export default function Home() {
         </div>
       </section>
       <section className="trust-strip" aria-label="Run Audit principles"><span><a href="/roi-calculator">Estimate your ROI</a></span><i /><span><a href="/pricing">View workflow prices</a></span><i /><span>Operational clarity</span><i /><span>Connected systems</span><i /><span>Governed automation</span><i /><span>Measurable outcomes</span></section>
+      <section className="section workforce-stats" id="workforce-stats">
+        <div className="section-heading">
+          <p className="eyebrow">THE COST OF LOST FOCUS</p>
+          <h2>Lost time adds up. The evidence is hard to ignore.</h2>
+          <p>Independent research in the United States and Canada shows how distractions, interruptions, and reduced productivity affect the working day. These figures are context—not a promise that every lost hour can be recovered through automation.</p>
+        </div>
+        <div className="stats-grid">
+          <article className="stat-card">
+            <span className="stat-region">UNITED STATES · 2025 SURVEY</span>
+            <strong>58%</strong>
+            <h3>report losing 30–60 minutes a day</h3>
+            <p>In a survey of 1,127 U.S. workers, 58% said they regularly lose between half an hour and an hour each workday to distractions such as social media, personal email, and online shopping.</p>
+            <a href="https://www.resume-now.com/job-resources/careers/time-wasting-report" target="_blank" rel="noopener noreferrer">Source: Resume Now 2025 Time-Wasting Report ↗</a>
+          </article>
+          <article className="stat-card">
+            <span className="stat-region">MICROSOFT 365 · 2025 TELEMETRY</span>
+            <strong>2 min</strong>
+            <h3>between digital interruptions</h3>
+            <p>Microsoft reports that its most-interrupted 20% of Microsoft 365 users received a meeting, email, or chat interruption about every two minutes during core work hours.</p>
+            <a href="https://www.microsoft.com/en-us/worklab/work-trend-index/breaking-down-infinite-workday" target="_blank" rel="noopener noreferrer">Source: Microsoft Work Trend Index ↗</a>
+          </article>
+          <article className="stat-card">
+            <span className="stat-region">CANADA · 2026 RESEARCH</span>
+            <strong>46 days</strong>
+            <h3>of equivalent work time affected per employee</h3>
+            <p>Manulife Canada's study estimates that health-related absences and reduced productivity together represent the equivalent of 46 working days per employee annually among the organizations surveyed.</p>
+            <a href="https://www.manulife.com/ca/en/about-us/news/mental-fatigue-and-burnout-drive-productivity-losses-equivalent-to-46-working-days-per-employee-manulife-canada-report" target="_blank" rel="noopener noreferrer">Source: Manulife Canada Wellness Report, 2026 ↗</a>
+          </article>
+        </div>
+        <p className="stats-disclaimer">Research notes: U.S. distraction figures are self-reported survey results, not a universal workforce average. Microsoft's two-minute figure applies to the top 20% of users by incoming message volume. Manulife's 46-day estimate includes health-related absence and reduced productivity; it is not a measure of time that automation alone can recover. Study populations and methods differ, so the figures should not be added together.</p>
+      </section>
       <section className="section" id="approach">
         <div className="section-heading"><p className="eyebrow">THE RUNAUDIT APPROACH</p><h2>Find the cost of manual work before adding more headcount.</h2><p>For CEOs and CFOs, the starting point is financial clarity: which processes consume the most employee time, where delays create avoidable cost, and which improvements can be measured. Effective automation begins with understanding the process, the people involved, the data, and the controls it requires.</p></div>
         <div className="three-grid">{workflowAreas.map(item => <article className="info-card" key={item.number}><span className="card-number">{item.number}</span><h3>{item.title}</h3><p>{item.description}</p></article>)}</div>
