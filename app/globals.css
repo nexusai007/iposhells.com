@@ -57,13 +57,13 @@
 .addon-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px;border:1px solid #e7e0d2;border-radius:9px;color:#435168;font-size:.83rem}
 .addon-row strong{white-space:nowrap;color:#a77d28}
 .addon-row small{font-size:.7rem;color:#667085;font-weight:400}
-.trial-offer{background:#101a24;color:#fff;border-color:#c9a34a}
-.trial-offer h2{color:#fff}
-.trial-offer>p:not(.eyebrow){color:#d6dce3}
-.trial-offer .eyebrow{color:#c9a34a}
-.trial-offer .enterprise-value-callout{background:#1b2a36;color:#d6dce3}
-.trial-offer .enterprise-value-callout strong{color:#8bd0ad}
-.trial-offer .pricing-billing-note{color:#c4d0df!important}
+.demo-pilot-offer{background:#101a24;color:#fff;border-color:#c9a34a}
+.demo-pilot-offer h2{color:#fff}
+.demo-pilot-offer>p:not(.eyebrow){color:#d6dce3}
+.demo-pilot-offer .eyebrow{color:#c9a34a}
+.demo-pilot-offer .enterprise-value-callout{background:#1b2a36;color:#d6dce3}
+.demo-pilot-offer .enterprise-value-callout strong{color:#8bd0ad}
+.demo-pilot-offer .pricing-billing-note{color:#c4d0df!important}
 .pricing-faq>div{padding:16px 0;border-top:1px solid #e7e0d2}
 .individual-pricing-section{margin-top:24px}
 @media(max-width:900px){.package-grid{grid-template-columns:1fr 1fr}.addons-grid{grid-template-columns:1fr 1fr}.enterprise-why-grid{grid-template-columns:1fr}}
