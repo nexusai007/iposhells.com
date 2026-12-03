@@ -19,3 +19,52 @@
 .testimonial-company{margin:18px 0 0;padding-top:14px;border-top:1px solid #e7e0d2;color:#087c55;font-size:.85rem;font-weight:800}
 @media(max-width:900px){.client-logo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.client-logo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.testimonial-grid{grid-template-columns:1fr}.brand img{width:150px;height:64px}.site-header{height:auto;min-height:82px;gap:12px;flex-wrap:wrap}.site-header nav{gap:12px}.site-header nav a{font-size:.8rem}}
+
+
+/* Complete subscription package pricing */
+.pricing-page{background:#f6f8fc}
+.pricing-intro{padding-bottom:24px}
+.pricing-billing-note{font-size:.86rem!important;color:#667085!important}
+.package-grid{max-width:1240px;margin:0 auto;padding:20px 24px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.package-card{display:flex;flex-direction:column;padding:26px 24px;background:#fff;border:1px solid #e7e0d2;border-radius:14px;box-shadow:0 10px 35px #10233b08}
+.package-card h2{font-size:1.25rem;color:#101a24;margin:12px 0}
+.package-topline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.package-label{font-size:.72rem;font-weight:800;color:#087c55;letter-spacing:.04em}
+.package-badge{font-size:.68rem;font-weight:800;padding:5px 8px;border-radius:20px;background:#f5f0e5;color:#8c6823}
+.package-description{min-height:76px;color:#667085;font-size:.9rem;line-height:1.55}
+.package-price{font-size:2rem;font-weight:800;color:#a77d28;line-height:1.2}
+.package-price span{font-size:.85rem;font-weight:500;color:#667085}
+.package-annual{font-size:.84rem;color:#435168}
+.package-value{font-size:.78rem;color:#667085;border-top:1px solid #e7e0d2;padding-top:12px}
+.package-workflows{padding-left:19px;margin:10px 0 22px;color:#435168;font-size:.83rem;line-height:1.75}
+.package-card>.button{margin-top:auto}
+.package-featured{border:2px solid #c9a34a;box-shadow:0 16px 42px #10233b12}
+.package-enterprise{background:linear-gradient(180deg,#fffdf8,#fff 48%)}
+.enterprise-value-callout{display:grid;gap:8px;margin:12px 0;padding:15px;border-radius:9px;background:#f5f0e5;color:#435168;font-size:.82rem;line-height:1.55}
+.enterprise-value-callout strong{color:#087c55}
+.enterprise-why,.addons-section,.pricing-faq{max-width:1160px;margin:0 auto 26px;padding:34px;background:#fff;border:1px solid #e7e0d2;border-radius:14px}
+.enterprise-why h2,.addons-heading h2,.pricing-faq h2{color:#101a24;font-size:1.8rem;line-height:1.2;margin:0 0 20px}
+.enterprise-why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.enterprise-why-grid article{padding:18px;border:1px solid #e7e0d2;border-radius:10px}
+.enterprise-why-grid h3,.pricing-faq h3{margin:0 0 8px;color:#101a24;font-size:1rem}
+.enterprise-why-grid p,.enterprise-urgency,.addons-heading p,.pricing-faq p{color:#667085;font-size:.9rem}
+.enterprise-panel{max-width:1160px;margin:0 auto 26px;padding:30px 34px;display:flex;justify-content:space-between;align-items:center;gap:24px;background:#101a24;border-radius:14px;color:#fff}
+.enterprise-panel h2{margin:0 0 8px;color:#fff}
+.enterprise-panel p:not(.eyebrow){max-width:720px;color:#d6dce3}
+.enterprise-panel .eyebrow{color:#c9a34a}
+.addons-heading{margin-bottom:18px}
+.addons-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.addon-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px;border:1px solid #e7e0d2;border-radius:9px;color:#435168;font-size:.83rem}
+.addon-row strong{white-space:nowrap;color:#a77d28}
+.addon-row small{font-size:.7rem;color:#667085;font-weight:400}
+.trial-offer{background:#101a24;color:#fff;border-color:#c9a34a}
+.trial-offer h2{color:#fff}
+.trial-offer>p:not(.eyebrow){color:#d6dce3}
+.trial-offer .eyebrow{color:#c9a34a}
+.trial-offer .enterprise-value-callout{background:#1b2a36;color:#d6dce3}
+.trial-offer .enterprise-value-callout strong{color:#8bd0ad}
+.trial-offer .pricing-billing-note{color:#c4d0df!important}
+.pricing-faq>div{padding:16px 0;border-top:1px solid #e7e0d2}
+.individual-pricing-section{margin-top:24px}
+@media(max-width:900px){.package-grid{grid-template-columns:1fr 1fr}.addons-grid{grid-template-columns:1fr 1fr}.enterprise-why-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.package-grid{grid-template-columns:1fr;padding-left:16px;padding-right:16px}.package-description{min-height:0}.addons-grid{grid-template-columns:1fr}.enterprise-panel{display:block;margin-left:16px;margin-right:16px}.enterprise-panel .button{margin-top:12px}.enterprise-why,.addons-section,.pricing-faq{margin-left:16px;margin-right:16px;padding:22px}.enterprise-why h2,.addons-heading h2,.pricing-faq h2{font-size:1.5rem}}
