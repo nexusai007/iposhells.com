@@ -122,7 +122,7 @@ export default function PricingPage() {
         <a className="button button-primary" href="/roi-calculator">Start with your ROI</a>
       </section>
 
-      <section className="enterprise-why trial-offer">
+      <section className="enterprise-why demo-pilot-offer">
         <p className="eyebrow">CONFIDENCE BEFORE COMMITMENT</p>
         <h2>See Run Audit in action before you choose.</h2>
         <p>Start with the 75-second executive overview, calculate your opportunity, and request a guided demonstration before selecting a paid package.</p>
