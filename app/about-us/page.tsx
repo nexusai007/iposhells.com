@@ -136,7 +136,7 @@ export default function AboutUsPage() {
           <a className="button button-light" href="/overview">Explore Run Audit</a>
           <a className="button button-secondary" href="/roi-calculator">Calculate Your Opportunity</a>
         </div>
-        <p className="about-trial-note">For information about trial access, please review the current Run Audit offering.</p>
+        <p className="about-trial-note">For organizations that want to validate fit before a longer commitment, ask about a scoped 30-day paid pilot.</p>
         <a className="about-pricing-link" href="/pricing">View Run Audit pricing</a>
       </section>
 
