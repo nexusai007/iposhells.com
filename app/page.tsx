@@ -59,6 +59,14 @@ export default function Home() {
           <div className="panel-foot">A clear path from manual effort to measurable improvement.</div>
         </div>
       </section>
+      <section className="section" aria-label="Run Audit full commercial" style={{paddingTop:"28px",paddingBottom:"28px"}}>
+        <div style={{maxWidth:"1200px",margin:"0 auto"}}>
+          <video controls playsInline preload="metadata" style={{display:"block",width:"100%",height:"auto",borderRadius:"16px",background:"#050b16"}}>
+            <source src="/RunAudit_full_commercial_with_user_audio%20(1).mp4" type="video/mp4" />
+            Your browser does not support the video element.
+          </video>
+        </div>
+      </section>
       <section className="trust-strip" aria-label="Run Audit principles"><span><a href="/roi-calculator">Estimate your ROI</a></span><i /><span><a href="/pricing">View workflow prices</a></span><i /><span>Operational clarity</span><i /><span>Connected systems</span><i /><span>Governed automation</span><i /><span>Measurable outcomes</span></section>
       <section className="section workforce-stats" id="workforce-stats">
         <div className="section-heading">
