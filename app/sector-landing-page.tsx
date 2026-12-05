@@ -7,9 +7,9 @@ type SectorPageProps = {
   workflows: [string, string, string][];
   guardrails: [string, string][];
   faqs: [string, string][];
-  roiSnapshot: string;
-  roiAssumptions: string;
-  keywordHeading: string;
+  roiSnapshot?: string;
+  roiAssumptions?: string;
+  keywordHeading?: string;
 };
 
 const marketLinks = [
@@ -49,12 +49,14 @@ export default function SectorLandingPage(props: SectorPageProps) {
         </div>
       </section>
       <section className="section">
-        <div className="section-heading"><p className="eyebrow">WHERE RUN AUDIT CAN HELP</p><h2>{props.keywordHeading}</h2><p>Every organization has its own operating model. Begin with recurring work, clear process ownership, and outcomes that can be measured.</p></div>
+        <div className="section-heading"><p className="eyebrow">WHERE RUN AUDIT CAN HELP</p><h2>{props.keywordHeading ?? "Focus on the workflows that consume time and attention."}</h2><p>Every organization has its own operating model. Begin with recurring work, clear process ownership, and outcomes that can be measured.</p></div>
         <div className="three-grid">{props.workflows.map(([category, title, detail]) => <article className="info-card" key={title}><span className="card-number">{category}</span><h3>{title}</h3><p>{detail}</p></article>)}</div>
       </section>
-      <section className="section" aria-label="Illustrative operational value">
-        <div className="section-heading"><p className="eyebrow">ILLUSTRATIVE ROI SCENARIO</p><h2>{props.roiSnapshot}</h2><p>{props.roiAssumptions}</p><p>Illustrative calculation only—not a customer result, forecast, or guarantee. Recovered employee capacity is not automatically a cash saving; actual results depend on workflow fit, implementation, adoption, and how capacity is used.</p><a className="button button-primary" href="/roi-calculator">Calculate Your Own ROI</a></div>
-      </section>
+      {props.roiSnapshot && props.roiAssumptions ? (
+        <section className="section" aria-label="Illustrative operational value">
+          <div className="section-heading"><p className="eyebrow">ILLUSTRATIVE ROI SCENARIO</p><h2>{props.roiSnapshot}</h2><p>{props.roiAssumptions}</p><p>Illustrative calculation only—not a customer result, forecast, or guarantee. Recovered employee capacity is not automatically a cash saving; actual results depend on workflow fit, implementation, adoption, and how capacity is used.</p><a className="button button-primary" href="/roi-calculator">Calculate Your Own ROI</a></div>
+        </section>
+      ) : null}
       <section className="section section-dark">
         <div className="section-heading"><p className="eyebrow">A CONTROLLED APPROACH</p><h2>Improve the process without losing oversight.</h2><p>Automation should be introduced with clear responsibilities, suitable access, review points, and a way to assess whether the change worked.</p></div>
         <div className="workflow-grid">{props.guardrails.map(([title, detail]) => <article className="workflow-card" key={title}><span>OPERATING PRINCIPLE</span><h3>{title}</h3><p>{detail}</p></article>)}</div>
