@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "School District & School Board Workflow Automation",
+  title: "School District Workflow Automation | Run Audit",
   description: "Assess school board and district administration workflows, recurring reporting, procurement coordination, and administrative workload with Run Audit.",
   alternates: { canonical: "/school-district-automation" }
 };

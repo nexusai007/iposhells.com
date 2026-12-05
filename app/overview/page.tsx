@@ -117,6 +117,29 @@ export default function OverviewPage() {
         <p className="overview-disclaimer">Product vision overview. Visuals are illustrative and do not represent live customer data or imply certifications, customer results, or features not yet released.</p>
       </section>
 
+      <section className="section" aria-labelledby="overview-transcript-title">
+        <div className="section-heading">
+          <p className="eyebrow">RUN AUDIT OVERVIEW · TRANSCRIPT</p>
+          <h2 id="overview-transcript-title">A clearer view of workflow cost, capacity, and accountability.</h2>
+          <p>Automation is accelerating. Leaders need to understand what it costs, what it changes, and whether it stays within control. Run Audit is designed to bring operational performance, financial visibility, and workflow governance into one conversation.</p>
+        </div>
+        <div className="pricing-faq">
+          <div>
+            <h3>Understand the work and its cost</h3>
+            <p>Review workflow costs, operational trends, exceptions, and employee effort. Connect reported measures to their sources and assumptions. Recovered employee capacity is not automatically a cash saving; actual financial outcomes depend on how an organization uses that capacity.</p>
+          </div>
+          <div>
+            <h3>Keep activity accountable</h3>
+            <p>Consider permissions, policy checks, human approvals, exception handling, and records of automated activity. Define what a workflow may do, who is responsible, and when a person must review or intervene.</p>
+          </div>
+          <div>
+            <h3>Measure outcomes over time</h3>
+            <p>Give finance, operations, risk, and audit teams a shared framework for reviewing workflow performance. Establish a baseline, monitor quality and cycle time, and refine processes based on observed results rather than assumed savings.</p>
+          </div>
+        </div>
+        <p className="stats-disclaimer">This overview describes Run Audit’s product vision. Visuals are illustrative and do not represent live customer data, certifications, or features that have not been released.</p>
+      </section>
+
       <section className="overview-cta">
         <div><p className="overview-kicker">SEE THE OPPORTUNITY</p><h2>Make automation more accountable.</h2></div>
         <div className="overview-cta-actions"><a href="/roi-calculator">Calculate your opportunity</a><a href="/roi-calculator">Explore ROI calculator</a></div>
