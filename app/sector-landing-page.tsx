@@ -33,8 +33,9 @@ export default function SectorLandingPage(props: SectorPageProps) {
           <h1>{props.title}</h1>
           <p className="hero-lede">{props.description}</p>
           <div className="hero-actions">
-            <a className="button button-primary" href="/pricing">View Plans &amp; Get Started</a>
-            <a className="button button-secondary" href="/roi-calculator">Calculate Your Opportunity</a>
+            <a className="button button-primary" href="https://buy.stripe.com/4gM5kF9Swd6X2bschnasg00" target="_blank" rel="noopener noreferrer">Subscribe · $1,199/month</a>
+            <a className="button button-secondary" href="https://buy.stripe.com/14A14p4yc9ULcQ6epvasg01" target="_blank" rel="noopener noreferrer">Subscribe · $11,990/year</a>
+            <a className="button button-secondary" href="/pricing">Compare All Plans</a>
           </div>
           <p className="hero-note">Start with your priorities, evaluate the fit, and choose a plan that matches your requirements.</p>
         </div>
@@ -61,7 +62,7 @@ export default function SectorLandingPage(props: SectorPageProps) {
         <div className="section-heading"><p className="eyebrow">COMMON QUESTIONS</p><h2>Before you get started</h2></div>
         <div className="pricing-faq">{props.faqs.map(([question, answer]) => <div key={question}><h3>{question}</h3><p>{answer}</p></div>)}</div>
       </section>
-      <section className="contact-section"><p className="eyebrow">YOUR NEXT STEP</p><h2>See what better workflows could mean for your organization.</h2><p>Review the Run Audit packages, estimate your opportunity, and choose the next step for your team.</p><div className="hero-actions" style={{justifyContent:"center"}}><a className="button button-light" href="/pricing">View Plans &amp; Get Started</a><a className="button button-secondary" href="/overview">Watch the Overview</a></div></section>
+      <section className="contact-section"><p className="eyebrow">YOUR NEXT STEP</p><h2>See what better workflows could mean for your organization.</h2><p>Choose a Full Enterprise Suite subscription now, compare the other plans, or estimate your opportunity.</p><div className="hero-actions" style={{justifyContent:"center"}}><a className="button button-light" href="https://buy.stripe.com/4gM5kF9Swd6X2bschnasg00" target="_blank" rel="noopener noreferrer">Subscribe · $1,199/month</a><a className="button button-secondary" href="https://buy.stripe.com/14A14p4yc9ULcQ6epvasg01" target="_blank" rel="noopener noreferrer">Subscribe · $11,990/year</a><a className="button button-secondary" href="/pricing">Compare Plans</a></div></section>
       <section className="section" aria-label="More Run Audit solutions"><div className="section-heading"><p className="eyebrow">EXPLORE MORE</p><h2>Workflow improvement across every sector.</h2></div><div className="workflow-grid">{marketLinks.map(([href, label]) => <article className="workflow-card" key={href}><h3><a href={href} style={{color:"inherit",textDecoration:"none"}}>{label}</a></h3><p>Explore practical workflow and cost-reduction opportunities.</p></article>)}</div></section>
       <footer className="site-footer"><a className="brand footer-brand" href="/"><img src="/runaudit-logo.webp" alt="Run Audit" width="150" height="64" /></a><p>Workflow audits and governed automation.</p><nav aria-label="Footer navigation"><a href="/">Home</a> · <a href="/roi-calculator">ROI Calculator</a> · <a href="/pricing">Pricing</a> · {marketLinks.map(([href,label], index) => <span key={href}><a href={href}>{label}</a>{index < marketLinks.length - 1 ? " · " : ""}</span>)}</nav><small>© {new Date().getFullYear()} Run Audit. All rights reserved.</small></footer>
     </main>
