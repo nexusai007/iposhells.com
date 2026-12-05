@@ -3,7 +3,7 @@ import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
   title: "Government Workflow Automation & Reporting | Run Audit",
-  description: "Government workflow automation for department administration, reporting, and accountability. Assess manual effort and estimate potential capacity value with Run Audit.",
+  description: "Government workflow automation for reporting, service coordination, and accountability. Estimate administrative capacity value with Run Audit.",
   alternates: { canonical: "/government-workflow-automation" }
 };
 
