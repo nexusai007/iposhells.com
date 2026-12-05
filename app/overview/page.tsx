@@ -174,7 +174,15 @@ export default function OverviewPage() {
         .overview-cta{max-width:1440px;margin:38px auto 0;padding:28px 0;border-top:1px solid #253346;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
         .overview-cta h2{font-size:clamp(25px,3vw,38px);margin:8px 0}
         .overview-cta-actions{display:flex;gap:12px;flex-wrap:wrap}.overview-cta-actions a{padding:13px 18px;border-radius:8px;text-decoration:none;font-weight:700;background:#d9b56c;color:#111b27}.overview-cta-actions a+ a{background:#142337;color:#f4f6fa;border:1px solid #405168}
-        .overview-transcript{max-width:1440px;margin:34px auto 0;padding:30px 0;border-top:1px solid #253346;color:#e8edf3}\n        .overview-transcript h2{font-size:clamp(26px,3vw,40px);margin:10px 0 12px}\n        .overview-transcript-intro{color:#b9c5d2;max-width:850px;line-height:1.6}\n        .overview-transcript-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}\n        .overview-transcript-grid article{border:1px solid #26374a;border-radius:12px;padding:20px;background:#0b1725}\n        .overview-transcript-grid h3{color:#dfb96e;margin:0 0 8px;font-size:16px}\n        .overview-transcript-grid p{color:#c4cfda;line-height:1.6;margin:0}\n        @media(max-width:700px){.overview-transcript-grid{grid-template-columns:1fr}}\n        @keyframes reveal{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+        .overview-transcript{max-width:1440px;margin:34px auto 0;padding:30px 0;border-top:1px solid #253346;color:#e8edf3}
+        .overview-transcript h2{font-size:clamp(26px,3vw,40px);margin:10px 0 12px}
+        .overview-transcript-intro{color:#b9c5d2;max-width:850px;line-height:1.6}
+        .overview-transcript-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}
+        .overview-transcript-grid article{border:1px solid #26374a;border-radius:12px;padding:20px;background:#0b1725}
+        .overview-transcript-grid h3{color:#dfb96e;margin:0 0 8px;font-size:16px}
+        .overview-transcript-grid p{color:#c4cfda;line-height:1.6;margin:0}
+        @media(max-width:700px){.overview-transcript-grid{grid-template-columns:1fr}}
+        @keyframes reveal{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
         @keyframes tagin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
         @keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-24px) scale(1.05)}}
         @media(max-width:700px){.overview-shell{padding:0 16px 32px}.overview-topbar{height:72px}.overview-stage{min-height:640px;padding:54px 24px 100px}.overview-stage-logo{width:94px;height:94px;right:18px;top:18px}.overview-copy{padding-top:110px}.overview-copy h1{font-size:42px;letter-spacing:-1px}.overview-subhead{font-size:20px}.overview-footer-lockup{left:24px;bottom:24px;font-size:9px;gap:8px}.overview-watermark{display:none}.overview-cta-actions{width:100%}.overview-cta-actions a{flex:1;text-align:center}.overview-control-row{align-items:flex-start;flex-direction:column}}
