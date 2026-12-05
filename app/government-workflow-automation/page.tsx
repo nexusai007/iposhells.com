@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "Government Workflow Automation & Administration",
-  description: "Explore government department workflow automation for administration, reporting, service coordination, and accountability with Run Audit.",
+  title: "Government Workflow Automation & Reporting | Run Audit",
+  description: "Government workflow automation for department administration, reporting, and accountability. Assess manual effort and estimate potential capacity value with Run Audit.",
   alternates: { canonical: "/government-workflow-automation" }
 };
 
 export default function GovernmentWorkflowAutomationPage() {
   return <SectorLandingPage
     eyebrow="PUBLIC SECTOR · DEPARTMENT ADMINISTRATION"
-    title="Improve Government Administration, Reporting, and Accountability."
-    description="Government teams manage complex requests, recurring reports, approvals, and information handoffs. Run Audit helps departments assess administrative workflows and identify opportunities to improve visibility, consistency, and operational capacity."
+    title="Government Workflow Automation for Reporting and Accountability"
+    description="Government workflow automation can help departments assess requests, recurring reports, approvals, and information handoffs. Run Audit focuses on administrative visibility, consistency, and accountable processes."
     audience="GOVERNMENT TEAMS"
+    keywordHeading="Government workflow automation for administration and reporting"
+    roiSnapshot="A department could recover an illustrative 480 staff hours per year."
+    roiAssumptions="Example assumptions: 1,200 submissions per quarter × 12 minutes of handling time, with 50% of that handling time reduced. Annualized over four quarters. Validate volumes, process suitability, and service requirements locally."
     outcomes={[
       ["Make processes visible", "Map recurring departmental work, handoffs, queues, and approval steps."],
       ["Improve reporting discipline", "Structure information gathering and routine report preparation for review."],
