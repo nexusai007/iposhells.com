@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "Higher Education Finance & Workflow Automation",
-  description: "Explore university and college workflow automation for finance, procurement, administration, reporting, and operational coordination with Run Audit.",
+  title: "University Workflow Automation for Finance & Operations | Run Audit",
+  description: "University workflow automation for finance, procurement, and administration. Assess manual approvals, reporting, and operational coordination with Run Audit.",
   alternates: { canonical: "/higher-education-workflow-automation" }
 };
 
 export default function HigherEducationWorkflowAutomationPage() {
   return <SectorLandingPage
     eyebrow="HIGHER EDUCATION · UNIVERSITIES & COLLEGES"
-    title="Streamline University Finance, Procurement, and Administration."
-    description="Universities and colleges coordinate complex finance, purchasing, grants administration, departmental reporting, and service workflows. Run Audit helps institutions examine repetitive work and prioritize governed improvements across administrative operations."
+    title="University Workflow Automation for Finance and Administration"
+    description="University workflow automation helps institutions assess finance, purchasing, grants administration, departmental reporting, and service workflows. Run Audit focuses on governed administrative improvements."
     audience="HIGHER EDUCATION"
+    keywordHeading="University workflow automation for finance, procurement, and administration"
+    roiSnapshot="A university could recover an illustrative 1,080 staff hours per year."
+    roiAssumptions="Example assumptions: 600 requests per month × 15 minutes of manual handling × 60% of that time reduced, annualized over 12 months. Validate the request volume and achievable time reduction."
     outcomes={[
       ["See administrative effort", "Map recurring work across central administration and academic departments."],
       ["Improve procurement visibility", "Clarify request stages, documentation, approvals, and handoffs."],
