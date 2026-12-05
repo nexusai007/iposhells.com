@@ -7,6 +7,9 @@ type SectorPageProps = {
   workflows: [string, string, string][];
   guardrails: [string, string][];
   faqs: [string, string][];
+  roiSnapshot: string;
+  roiAssumptions: string;
+  keywordHeading: string;
 };
 
 const marketLinks = [
@@ -33,9 +36,8 @@ export default function SectorLandingPage(props: SectorPageProps) {
           <h1>{props.title}</h1>
           <p className="hero-lede">{props.description}</p>
           <div className="hero-actions">
-            <a className="button button-primary" href="https://buy.stripe.com/4gM5kF9Swd6X2bschnasg00" target="_blank" rel="noopener noreferrer">Subscribe · $1,199/month</a>
-            <a className="button button-secondary" href="https://buy.stripe.com/14A14p4yc9ULcQ6epvasg01" target="_blank" rel="noopener noreferrer">Subscribe · $11,990/year</a>
-            <a className="button button-secondary" href="/pricing">Compare All Plans</a>
+            <a className="button button-primary" href="/roi-calculator">Calculate ROI</a>
+            <a className="button button-secondary" href="/pricing">Compare Plans</a>
           </div>
           <p className="hero-note">Start with your priorities, evaluate the fit, and choose a plan that matches your requirements.</p>
         </div>
@@ -47,8 +49,11 @@ export default function SectorLandingPage(props: SectorPageProps) {
         </div>
       </section>
       <section className="section">
-        <div className="section-heading"><p className="eyebrow">WHERE RUN AUDIT CAN HELP</p><h2>Focus on the workflows that consume time and attention.</h2><p>Every organization has its own operating model. Begin with recurring work, clear process ownership, and outcomes that can be measured.</p></div>
+        <div className="section-heading"><p className="eyebrow">WHERE RUN AUDIT CAN HELP</p><h2>{props.keywordHeading}</h2><p>Every organization has its own operating model. Begin with recurring work, clear process ownership, and outcomes that can be measured.</p></div>
         <div className="three-grid">{props.workflows.map(([category, title, detail]) => <article className="info-card" key={title}><span className="card-number">{category}</span><h3>{title}</h3><p>{detail}</p></article>)}</div>
+      </section>
+      <section className="section" aria-label="Illustrative operational value">
+        <div className="section-heading"><p className="eyebrow">ILLUSTRATIVE ROI SCENARIO</p><h2>{props.roiSnapshot}</h2><p>{props.roiAssumptions}</p><p>Illustrative calculation only—not a customer result, forecast, or guarantee. Recovered employee capacity is not automatically a cash saving; actual results depend on workflow fit, implementation, adoption, and how capacity is used.</p><a className="button button-primary" href="/roi-calculator">Calculate Your Own ROI</a></div>
       </section>
       <section className="section section-dark">
         <div className="section-heading"><p className="eyebrow">A CONTROLLED APPROACH</p><h2>Improve the process without losing oversight.</h2><p>Automation should be introduced with clear responsibilities, suitable access, review points, and a way to assess whether the change worked.</p></div>
@@ -62,7 +67,7 @@ export default function SectorLandingPage(props: SectorPageProps) {
         <div className="section-heading"><p className="eyebrow">COMMON QUESTIONS</p><h2>Before you get started</h2></div>
         <div className="pricing-faq">{props.faqs.map(([question, answer]) => <div key={question}><h3>{question}</h3><p>{answer}</p></div>)}</div>
       </section>
-      <section className="contact-section"><p className="eyebrow">YOUR NEXT STEP</p><h2>See what better workflows could mean for your organization.</h2><p>Choose a Full Enterprise Suite subscription now, compare the other plans, or estimate your opportunity.</p><div className="hero-actions" style={{justifyContent:"center"}}><a className="button button-light" href="https://buy.stripe.com/4gM5kF9Swd6X2bschnasg00" target="_blank" rel="noopener noreferrer">Subscribe · $1,199/month</a><a className="button button-secondary" href="https://buy.stripe.com/14A14p4yc9ULcQ6epvasg01" target="_blank" rel="noopener noreferrer">Subscribe · $11,990/year</a><a className="button button-secondary" href="/pricing">Compare Plans</a></div></section>
+      <section className="contact-section"><p className="eyebrow">YOUR NEXT STEP</p><h2>See what better workflows could mean for your organization.</h2><p>Estimate the opportunity using your organization’s own workflow volumes, time, and cost assumptions.</p><div className="hero-actions" style={{justifyContent:"center"}}><a className="button button-light" href="/roi-calculator">Calculate ROI</a><a className="button button-secondary" href="/pricing">Compare Plans</a></div></section>
       <section className="section" aria-label="More Run Audit solutions"><div className="section-heading"><p className="eyebrow">EXPLORE MORE</p><h2>Workflow improvement across every sector.</h2></div><div className="workflow-grid">{marketLinks.map(([href, label]) => <article className="workflow-card" key={href}><h3><a href={href} style={{color:"inherit",textDecoration:"none"}}>{label}</a></h3><p>Explore practical workflow and cost-reduction opportunities.</p></article>)}</div></section>
       <footer className="site-footer"><a className="brand footer-brand" href="/"><img src="/runaudit-logo.webp" alt="Run Audit" width="150" height="64" /></a><p>Workflow audits and governed automation.</p><nav aria-label="Footer navigation"><a href="/">Home</a> · <a href="/roi-calculator">ROI Calculator</a> · <a href="/pricing">Pricing</a> · {marketLinks.map(([href,label], index) => <span key={href}><a href={href}>{label}</a>{index < marketLinks.length - 1 ? " · " : ""}</span>)}</nav><small>© {new Date().getFullYear()} Run Audit. All rights reserved.</small></footer>
     </main>
