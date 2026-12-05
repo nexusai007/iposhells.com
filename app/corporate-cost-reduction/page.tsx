@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "Corporate Cost Reduction & Workflow Automation",
-  description: "Help CEOs and CFOs identify repetitive work, reduce administrative effort, and assess workflow automation opportunities with Run Audit.",
+  title: "Business Process Automation to Reduce Labor Costs | Run Audit",
+  description: "Business process automation for CEOs and CFOs: identify repetitive work, reduce labor costs, and assess workflow ROI. Calculate your opportunity with Run Audit.",
   alternates: { canonical: "/corporate-cost-reduction" }
 };
 
 export default function CorporateCostReductionPage() {
   return <SectorLandingPage
     eyebrow="CORPORATE COST REDUCTION · CEO & CFO WORKFLOWS"
-    title="Reduce Corporate Costs by Improving the Work Behind Them."
-    description="Give CEOs, CFOs, and operations leaders a clearer view of repetitive work, manual handoffs, reporting effort, and process friction. Run Audit helps teams assess where governed workflow automation may improve capacity and operating efficiency."
+    title="Business Process Automation to Reduce Labor Costs"
+    description="Business process automation helps CEOs, CFOs, and operations leaders identify repetitive work, manual handoffs, and reporting effort. Run Audit helps assess opportunities to reduce labor costs and recover team capacity."
     audience="CORPORATE LEADERS"
+    keywordHeading="Business process automation opportunities across finance and operations"
+    roiSnapshot="A finance and operations team recovers an illustrative $58,500 in annual capacity."
+    roiAssumptions="Example assumptions: 18 hours per week recovered across the whole team × $65 per hour × 50 working weeks. This is recovered-capacity value, not a claim of cash savings."
     outcomes={[
       ["Find avoidable effort", "Identify recurring manual tasks across finance, sales, operations, and administration."],
       ["Prioritize the business case", "Compare time, volume, cost, process risk, and implementation effort."],
