@@ -41,11 +41,11 @@ export default function Home() {
       </header>
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">CEO & CFO WORKFLOW INTELLIGENCE · OPERATIONAL EFFICIENCY</p>
-          <h1>Reduce manual work. Control labor costs. Grow with confidence.</h1>
-          <p className="hero-lede">Identify where repetitive work consumes time and budget. Prioritize automation opportunities, improve workforce capacity, and build more accountable operations—with secure workflows and verified audit trails.</p>
+          <p className="eyebrow">LABOR COST REDUCTION · WORKFORCE EFFICIENCY · BUSINESS AUTOMATION</p>
+          <h1>Reduce Labor Costs. Improve Workforce Efficiency.</h1>
+          <p className="hero-lede">Identify repetitive manual work, streamline business processes, and prioritize automation opportunities. Run Audit helps leaders improve workforce efficiency and operational oversight with secure workflows and traceable activity.</p>
           <div className="hero-actions"><a className="button button-primary" href="/roi-calculator">Calculate Your Opportunity</a><a className="button button-secondary" href="/overview">Watch the 75-second overview</a></div>
-          <p className="hero-note">A clearer view of labor-intensive work, operational opportunity, and accountable automation.</p>
+          <p className="hero-note">Explore practical ways to reduce manual work and make better use of your workforce.</p>
         </div>
         <div className="hero-panel" aria-label="Workflow audit framework">
           <div className="panel-top"><span className="status-dot" /> WORKFLOW REVIEW</div>
