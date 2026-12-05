@@ -3,12 +3,12 @@ import "./globals.css";
 
 const siteUrl = "https://runaudit.io";
 const description =
-  "Explore ways to reduce labor costs, lower administrative workload, improve workforce efficiency, and automate repetitive business processes. Run Audit helps executives assess workflow opportunities with secure governance and measurable operational oversight.";
+  "Reduce manual work and labor costs with governed workflow automation. Assess operating efficiency, workforce capacity, and accountable processes with Run Audit.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Run Audit | Reduce Labor Costs & Improve Workforce Efficiency",
+    default: "Run Audit | Labor Cost Reduction & Workflow Automation",
     template: "%s | Run Audit"
   },
   description,
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     type: "website",
     url: siteUrl,
     siteName: "Run Audit",
-    title: "Run Audit | Reduce Labor Costs & Improve Workforce Efficiency",
+    title: "Run Audit | Labor Cost Reduction & Workflow Automation",
     description,
     images: [{ url: "/runaudit-logo.webp", width: 1200, height: 630, alt: "Run Audit — Secure Workflows. Verified Audit Trails." }]
   },
