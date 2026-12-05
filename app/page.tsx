@@ -14,7 +14,9 @@ const testimonials = [
   { company: "Sterling Investment Corp.", logo: "/brand/client-sterling.webp", quote: "Thanks to Run Audit, our company has saved more than $87,000 per quarter with their amazing insights on our workforce." },
   { company: "L & S Real-estate Group", logo: "/brand/client-ls.webp", quote: "Not sure how you guys did it, but you saved us thousands of dollars in 1 month. Your system is a no-brainer for companies that have more than 10 people." },
   { company: "Godwin Services Inc.", logo: "/brand/client-godwin.webp", quote: "Your group has some of the most amazing talent for finding out all our flaws. We will be using you as a monthly asset for us." },
-  { company: "Shopcom Holdings Ltd.", logo: "/brand/client-shopcom.webp", quote: "Thanks for saving us time and energy on wasted staffing. We should have found you years ago. We wasted so much money on our overlapping workforce." }
+  { company: "Shopcom Holdings Ltd.", logo: "/brand/client-shopcom.webp", quote: "Thanks for saving us time and energy on wasted staffing. We should have found you years ago. We wasted so much money on our overlapping workforce." },
+  { company: "Transport Services Inc.", logo: "/brand/client-transport-services.svg", quote: "We love Run Audit for the simplicity of ease and savings." },
+  { company: "Harmony Organic Goods", logo: "/brand/client-harmony-organic.svg", quote: "The Enterprise Suite is amazing. We have tried many companies like Run Audit, but these guys have it all figured out. We will stay with them for years to come. Thanks." }
 ];
 
 const workflowExamples = [
