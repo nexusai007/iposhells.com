@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "School District & School Board Workflow Automation",
-  description: "Assess school board and district administration workflows, recurring reporting, procurement coordination, and administrative workload with Run Audit.",
+  title: "School District Administrative Automation | Run Audit",
+  description: "School district administrative automation for reporting, procurement, and recurring requests. Assess workload and capacity value with Run Audit.",
   alternates: { canonical: "/school-district-automation" }
 };
 
 export default function SchoolDistrictAutomationPage() {
   return <SectorLandingPage
     eyebrow="EDUCATION · SCHOOL BOARDS & DISTRICTS"
-    title="Give School District Teams More Time for the Work That Matters."
-    description="School boards and district offices coordinate finance, procurement, staffing administration, reporting, facilities requests, and recurring communications. Run Audit helps teams assess repetitive administrative workflows and improve visibility while preserving human oversight."
+    title="School District Administrative Automation That Reduces Workload"
+    description="School district administrative automation can help boards and district offices assess finance, procurement, staffing administration, reporting, and recurring requests while preserving human oversight."
     audience="SCHOOL DISTRICTS"
+    keywordHeading="School district administrative automation across central and school offices"
+    roiSnapshot="A 25-school district could recover an illustrative 1,000 staff hours per school year."
+    roiAssumptions="Example assumptions: 25 hours per week recovered across the district × 40 working weeks. The estimate is a scenario, not a measured district result or guaranteed saving."
     outcomes={[
       ["Reduce repeated handling", "Identify recurring tasks that require repeated entry, checking, or follow-up."],
       ["Clarify cross-team ownership", "Map handoffs between schools, district offices, finance, and operations."],

@@ -117,6 +117,21 @@ export default function OverviewPage() {
         <p className="overview-disclaimer">Product vision overview. Visuals are illustrative and do not represent live customer data or imply certifications, customer results, or features not yet released.</p>
       </section>
 
+
+      <section className="overview-transcript" aria-labelledby="overview-transcript-title">
+        <p className="overview-kicker">THE RUN AUDIT APPROACH</p>
+        <h2 id="overview-transcript-title">A clearer view of cost, workflow, and accountability.</h2>
+        <p className="overview-transcript-intro">The executive overview in text, so visitors and search engines can understand the ideas presented in the animated experience.</p>
+        <div className="overview-transcript-grid">
+          <article><h3>01 · The challenge</h3><p>Automation is accelerating, but leaders still need clarity about what work costs, what changes, and whether processes remain within appropriate controls.</p></article>
+          <article><h3>02 · One control layer</h3><p>Run Audit is designed to bring operational performance, financial visibility, and workflow governance together for a more connected view.</p></article>
+          <article><h3>03 · The CFO view</h3><p>Review workflow costs, operational trends, exceptions, and recovered employee capacity. Connect reported measures to their sources and assumptions. Recovered capacity is not automatically a cash saving.</p></article>
+          <article><h3>04 · The control view</h3><p>Plan for an accountable record of automated activity, permissions, human approvals, policy checks, and exceptions, with evidence available for review.</p></article>
+          <article><h3>05 · The outcome</h3><p>Give finance, operations, risk, and audit teams a shared view of workflow performance and accountability. Keep decisions and appropriate approvals with people.</p></article>
+        </div>
+        <p className="overview-disclaimer">Product vision overview. Descriptions are illustrative and do not represent live customer data or imply certifications, customer results, or features not yet released.</p>
+      </section>
+
       <section className="overview-cta">
         <div><p className="overview-kicker">SEE THE OPPORTUNITY</p><h2>Make automation more accountable.</h2></div>
         <div className="overview-cta-actions"><a href="/roi-calculator">Calculate your opportunity</a><a href="/roi-calculator">Explore ROI calculator</a></div>
@@ -159,6 +174,14 @@ export default function OverviewPage() {
         .overview-cta{max-width:1440px;margin:38px auto 0;padding:28px 0;border-top:1px solid #253346;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
         .overview-cta h2{font-size:clamp(25px,3vw,38px);margin:8px 0}
         .overview-cta-actions{display:flex;gap:12px;flex-wrap:wrap}.overview-cta-actions a{padding:13px 18px;border-radius:8px;text-decoration:none;font-weight:700;background:#d9b56c;color:#111b27}.overview-cta-actions a+ a{background:#142337;color:#f4f6fa;border:1px solid #405168}
+        .overview-transcript{max-width:1440px;margin:34px auto 0;padding:30px 0;border-top:1px solid #253346;color:#e8edf3}
+        .overview-transcript h2{font-size:clamp(26px,3vw,40px);margin:10px 0 12px}
+        .overview-transcript-intro{color:#b9c5d2;max-width:850px;line-height:1.6}
+        .overview-transcript-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}
+        .overview-transcript-grid article{border:1px solid #26374a;border-radius:12px;padding:20px;background:#0b1725}
+        .overview-transcript-grid h3{color:#dfb96e;margin:0 0 8px;font-size:16px}
+        .overview-transcript-grid p{color:#c4cfda;line-height:1.6;margin:0}
+        @media(max-width:700px){.overview-transcript-grid{grid-template-columns:1fr}}
         @keyframes reveal{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
         @keyframes tagin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
         @keyframes float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-24px) scale(1.05)}}
