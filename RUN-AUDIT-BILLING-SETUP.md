@@ -1,15 +1,27 @@
-# Run Audit paid billing integration — preview setup
+# Run Audit paid billing integration — isolated preview
 
-This integration is isolated on `runaudit-backend-integration-review`. It does not change production, Stripe settings, or Supabase settings.
+This work is isolated on `runaudit-six-stripe-links-no-trial-dec-2026`. It does not change the production branch, Stripe account settings, or Supabase settings.
 
-## Commercial rules implemented
+## Commercial rules
 
-- Core Ops & Controls: US$249 monthly or US$2,490 annually.
-- Finance, Data & Governance: US$699 monthly or US$6,990 annually.
-- Enterprise Suite: US$1,199 monthly or US$11,990 annually.
-- Annual prices equal 10 monthly payments for 12 months of service.
-- No free trial. Stripe Checkout collects a payment method and starts the paid subscription immediately.
-- A 30-day paid pilot is handled separately under a written proposal. Pilot fees may be credited toward an annual subscription only under the agreed proposal terms; this is not automated in checkout.
+The six existing Stripe Payment Links are the source of truth:
+
+| Package | Monthly | Annual |
+|---|---:|---:|
+| Core Ops & Controls | US$249 | US$2,490 |
+| Finance, Data & Governance | US$699 | US$6,990 |
+| Enterprise Suite | US$1,199 | US$11,990 |
+
+Annual prices equal ten monthly payments for twelve months of service. No free trial is offered or created. The 30-day paid pilot remains a separate, qualified-customer arrangement under a written proposal; it is not part of checkout.
+
+## Checkout/account association
+
+- Customer must authenticate with Supabase before checkout.
+- The server chooses one of the six fixed Payment Links from the validated package and billing interval.
+- The server appends the authenticated Supabase user UUID as Stripe's `client_reference_id`.
+- The webhook verifies the Stripe signature, confirms the Payment Link ID, validates the single USD line item amount and recurring interval, verifies the Supabase user, and only then records the subscription.
+- The webhook copies the verified account and package mapping onto Stripe subscription metadata for later subscription lifecycle events.
+- Checkout return URLs are not used to activate subscriptions.
 
 ## Database
 
@@ -21,32 +33,32 @@ Then apply the additive migration:
 
 `supabase/migrations/202612070001_package_billing.sql`
 
-The second migration only adds package metadata columns and an index. It deliberately retains legacy subscription and webhook columns so existing records are not discarded.
+The second migration adds package metadata columns and an index. It retains legacy trial columns and status values for compatibility with any historical rows; the updated checkout never creates a trial and the webhook writes both trial fields as NULL.
 
 ## Preview environment variables
 
-Set these only on an isolated Vercel preview environment after the account owner has approved connecting the preview:
+Configure these only for a protected Vercel preview after the account owner approves connecting the preview:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — server only, never expose in a browser variable
-- `STRIPE_SECRET_KEY` — Stripe TEST secret only
+- `SUPABASE_SERVICE_ROLE_KEY` — server only; never expose in a browser variable
+- `STRIPE_SECRET_KEY` — TEST-mode secret for test fixtures/test-mode links only
 - `STRIPE_WEBHOOK_SECRET` — signing secret for the preview webhook
-- `NEXT_PUBLIC_SITE_URL` — exact preview deployment URL
+- `NEXT_PUBLIC_SITE_URL` — exact protected preview deployment URL
 
-Do not commit credentials. Do not copy production credentials into preview.
+Never commit credentials or copy production secrets into preview. The six supplied live Payment Links must not be used for a test payment. A real payment must not be initiated during preview testing.
 
 ## Supabase Auth
 
-Set the preview URL as the Supabase Auth Site URL while testing and add:
+For preview testing, set the preview URL as the Supabase Auth Site URL only in a dedicated test project, and add:
 
-- `https://YOUR-PREVIEW-DOMAIN/auth/callback`
+`https://YOUR-PREVIEW-DOMAIN/auth/callback`
 
-Keep email confirmation enabled and configure reliable SMTP delivery before customer launch.
+Do not change the production Supabase Auth URL while testing. Keep email confirmation enabled and configure reliable SMTP delivery before customer launch.
 
-## Stripe TEST mode
+## Stripe webhook
 
-Create a TEST-mode webhook for the preview URL:
+Configure a TEST-mode webhook for the protected preview URL:
 
 `https://YOUR-PREVIEW-DOMAIN/api/stripe/webhook`
 
@@ -57,21 +69,22 @@ Subscribe to:
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
 
-Enable the Stripe Customer Portal in TEST mode and configure its allowed actions. Do not use live keys or the production webhook during preview testing.
+The six supplied live links remain unchanged. End-to-end payment testing requires test-mode Payment Links/Prices and test keys; do not substitute a live charge.
 
 ## Required validation before any production approval
 
-1. Build succeeds on the integration branch.
+1. Build succeeds on the isolated integration branch.
 2. Signup, email confirmation, login, and signout work on preview.
-3. Each of the three packages displays the correct monthly and annual price.
-4. Monthly checkout charges the published monthly price immediately.
-5. Annual checkout charges the published annual price immediately.
-6. No checkout path creates a trial or displays a free-trial claim.
-7. Stripe webhook creates/updates the correct Supabase subscription row.
-8. Webhook retries are idempotent.
+3. All six package/interval combinations resolve to their exact existing Payment Link URL.
+4. Each URL receives the signed-in Supabase user's `client_reference_id`.
+5. Test-mode webhook rejects invalid signatures and unknown Payment Link IDs.
+6. Test-mode webhook rejects a mismatched amount, currency, or billing interval.
+7. A valid signed test checkout updates only the matching Supabase account.
+8. Subscription lifecycle events update the same account and remain idempotent.
 9. A signed-in user can read only their own subscription row.
 10. Customer Portal opens for the correct Stripe customer.
-11. Cancelled/failed checkout does not create an active paid subscription.
-12. Existing production website, SEO, logos, styling, pricing copy and backend records remain untouched.
+11. Cancelled checkout does not create an active paid subscription.
+12. No trial is offered, created, or represented in the customer flow.
+13. Production site, SEO, logos, styling, pricing, Stripe links, and existing records remain unchanged.
 
-A successful build alone does not prove Stripe or Supabase is configured. Account credentials, database migration execution, webhook delivery, and real payment tests must be separately verified in TEST mode before considering production.
+A successful build alone does not prove Stripe or Supabase is configured. Do not call the checkout integration complete until the test-mode webhook and database checks pass.
