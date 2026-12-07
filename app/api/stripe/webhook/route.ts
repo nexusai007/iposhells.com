@@ -75,20 +75,26 @@ export async function POST(request: Request) {
         throw new Error("Stripe price currency, amount or recurring interval does not match the approved price.");
       }
 
-      accountId = pending.user_id;
-      packageId = choice.planId;
-      interval = choice.interval;
-      const { data: authUser, error: userError } = await admin.auth.admin.getUserById(accountId);
+      const verifiedAccountId = pending.user_id;
+      const verifiedPackageId = choice.planId;
+      const verifiedInterval = choice.interval;
+      const verifiedPlan = getPlan(verifiedPackageId);
+      if (!verifiedPlan) throw new Error("The approved package is missing from the server catalog.");
+      accountId = verifiedAccountId;
+      packageId = verifiedPackageId;
+      interval = verifiedInterval;
+
+      const { data: authUser, error: userError } = await admin.auth.admin.getUserById(verifiedAccountId);
       if (userError || !authUser.user) throw new Error("The checkout reference is not linked to a valid Supabase account.");
 
       subscription = await stripe.subscriptions.retrieve(session.subscription);
       subscription = await stripe.subscriptions.update(subscription.id, {
         metadata: {
           ...subscription.metadata,
-          supabase_user_id: accountId,
-          plan_id: packageId,
-          plan_name: getPlan(packageId)!.name,
-          billing_interval: interval
+          supabase_user_id: verifiedAccountId,
+          plan_id: verifiedPackageId,
+          plan_name: verifiedPlan.name,
+          billing_interval: verifiedInterval
         }
       });
     } else if (
