@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Business Process Automation | Run Audit",
+  title: "Business Process Automation",
   description: "Explore business process automation for repetitive operations, finance, reporting, and data workflows—with human oversight, governance, and measurable outcomes.",
   alternates: { canonical: "/business-process-automation" },
   openGraph: { type: "website", url: "https://runaudit.io/business-process-automation", siteName: "Run Audit", title: "Business Process Automation | Run Audit", description: "Assess repeatable business processes and prioritize secure, governed workflow automation." },
