@@ -70,8 +70,8 @@ export default function PricingPage() {
             </div>
             <h2>{plan.name}</h2>
             <p className="package-description">{plan.description}</p>
-            <div className="package-price">{money(plan.monthly)}<span> / month</span></div>
-            <p className="package-annual">{money(plan.annual)} / year <span>· equivalent to 10 months</span></p>
+            <div className="package-price">{money(plan.monthlyUsd)}<span> / month</span></div>
+            <p className="package-annual">{money(plan.annualUsd)} / year <span>· equivalent to 10 months</span></p>
             <ul className="package-workflows">
               {plan.workflows.map((workflow) => <li key={workflow}>{workflow}</li>)}
             </ul>
