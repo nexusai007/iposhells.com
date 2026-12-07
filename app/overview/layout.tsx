@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Run Audit Overview | Governed Workflow Automation",
+  title: { absolute: "Run Audit Overview | Workflow Automation" },
   description: "See how Run Audit connects operational visibility, workflow governance, and financial insight to support accountable automation.",
   alternates: { canonical: "/overview" },
   openGraph: {
     type: "website",
     url: "https://runaudit.io/overview",
     siteName: "Run Audit",
-    title: "Run Audit Overview | Governed Workflow Automation",
+    title: "Run Audit Overview | Workflow Automation",
     description: "Explore the Run Audit approach to operational visibility, workflow governance, and accountable automation."
   },
   twitter: {
