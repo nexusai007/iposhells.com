@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Reduce Labor Costs | Run Audit",
+  title: "Reduce Labor Costs",
   description: "Identify repetitive work, reduce administrative effort, and assess workflow automation opportunities. Estimate potential capacity value with Run Audit.",
   alternates: { canonical: "/reduce-labor-costs" },
   openGraph: { type: "website", url: "https://runaudit.io/reduce-labor-costs", siteName: "Run Audit", title: "Reduce Labor Costs | Run Audit", description: "Identify repetitive work and assess practical opportunities to reduce administrative effort." },
