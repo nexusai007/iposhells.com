@@ -1,9 +1,11 @@
+import { STRIPE_PAYMENT_LINKS } from "@/lib/stripe-payment-links";
+
 export const PLANS = [
   {
     id: "core-ops-controls",
     name: "Core Ops & Controls",
-    monthlyUsd: 249,
-    annualUsd: 2490,
+    monthlyUsd: STRIPE_PAYMENT_LINKS["core-ops-controls"].month.amount,
+    annualUsd: STRIPE_PAYMENT_LINKS["core-ops-controls"].year.amount,
     workflowIds: [
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
@@ -14,8 +16,8 @@ export const PLANS = [
   {
     id: "finance-data-governance",
     name: "Finance, Data & Governance",
-    monthlyUsd: 699,
-    annualUsd: 6990,
+    monthlyUsd: STRIPE_PAYMENT_LINKS["finance-data-governance"].month.amount,
+    annualUsd: STRIPE_PAYMENT_LINKS["finance-data-governance"].year.amount,
     workflowIds: [
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
@@ -31,8 +33,8 @@ export const PLANS = [
   {
     id: "enterprise-suite",
     name: "Enterprise Suite",
-    monthlyUsd: 1199,
-    annualUsd: 11990,
+    monthlyUsd: STRIPE_PAYMENT_LINKS["enterprise-suite"].month.amount,
+    annualUsd: STRIPE_PAYMENT_LINKS["enterprise-suite"].year.amount,
     workflowIds: [
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
