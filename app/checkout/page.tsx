@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { PLANS, type BillingInterval } from "@/lib/catalog";
 
 export default function CheckoutPage() {
-  const params = useSearchParams();
-  const [planId, setPlanId] = useState(params.get("plan") || "enterprise-suite");
+  const [planId, setPlanId] = useState("enterprise-suite");
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedPlan = params.get("plan");
+    if (requestedPlan && PLANS.some(item => item.id === requestedPlan)) setPlanId(requestedPlan);
     if (params.get("checkout") === "cancelled") setNotice("Checkout was cancelled. No payment was taken.");
-  }, [params]);
+  }, []);
 
   const plan = PLANS.find(item => item.id === planId) || PLANS[2];
   const amount = interval === "year" ? plan.annualUsd : plan.monthlyUsd;
