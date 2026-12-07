@@ -1,5 +1,6 @@
 const packages = [
   {
+    id: "core-ops-controls",
     name: "Core Ops & Controls",
     label: "A focused starting point",
     monthly: 249,
@@ -13,6 +14,7 @@ const packages = [
     description: "Operational visibility, service monitoring, ticket routing, and audit-log aggregation in one focused package."
   },
   {
+    id: "finance-data-governance",
     name: "Finance, Data & Governance",
     label: "Most Popular",
     monthly: 699,
@@ -29,6 +31,7 @@ const packages = [
     description: "A broader control and data foundation for finance, operations, and governance teams."
   },
   {
+    id: "enterprise-suite",
     name: "Enterprise Suite",
     label: "Best overall value",
     monthly: 1199,
@@ -97,7 +100,7 @@ export default function PricingPage() {
             <ul className="package-workflows">
               {plan.workflows.map((workflow) => <li key={workflow}>{workflow}</li>)}
             </ul>
-            <a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href="/roi-calculator">{plan.name === "Enterprise Suite" ? "See what the full suite could unlock" : "Calculate your opportunity"}</a>
+            <div className="hero-actions"><a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href={`/checkout?plan=${plan.id}`}>Choose this plan</a><a className="button button-secondary" href="/roi-calculator">Calculate your opportunity</a></div>
           </article>
         ))}
       </section>
