@@ -47,7 +47,7 @@ const packages = [
 ];
 
 export const metadata = {
-  title: "Run Audit Pricing | Workflow Packages",
+  title: "Workflow Automation Pricing",
   description: "Compare Run Audit workflow packages for operational controls, finance, data governance, and enterprise-wide automation.",
   alternates: { canonical: "/pricing" },
   openGraph: {
