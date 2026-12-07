@@ -3,7 +3,7 @@ import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
   title: "Healthcare Administrative Workflow Automation",
-  description: "Explore healthcare administrative workflow automation for non-clinical operations, reporting, coordination, and document workflows, subject to privacy and security review.",
+  description: "Assess non-clinical healthcare workflows for administration, reporting, and coordination, subject to privacy and security review.",
   alternates: { canonical: "/healthcare-administrative-automation" }
 };
 

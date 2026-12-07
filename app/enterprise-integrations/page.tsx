@@ -3,7 +3,7 @@ import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
   title: "Enterprise Workflow Integration Roadmap",
-  description: "Explore Run Audit's enterprise workflow integration roadmap for Salesforce, SAP, Oracle, Microsoft, and ServiceNow environments. Verify availability before deployment.",
+  description: "Assess workflow integration needs for Salesforce, SAP, Oracle, Microsoft, and ServiceNow. Verify availability before deployment.",
   alternates: { canonical: "/enterprise-integrations" }
 };
 

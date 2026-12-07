@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "University Workflow Automation for Finance & Admin | Run Audit",
+  title: "University Workflow Automation for Finance",
   description: "University workflow automation for finance, procurement, and administration. Assess manual approvals, reporting, and operational coordination with Run Audit.",
   alternates: { canonical: "/higher-education-workflow-automation" }
 };

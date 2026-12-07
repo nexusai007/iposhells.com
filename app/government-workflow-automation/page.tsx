@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "Government Workflow Automation & Reporting | Run Audit",
+  title: "Government Workflow Automation & Reporting",
   description: "Government workflow automation for reporting, service coordination, and accountability. Estimate administrative capacity value with Run Audit.",
   alternates: { canonical: "/government-workflow-automation" }
 };

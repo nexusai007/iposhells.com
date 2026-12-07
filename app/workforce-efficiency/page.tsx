@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Improve Workforce Efficiency | Run Audit",
+  title: "Improve Workforce Efficiency",
   description: "Improve workforce efficiency by reducing repetitive tasks, clarifying handoffs, and assessing governed workflow automation opportunities with Run Audit.",
   alternates: { canonical: "/workforce-efficiency" },
   openGraph: { type: "website", url: "https://runaudit.io/workforce-efficiency", siteName: "Run Audit", title: "Improve Workforce Efficiency | Run Audit", description: "Find process friction and prioritize measurable workflow improvements." },

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SectorLandingPage from "../sector-landing-page";
 
 export const metadata: Metadata = {
-  title: "Business Process Automation to Reduce Labor Costs | Run Audit",
+  title: "CFO Cost Reduction & Workflow Automation",
   description: "Business process automation for CEOs and CFOs: identify repetitive work, reduce labor costs, and assess workflow ROI. Calculate your opportunity with Run Audit.",
   alternates: { canonical: "/corporate-cost-reduction" }
 };
