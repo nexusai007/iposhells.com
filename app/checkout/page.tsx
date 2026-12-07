@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { PLANS, type BillingInterval } from "@/lib/catalog";
+
+export default function CheckoutPage() {
+  const params = useSearchParams();
+  const [planId, setPlanId] = useState(params.get("plan") || "enterprise-suite");
+  const [interval, setInterval] = useState<BillingInterval>("month");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (params.get("checkout") === "cancelled") setNotice("Checkout was cancelled. No payment was taken.");
+  }, [params]);
+
+  const plan = PLANS.find(item => item.id === planId) || PLANS[2];
+  const amount = interval === "year" ? plan.annualUsd : plan.monthlyUsd;
+
+  async function checkout() {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: plan.id, interval })
+      });
+      const data = await response.json();
+      if (response.status === 401) {
+        window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
+      if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
+      if (!data.url) throw new Error("Checkout URL was not returned.");
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Checkout could not be started.");
+      setBusy(false);
+    }
+  }
+
+  return <main className="tool-page">
+    <header className="tool-header">
+      <a className="brand" href="/"><img src="/run-logo.jpg" alt="Run Audit logo" width="44" height="44"/><span>Run Audit</span></a>
+      <nav><a href="/pricing">Pricing</a><a href="/auth/login">Sign in</a></nav>
+    </header>
+    <section className="tool-intro">
+      <p className="eyebrow">SECURE SUBSCRIPTION CHECKOUT</p>
+      <h1>Choose your Run Audit plan.</h1>
+      <p>Review your package and billing interval. Payment is collected securely through Stripe. All prices are in USD. There is no free trial.</p>
+    </section>
+    <section className="checkout-layout">
+      <div className="calculator-card">
+        <label className="billing-choice">Subscription package
+          <select value={plan.id} onChange={e=>setPlanId(e.target.value)}>
+            {PLANS.map(item=><option key={item.id} value={item.id}>{item.name} — ${item.monthlyUsd.toLocaleString("en-US")} / month</option>)}
+          </select>
+        </label>
+        <label className="billing-choice">Billing interval
+          <select value={interval} onChange={e=>setInterval(e.target.value as BillingInterval)}>
+            <option value="month">Monthly</option>
+            <option value="year">Annual — pay for 10 months, receive 12</option>
+          </select>
+        </label>
+        <p className="fine-print">The 30-day paid pilot is a separate, qualified-customer arrangement confirmed in a written proposal. It is not a free trial or an automatic checkout option.</p>
+      </div>
+      <aside className="results-card">
+        <p className="eyebrow">ORDER SUMMARY</p>
+        <h2>{plan.name}</h2>
+        <div className="result-line"><span>Billing</span><strong>{interval === "month" ? "Monthly" : "Annual"}</strong></div>
+        <div className="result-line"><span>Subscription price</span><strong>${amount.toLocaleString("en-US")} / {interval === "month" ? "month" : "year"}</strong></div>
+        {interval === "year" && <p className="fine-print">Annual price reflects 10 months of the monthly rate for 12 months of service.</p>}
+        <button className="button button-primary" disabled={busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
+        <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Applicable taxes may be added at checkout.</p>
+        {notice && <p className="auth-message" role="status">{notice}</p>}
+        {error && <p className="auth-message" role="alert">{error}</p>}
+        <p><a href="/pricing">Return to plan comparison</a></p>
+      </aside>
+    </section>
+  </main>;
+}
