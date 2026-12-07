@@ -2,7 +2,7 @@ name: Run Audit isolated integration build
 
 on:
   push:
-    branches: [runaudit-backend-integration-review]
+    branches: [runaudit-six-stripe-links-no-trial-dec-2026]
 
 jobs:
   build:
