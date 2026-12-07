@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPaymentChoice } from "@/lib/stripe-payment-links";
 import { getPlan } from "@/lib/catalog";
 
@@ -23,8 +25,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A subscription is already linked to this account. Use Manage billing to make changes." }, { status: 409 });
     }
 
+    // Never expose the Supabase user ID in a customer-editable Stripe URL.
+    // Store a random, short-lived reference that the signed webhook resolves server-side.
+    const clientReferenceId = randomUUID();
+    const admin = createSupabaseAdminClient();
+    const { error: insertError } = await admin.from("pending_checkouts").insert({
+      client_reference_id: clientReferenceId,
+      user_id: user.id,
+      package_id: plan.id,
+      billing_interval: interval,
+      payment_link_id: choice.paymentLinkId,
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+    });
+    if (insertError) throw insertError;
+
     const checkoutUrl = new URL(choice.url);
-    checkoutUrl.searchParams.set("client_reference_id", user.id);
+    checkoutUrl.searchParams.set("client_reference_id", clientReferenceId);
     return NextResponse.json({ url: checkoutUrl.toString() });
   } catch (error) {
     console.error("Stripe Payment Link redirect error", error);
