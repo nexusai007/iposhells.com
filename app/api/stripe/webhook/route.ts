@@ -72,8 +72,12 @@ export async function POST(request: Request) {
       if (lineItems.data.length !== 1 || linkItems.data.length !== 1) {
         throw new Error("The Stripe checkout and configured Payment Link must each contain exactly one subscription item.");
       }
-      const purchasedPrice = lineItems.data[0].price;
-      const configuredLinkPrice = linkItems.data[0].price;
+      const sessionPriceRaw = lineItems.data[0].price;
+      const linkPriceRaw = linkItems.data[0].price;
+      const [purchasedPrice, configuredLinkPrice] = await Promise.all([
+        typeof sessionPriceRaw === "string" ? stripe.prices.retrieve(sessionPriceRaw) : Promise.resolve(sessionPriceRaw),
+        typeof linkPriceRaw === "string" ? stripe.prices.retrieve(linkPriceRaw) : Promise.resolve(linkPriceRaw)
+      ]);
       if (!purchasedPrice || !configuredLinkPrice ||
           purchasedPrice.id !== configuredLinkPrice.id ||
           purchasedPrice.currency !== "usd" ||
