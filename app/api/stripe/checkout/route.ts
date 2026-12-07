@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       package_id: plan.id,
       billing_interval: interval,
       payment_link_id: choice.paymentLinkId,
-      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     });
     if (insertError) throw insertError;
 
