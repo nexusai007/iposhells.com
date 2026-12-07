@@ -1,53 +1,28 @@
-const packages = [
-  {
-    id: "core-ops-controls",
-    name: "Core Ops & Controls",
+import { PLANS } from "@/lib/catalog";
+
+const packageCopy: Record<string, { label: string; workflows: string[]; description: string; featured?: boolean }> = {
+  "core-ops-controls": {
     label: "A focused starting point",
-    monthly: 249,
-    annual: 2490,
-    workflows: [
-      "Operational Status Broadcasting",
-      "SLA Monitoring & Alerts",
-      "Ticket Triage & Routing",
-      "Audit Log Aggregation"
-    ],
+    workflows: ["Operational Status Broadcasting", "SLA Monitoring & Alerts", "Ticket Triage & Routing", "Audit Log Aggregation"],
     description: "Operational visibility, service monitoring, ticket routing, and audit-log aggregation in one focused package."
   },
-  {
-    id: "finance-data-governance",
-    name: "Finance, Data & Governance",
+  "finance-data-governance": {
     label: "Most Popular",
-    monthly: 699,
-    annual: 6990,
-    featured: true,
-    workflows: [
-      "Everything in Core Ops & Controls",
-      "Data Validation & Cleansing",
-      "Analytics Feed Preparation",
-      "Multi-System Sync",
-      "Policy Violation Detection",
-      "Compliance Report Generation"
-    ],
-    description: "A broader control and data foundation for finance, operations, and governance teams."
+    workflows: ["Everything in Core Ops & Controls", "Data Validation & Cleansing", "Analytics Feed Preparation", "Multi-System Sync", "Policy Violation Detection", "Compliance Report Generation"],
+    description: "A broader control and data foundation for finance, operations, and governance teams.",
+    featured: true
   },
-  {
-    id: "enterprise-suite",
-    name: "Enterprise Suite",
+  "enterprise-suite": {
     label: "Best overall value",
-    monthly: 1199,
-    annual: 11990,
-    workflows: [
-      "All workflows in Finance, Data & Governance",
-      "Lead Enrichment & Scoring",
-      "Competitive Landscape Tracker",
-      "Market Signal Monitoring",
-      "Account Intelligence Pipeline",
-      "Account-Based Outreach Pipeline",
-      "Autonomous Outbound Engine"
-    ],
+    workflows: ["All workflows in Finance, Data & Governance", "Lead Enrichment & Scoring", "Competitive Landscape Tracker", "Market Signal Monitoring", "Account Intelligence Pipeline", "Account-Based Outreach Pipeline", "Autonomous Outbound Engine"],
     description: "The complete Run Audit portfolio—operations, finance, governance, intelligence, and growth—together in one enterprise-ready package."
   }
-];
+};
+
+const packages = PLANS.map((plan) => ({
+  ...plan,
+  ...packageCopy[plan.id]
+}));
 
 export const metadata = {
   title: "Workflow Automation Pricing",
