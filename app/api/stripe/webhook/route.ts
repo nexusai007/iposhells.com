@@ -65,14 +65,22 @@ export async function POST(request: Request) {
         throw new Error("Checkout reference expired.");
       }
 
-      const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 2 });
-      if (lineItems.data.length !== 1) throw new Error("Expected exactly one subscription line item.");
+      const [lineItems, linkItems] = await Promise.all([
+        stripe.checkout.sessions.listLineItems(session.id, { limit: 2 }),
+        stripe.paymentLinks.listLineItems(choice.paymentLinkId, { limit: 2 })
+      ]);
+      if (lineItems.data.length !== 1 || linkItems.data.length !== 1) {
+        throw new Error("The Stripe checkout and configured Payment Link must each contain exactly one subscription item.");
+      }
       const purchasedPrice = lineItems.data[0].price;
-      if (!purchasedPrice || purchasedPrice.currency !== "usd" ||
+      const configuredLinkPrice = linkItems.data[0].price;
+      if (!purchasedPrice || !configuredLinkPrice ||
+          purchasedPrice.id !== configuredLinkPrice.id ||
+          purchasedPrice.currency !== "usd" ||
           purchasedPrice.unit_amount !== choice.amount * 100 ||
           purchasedPrice.recurring?.interval !== choice.interval ||
           (purchasedPrice.recurring?.interval_count ?? 1) !== 1) {
-        throw new Error("Stripe price currency, amount or recurring interval does not match the approved price.");
+        throw new Error("The Checkout price ID, amount, currency or billing interval does not match the current Stripe Payment Link and approved package.");
       }
 
       const verifiedAccountId = pending.user_id;
