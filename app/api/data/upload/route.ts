@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     const csvText = bytes.toString("utf8");
     const admin = createSupabaseAdminClient();
     const id = randomUUID();
-    storagePath = \`\${user.id}/\${id}-\${safeName(file.name)}\`;
+    storagePath = `${user.id}/${id}-${safeName(file.name)}`;
 
     const { data: asset, error: assetError } = await admin.from("customer_data_assets").insert({
       id,
