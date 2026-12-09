@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
-import { getChoiceByPaymentLink, getStripeMode } from "@/lib/stripe-payment-links";
+import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode } from "@/lib/stripe-payment-links";
 
 const SUBSCRIPTION_EVENTS = new Set([
   "customer.subscription.created",
@@ -117,9 +117,17 @@ export async function POST(request: Request) {
       }
 
       const paymentLinkId = stripeObjectId(session.payment_link);
-      const choice = getChoiceByPaymentLink(paymentLinkId, mode);
-      if (!choice) throw new Error("Unknown Payment Link: it is not one of the six approved Run Audit links.");
+      // New checkouts use a server-created, idempotent Checkout Session so the Session
+      // ID can be persisted before the customer pays. Older Payment Link sessions are
+      // still accepted during the migration window.
+      const choice = paymentLinkId
+        ? getChoiceByPaymentLink(paymentLinkId, mode)
+        : getPaymentChoice(session.metadata?.plan_id || "", session.metadata?.billing_interval || "", mode);
+      if (!choice) throw new Error("Checkout does not map to one of the six approved Run Audit package prices.");
       if (!session.client_reference_id) throw new Error("Missing server-created checkout reference.");
+      if (!paymentLinkId && !session.metadata?.supabase_user_id) {
+        throw new Error("Server-created Checkout Session is missing its account binding.");
+      }
 
       const { data: pending, error: pendingError } = await admin.from("pending_checkouts")
         .select("client_reference_id,request_key,user_id,package_id,billing_interval,payment_link_id,price_id,expires_at,stripe_checkout_session_id,completed_at")
@@ -132,7 +140,16 @@ export async function POST(request: Request) {
           pending.price_id !== choice.priceId ||
           pending.package_id !== choice.planId ||
           pending.billing_interval !== choice.interval) {
-        throw new Error("The Payment Link, price, package and billing interval do not match the server-created checkout record.");
+        throw new Error("The approved price, package and billing interval do not match the server-created checkout record.");
+      }
+      if (session.metadata?.supabase_user_id && session.metadata.supabase_user_id !== pending.user_id) {
+        throw new Error("Checkout metadata does not match the account bound to the server-created reference.");
+      }
+      if (session.metadata?.plan_id && session.metadata.plan_id !== pending.package_id) {
+        throw new Error("Checkout metadata package does not match the server-created reference.");
+      }
+      if (session.metadata?.billing_interval && session.metadata.billing_interval !== pending.billing_interval) {
+        throw new Error("Checkout metadata billing interval does not match the server-created reference.");
       }
       if (pending.stripe_checkout_session_id && pending.stripe_checkout_session_id !== session.id) {
         throw new Error("This checkout reference has already been consumed by a different Stripe session.");
@@ -146,22 +163,29 @@ export async function POST(request: Request) {
 
       const [lineItems, linkItems, paymentLink] = await Promise.all([
         stripe.checkout.sessions.listLineItems(session.id, { limit: 2 }),
-        stripe.paymentLinks.listLineItems(choice.paymentLinkId, { limit: 2 }),
-        stripe.paymentLinks.retrieve(choice.paymentLinkId)
+        paymentLinkId ? stripe.paymentLinks.listLineItems(choice.paymentLinkId, { limit: 2 }) : Promise.resolve(null),
+        paymentLinkId ? stripe.paymentLinks.retrieve(choice.paymentLinkId) : Promise.resolve(null)
       ]);
-      if (!paymentLink.active) throw new Error("The configured Run Audit Payment Link is no longer active.");
-      const trialDays = (paymentLink.subscription_data as { trial_period_days?: number | null } | null)?.trial_period_days;
-      if (typeof trialDays === "number" && trialDays > 0) {
-        throw new Error("A free trial is not permitted for Run Audit subscriptions.");
+      if (paymentLinkId) {
+        if (!paymentLink || !paymentLink.active || !linkItems) {
+          throw new Error("The configured Run Audit Payment Link is unavailable or inactive.");
+        }
+        const trialDays = paymentLink.subscription_data?.trial_period_days;
+        if (typeof trialDays === "number" && trialDays > 0) {
+          throw new Error("A free trial is not permitted for Run Audit subscriptions.");
+        }
+        if (linkItems.data.length !== 1 ||
+            stripeObjectId(linkItems.data[0].price) !== choice.priceId) {
+          throw new Error("The approved Payment Link no longer matches its configured Run Audit price.");
+        }
       }
-      if (lineItems.data.length !== 1 || linkItems.data.length !== 1) {
-        throw new Error("Checkout and Payment Link must each contain exactly one subscription item.");
+      if (lineItems.data.length !== 1) {
+        throw new Error("Checkout must contain exactly one subscription item.");
       }
 
       const sessionPriceId = stripeObjectId(lineItems.data[0].price);
-      const configuredPriceId = stripeObjectId(linkItems.data[0].price);
-      if (!sessionPriceId || sessionPriceId !== configuredPriceId || sessionPriceId !== choice.priceId) {
-        throw new Error("The purchased price does not match the approved Payment Link price.");
+      if (!sessionPriceId || sessionPriceId !== choice.priceId) {
+        throw new Error("The purchased price does not match the approved Run Audit price.");
       }
 
       const purchasedPrice = await stripe.prices.retrieve(sessionPriceId);
@@ -179,8 +203,8 @@ export async function POST(request: Request) {
       if (userError || !authUser.user) throw new Error("The checkout reference is not linked to a valid Run Audit account.");
 
       subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      if (subscription.status !== "active") {
-        throw new Error("Stripe has confirmed payment, but the subscription is not active yet. Retry after Stripe completes subscription activation.");
+      if (subscription.status !== "active" || subscription.trial_start || subscription.trial_end) {
+        throw new Error("Stripe has not confirmed an active, paid, no-trial Run Audit subscription.");
       }
       const sessionCustomerId = stripeObjectId(session.customer);
       const subscriptionCustomerId = stripeObjectId(subscription.customer);
