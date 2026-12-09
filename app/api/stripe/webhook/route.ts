@@ -39,8 +39,9 @@ function stripeObjectId(value: string | { id: string } | null | undefined) {
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !webhookSecret) {
-    return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 503 });
+  const expectedMode = process.env.STRIPE_EXPECTED_MODE;
+  if (!secret || !webhookSecret || (expectedMode !== "test" && expectedMode !== "live")) {
+    return NextResponse.json({ error: "Stripe webhook is not configured for this deployment mode." }, { status: 503 });
   }
 
   const signature = request.headers.get("stripe-signature");
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   let claimed = false;
 
   try {
-    const mode = getStripeMode(secret);
+    const mode = getStripeMode(secret, expectedMode);
     admin = createSupabaseAdminClient();
 
     // The database function atomically claims an event and safely reclaims failed or stale work.
