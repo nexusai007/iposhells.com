@@ -11,6 +11,7 @@ create table if not exists public.stripe_risk_events (
   ),
   user_id uuid references auth.users(id) on delete set null,
   stripe_charge_id text,
+  stripe_customer_id text,
   stripe_invoice_id text,
   stripe_subscription_id text,
   status text not null default 'needs_review'
