@@ -11,9 +11,14 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
+  const leftBuffer = Buffer.from(a);
+  const rightBuffer = Buffer.from(b);
+  if (leftBuffer.length !== rightBuffer.length) return false;
+  const left = new Uint8Array(leftBuffer.length);
+  const right = new Uint8Array(rightBuffer.length);
+  left.set(leftBuffer);
+  right.set(rightBuffer);
+  return timingSafeEqual(left, right);
 }
 
 function returnToApp(request: Request, result: string) {
