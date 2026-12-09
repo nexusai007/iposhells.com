@@ -4,6 +4,7 @@ import {
   getChoiceByPaymentLink,
   getPaymentChoice,
   getStripeMode,
+  isStripeEventModeValid,
   STRIPE_PAYMENT_LINKS,
   STRIPE_TEST_PAYMENT_LINKS
 } from "../lib/stripe-payment-links.ts";
@@ -40,6 +41,13 @@ const cases = [
     testLink: "plink_1UkW0FPe8sXlte1vq9qUrLHD", testPrice: "price_1UkVzhPe8sXlte1vuuTdoNqF"
   }
 ];
+
+test("Stripe webhook event livemode must match the configured deployment mode", () => {
+  assert.equal(isStripeEventModeValid(false, "test"), true);
+  assert.equal(isStripeEventModeValid(true, "live"), true);
+  assert.equal(isStripeEventModeValid(false, "live"), false);
+  assert.equal(isStripeEventModeValid(true, "test"), false);
+});
 
 test("Stripe secret-key prefixes select the correct isolated mode", () => {
   assert.equal(getStripeMode("sk_test_example", "test"), "test");
