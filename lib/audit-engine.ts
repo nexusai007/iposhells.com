@@ -73,7 +73,7 @@ export function analyzeCsv(content: string): CsvAuditResult {
   const seen = new Set<string>();
   let duplicateRows = 0;
   for (const row of records) {
-    const canonical = columns.map((column) => String(row[column] ?? "").trim().toLowerCase()).join("\u001f");
+    const canonical = columns.map((column) => String(row[column] ?? "").trim().toLowerCase()).join(String.fromCharCode(31));
     const key = createHash("sha256").update(canonical).digest("hex");
     if (seen.has(key)) duplicateRows += 1;
     else seen.add(key);
