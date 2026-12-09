@@ -36,7 +36,11 @@ export async function POST(request: Request) {
     const planId = typeof body.planId === "string" ? body.planId : "";
     const interval = typeof body.interval === "string" ? body.interval : "";
     const plan = getPlan(planId);
-    const choice = getPaymentChoice(planId, interval, getStripeMode(secret));
+    const expectedMode = process.env.STRIPE_EXPECTED_MODE;
+    if (expectedMode !== "test" && expectedMode !== "live") {
+      return NextResponse.json({ error: "Stripe mode is not configured for this deployment." }, { status: 503 });
+    }
+    const choice = getPaymentChoice(planId, interval, getStripeMode(secret, expectedMode));
     if (!plan || !choice) {
       return NextResponse.json({ error: "Choose a valid Run Audit package and billing interval." }, { status: 400 });
     }
