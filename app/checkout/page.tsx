@@ -74,7 +74,7 @@ export default function CheckoutPage() {
         <div className="result-line"><span>Subscription price</span><strong>${amount.toLocaleString("en-US")} / {interval === "month" ? "month" : "year"}</strong></div>
         {interval === "year" && <p className="fine-print">Annual price reflects 10 months of the monthly rate for 12 months of service.</p>}
         <button className="button button-primary" disabled={busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
-        <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Applicable taxes may be added at checkout.</p>
+        <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Listed prices are in USD; applicable taxes are not included in the displayed subscription price.</p>
         {notice && <p className="auth-message" role="status">{notice}</p>}
         {error && <p className="auth-message" role="alert">{error}</p>}
         <p><a href="/pricing">Return to plan comparison</a></p>
