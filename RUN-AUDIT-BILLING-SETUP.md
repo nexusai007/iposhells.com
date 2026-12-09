@@ -40,6 +40,8 @@ The connected Run Audit Supabase database already contains the required billing 
 
 The repository migrations now include the required pending-checkout fields and webhook claim function so a new database can build the same billing foundation. The connected database has additional customer-automation and integration migrations that were applied separately and still need to be reconciled into source control before a full database rebuild is considered reproducible.
 
+The connected database also contains an `automation_outbox` table and secure claim/complete/fail functions, but this project currently has no deployed Supabase Edge Functions and no `pg_cron` scheduler. Therefore there is no active outbox dispatcher for post-payment emails or other queued notifications. The account page provides in-app subscription and package instructions; do not claim a welcome email is sent until an email provider and worker are configured. Supabase Auth confirmation-email delivery and the allowed redirect URLs also remain to be verified.
+
 ## Required Vercel environment variables
 
 Set these separately by environment on the `iposhells-site` Vercel project:
