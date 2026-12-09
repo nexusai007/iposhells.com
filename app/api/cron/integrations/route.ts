@@ -17,9 +17,14 @@ function authorized(request: Request): boolean {
   const match = /^Bearer ([^\s]+)$/i.exec(authorization);
   const supplied = match?.[1];
   if (!secret || !supplied) return false;
-  const expectedBytes = Buffer.from(secret);
-  const suppliedBytes = Buffer.from(supplied);
-  return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
+  const expectedBuffer = Buffer.from(secret);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (expectedBuffer.length !== suppliedBuffer.length) return false;
+  const expectedBytes = new Uint8Array(expectedBuffer.length);
+  const suppliedBytes = new Uint8Array(suppliedBuffer.length);
+  expectedBytes.set(expectedBuffer);
+  suppliedBytes.set(suppliedBuffer);
+  return timingSafeEqual(expectedBytes, suppliedBytes);
 }
 
 export async function GET(request: Request) {
