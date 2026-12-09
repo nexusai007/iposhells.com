@@ -66,10 +66,12 @@ export function getPaymentChoice(planId: string, interval: string, mode: StripeM
 export function getChoiceByPaymentLink(paymentLinkId: string | null | undefined, mode: StripeMode) {
   if (!paymentLinkId) return null;
   const links = mode === "live" ? STRIPE_PAYMENT_LINKS : STRIPE_TEST_PAYMENT_LINKS;
-  for (const [planId, intervals] of Object.entries(links)) {
-    for (const [interval, choice] of Object.entries(intervals)) {
+  for (const planId of Object.keys(links) as PackageId[]) {
+    const intervals = links[planId];
+    for (const interval of ["month", "year"] as const) {
+      const choice = intervals[interval];
       if (choice.paymentLinkId === paymentLinkId) {
-        return { ...choice, planId, interval: interval as BillingInterval, mode };
+        return { ...choice, planId, interval, mode };
       }
     }
   }
