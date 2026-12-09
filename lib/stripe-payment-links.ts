@@ -42,6 +42,10 @@ export const STRIPE_TEST_PAYMENT_LINKS = {
 
 export type PackageId = keyof typeof STRIPE_PAYMENT_LINKS;
 
+export function isStripeEventModeValid(eventLivemode: boolean, mode: StripeMode): boolean {
+  return eventLivemode === (mode === "live");
+}
+
 export function getStripeMode(secretKey: string, expectedMode: string): StripeMode {
   const actualMode: StripeMode | null = secretKey.startsWith("sk_live_") ? "live" :
     secretKey.startsWith("sk_test_") ? "test" : null;
