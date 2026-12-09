@@ -32,7 +32,7 @@ export async function executeCsvAudit(args: {
   let reportUploaded = false;
   let reportRegistered = false;
   const reportId = randomUUID();
-  const storagePath = \`\${userId}/\${reportId}.pdf\`;
+  const storagePath = `${userId}/${reportId}.pdf`;
 
   const rollbackResults = async () => {
     const [{ error: findingsError }, { error: recommendationsError }] = await Promise.all([
@@ -75,6 +75,7 @@ export async function executeCsvAudit(args: {
     if (findingRows.length) {
       const { error } = await admin.from("audit_findings").insert(findingRows);
       if (error) throw new Error("Unable to save audit findings.");
+      resultsPersisted = true;
     }
     if (recommendationRows.length) {
       const { error } = await admin.from("audit_recommendations").insert(recommendationRows);
@@ -87,26 +88,26 @@ export async function executeCsvAudit(args: {
       {
         heading: "Executive summary",
         lines: [
-          \`Audit reference: \${run.id}\`,
-          \`Source file asset: \${assetId}\`,
-          \`Records reviewed: \${result.rowCount}\`,
-          \`Columns reviewed: \${result.columnCount}\`,
-          \`Findings generated: \${result.findings.length}\`,
-          \`Missing cells: \${result.missingCells}\`,
-          \`Exact duplicate rows: \${result.duplicateRows}\`,
-          \`Profile summary: \${safeJson(result.summary)}\`,
-          \`Report generated: \${completedAt}\`
+          `Audit reference: ${run.id}`,
+          `Source file asset: ${assetId}`,
+          `Records reviewed: ${result.rowCount}`,
+          `Columns reviewed: ${result.columnCount}`,
+          `Findings generated: ${result.findings.length}`,
+          `Missing cells: ${result.missingCells}`,
+          `Exact duplicate rows: ${result.duplicateRows}`,
+          `Profile summary: ${safeJson(result.summary)}`,
+          `Report generated: ${completedAt}`
         ]
       },
       {
         heading: "Findings and recommendations",
         lines: result.findings.flatMap((finding, index) => [
-          \`\${index + 1}. \${finding.title} [\${finding.severity.toUpperCase()}]\`,
+          `${index + 1}. ${finding.title} [${finding.severity.toUpperCase()}]`,
           finding.description,
-          \`Evidence: \${safeJson(finding.evidence)}\`,
-          \`Recommended action: \${finding.recommendation.title}\`,
+          `Evidence: ${safeJson(finding.evidence)}`,
+          `Recommended action: ${finding.recommendation.title}`,
           finding.recommendation.description,
-          \`Expected outcome: \${finding.recommendation.expected_outcome}\`,
+          `Expected outcome: ${finding.recommendation.expected_outcome}`,
           ""
         ])
       },
