@@ -11,6 +11,17 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in before connecting QuickBooks." }, { status: 401 });
 
+  const { data: subscription, error: subscriptionError } = await supabase.from("subscriptions")
+    .select("status,workflow_ids")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) {
+    return NextResponse.json({ error: "Unable to verify your Run Audit package." }, { status: 500 });
+  }
+  if (subscription?.status !== "active" || !subscription.workflow_ids?.includes("multi-system-sync")) {
+    return NextResponse.json({ error: "An active Finance or Enterprise subscription is required to connect QuickBooks." }, { status: 403 });
+  }
+
   const state = randomBytes(32).toString("base64url");
   const stateHash = createHash("sha256").update(state).digest("hex");
   const admin = createSupabaseAdminClient();
