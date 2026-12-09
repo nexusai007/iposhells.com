@@ -25,11 +25,11 @@ export async function POST(request: Request) {
     }
 
     const { data: subscription, error: subscriptionError } = await supabase.from("subscriptions")
-      .select("status,package_id")
+      .select("status,package_id,workflow_ids")
       .eq("user_id", user.id)
       .maybeSingle();
     if (subscriptionError) throw subscriptionError;
-    if (subscription?.status !== "active" || !subscription.package_id || !VALID_PACKAGES.has(subscription.package_id)) {
+    if (subscription?.status !== "active" || !subscription.package_id || !VALID_PACKAGES.has(subscription.package_id) || !subscription.workflow_ids?.includes("csv-data-screening")) {
       return NextResponse.json({ error: "An active Run Audit subscription is required before uploading customer data." }, { status: 403 });
     }
 
