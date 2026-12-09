@@ -10,7 +10,6 @@ type Finding = { id: string; severity: string; title: string; description: strin
 type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string };
 
 const when = (value: string) => new Date(value).toLocaleString();
-const bytes = (value: number) => value < 1024 * 1024 ? \`\${Math.max(1, Math.round(value / 1024))} KB\` : \`\${(value / 1024 / 1024).toFixed(1)} MB\`;
 
 export default function DashboardPage() {
   const [email, setEmail] = useState("");
@@ -90,7 +89,7 @@ export default function DashboardPage() {
       const result = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(result.error || "Upload failed.");
       if (!result.reportId) throw new Error(result.error || "The report was not confirmed. Do not upload the same file again until the workspace has refreshed.");
-      setMessage(\`Report ready: \${Number(result.rowCount).toLocaleString()} rows reviewed and \${result.findingsCount} findings created.\`);
+      setMessage(`Report ready: ${Number(result.rowCount).toLocaleString()} rows reviewed and ${result.findingsCount} findings created.`);
       form.reset();
       await refresh();
     } catch (cause) {
@@ -158,7 +157,7 @@ export default function DashboardPage() {
                 {reports.map((report) => (
                   <li key={report.id}>
                     <div><strong>Run Audit CSV Data Screening Report</strong><small>{when(report.created_at)} · {String(report.metadata.source_records_reviewed || 0)} rows · {String(report.metadata.findings_count || 0)} findings</small></div>
-                    <a className="button button-secondary" href={\`/api/reports/\${report.id}\`}>Download PDF</a>
+                    <a className="button button-secondary" href={`/api/reports/${report.id}`}>Download PDF</a>
                   </li>
                 ))}
               </ul>
