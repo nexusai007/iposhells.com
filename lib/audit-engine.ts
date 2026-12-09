@@ -56,13 +56,13 @@ export function analyzeCsv(content: string): CsvAuditResult {
       findings.push({
         severity,
         category: "data_quality",
-        title: \`Missing values in \${column}\`,
-        description: \`\${missing} of \${records.length} records (\${rate}%) have no value in this field. Missing information can weaken downstream reporting and automated decisions.\`,
+        title: `Missing values in ${column}`,
+        description: `${missing} of ${records.length} records (${rate}%) have no value in this field. Missing information can weaken downstream reporting and automated decisions.`,
         evidence: { column, missingRecords: missing, totalRecords: records.length, missingPercent: rate },
         recommendation: {
           priority: rate >= 30 ? "high" : rate >= 15 ? "medium" : "low",
-          title: \`Review completeness of \${column}\`,
-          description: \`Identify why \${column} is blank, define whether it is required, and correct the upstream capture or validation rule.\`,
+          title: `Review completeness of ${column}`,
+          description: `Identify why ${column} is blank, define whether it is required, and correct the upstream capture or validation rule.`,
           expected_outcome: "A measurable reduction in incomplete records and fewer downstream exceptions."
         }
       });
@@ -85,7 +85,7 @@ export function analyzeCsv(content: string): CsvAuditResult {
       severity: duplicateRate >= 10 ? "high" : "medium",
       category: "data_quality",
       title: "Duplicate records detected",
-      description: \`\${duplicateRows} of \${records.length} rows (\${duplicateRate}%) are exact duplicates across the uploaded columns. Duplicates can inflate counts and create repeated work.\`,
+      description: `${duplicateRows} of ${records.length} rows (${duplicateRate}%) are exact duplicates across the uploaded columns. Duplicates can inflate counts and create repeated work.`,
       evidence: { duplicateRows, totalRows: records.length, duplicatePercent: duplicateRate },
       recommendation: {
         priority: duplicateRate >= 10 ? "high" : "medium",
@@ -108,12 +108,12 @@ export function analyzeCsv(content: string): CsvAuditResult {
         severity: failureRate >= 15 ? "high" : failureRate >= 5 ? "medium" : "low",
         category: "operational_exceptions",
         title: "Exceptions in status records",
-        description: \`\${failed} of \${records.length} records (\${failureRate}%) have a status that appears to indicate failure, rejection, overdue work, or an exception. This is a signal for investigation, not a diagnosis of root cause.\`,
+        description: `${failed} of ${records.length} records (${failureRate}%) have a status that appears to indicate failure, rejection, overdue work, or an exception. This is a signal for investigation, not a diagnosis of root cause.`,
         evidence: { statusColumn, exceptionRecords: failed, totalRows: records.length, exceptionPercent: failureRate },
         recommendation: {
           priority: failureRate >= 15 ? "high" : failureRate >= 5 ? "medium" : "low",
           title: "Triage recurring operational exceptions",
-          description: \`Group the exceptions in \${statusColumn} by source, owner, and reason code; resolve the highest-volume causes and monitor the rate over time.\`,
+          description: `Group the exceptions in ${statusColumn} by source, owner, and reason code; resolve the highest-volume causes and monitor the rate over time.`,
           expected_outcome: "Improved visibility into recurring exceptions and a measurable reduction in the exception rate."
         }
       });
@@ -131,12 +131,12 @@ export function analyzeCsv(content: string): CsvAuditResult {
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
         title: "Older records may need review",
-        description: \`\${stale} of \${valid.length} parseable dates in \${dateColumn} (\${staleRate}%) are more than 90 days old. Whether this is an issue depends on the dataset's intended retention and refresh cycle.\`,
+        description: `${stale} of ${valid.length} parseable dates in ${dateColumn} (${staleRate}%) are more than 90 days old. Whether this is an issue depends on the dataset's intended retention and refresh cycle.`,
         evidence: { dateColumn, olderThan90Days: stale, parseableDates: valid.length, olderPercent: staleRate },
         recommendation: {
           priority: staleRate >= 60 ? "high" : "medium",
           title: "Confirm the data refresh and retention policy",
-          description: \`Confirm whether \${dateColumn} should be refreshed, archived, or excluded from current operational reporting; document the accepted freshness threshold.\`,
+          description: `Confirm whether ${dateColumn} should be refreshed, archived, or excluded from current operational reporting; document the accepted freshness threshold.`,
           expected_outcome: "Clearer data freshness controls and fewer decisions based on out-of-date records."
         }
       });
