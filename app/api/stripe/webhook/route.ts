@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
-import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode } from "@/lib/stripe-payment-links";
+import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode, isStripeEventModeValid } from "@/lib/stripe-payment-links";
 
 const INVOICE_EVENTS = new Set(["invoice.paid", "invoice.payment_failed"]);
 
@@ -106,6 +106,9 @@ export async function POST(request: Request) {
 
   try {
     const mode = getStripeMode(secret, expectedMode);
+    if (!isStripeEventModeValid(event.livemode, mode)) {
+      return NextResponse.json({ error: "Stripe event mode does not match this deployment." }, { status: 400 });
+    }
     admin = createSupabaseAdminClient();
 
     // The database function atomically claims an event and safely reclaims failed or stale work.
