@@ -2,31 +2,78 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
-import { getChoiceByPaymentLink } from "@/lib/stripe-payment-links";
+import { getChoiceByPaymentLink, getStripeMode } from "@/lib/stripe-payment-links";
+
+const SUBSCRIPTION_EVENTS = new Set([
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "customer.subscription.paused",
+  "customer.subscription.resumed",
+  "customer.subscription.collection_paused",
+  "customer.subscription.collection_resumed",
+  "customer.subscription.pending_update_applied",
+  "customer.subscription.pending_update_expired"
+]);
+
+async function setEventState(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  eventId: string,
+  status: "processed" | "failed",
+  errorMessage?: string
+) {
+  const { error } = await admin.from("stripe_webhook_events").update({
+    status,
+    processing_started_at: null,
+    last_error: status === "failed" ? (errorMessage || "Unknown webhook processing error").slice(0, 1000) : null,
+    ...(status === "processed" ? { processed_at: new Date().toISOString() } : {})
+  }).eq("event_id", eventId);
+  if (error) throw error;
+}
+
+function stripeObjectId(value: string | { id: string } | null | undefined) {
+  if (!value) return null;
+  return typeof value === "string" ? value : value.id;
+}
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !webhookSecret) return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 503 });
+  if (!secret || !webhookSecret) {
+    return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 503 });
+  }
 
   const signature = request.headers.get("stripe-signature");
   if (!signature) return NextResponse.json({ error: "Missing Stripe signature." }, { status: 400 });
 
   const stripe = new Stripe(secret);
-  const raw = await request.text();
+  const rawBody = await request.text();
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(raw, signature, webhookSecret);
+    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch {
-    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid Stripe webhook signature." }, { status: 400 });
   }
 
+  let admin: ReturnType<typeof createSupabaseAdminClient> | null = null;
+  let claimed = false;
+
   try {
-    const admin = createSupabaseAdminClient();
-    const { data: seen, error: seenError } = await admin.from("stripe_webhook_events")
-      .select("event_id").eq("event_id", event.id).maybeSingle();
-    if (seenError) throw seenError;
-    if (seen) return NextResponse.json({ received: true, duplicate: true });
+    const mode = getStripeMode(secret);
+    admin = createSupabaseAdminClient();
+
+    // The database function atomically claims an event and safely reclaims failed or stale work.
+    const { data: claim, error: claimError } = await admin.rpc("claim_stripe_webhook_event", {
+      p_event_id: event.id,
+      p_event_type: event.type
+    });
+    if (claimError) throw claimError;
+    if (claim === "processed") return NextResponse.json({ received: true, duplicate: true });
+    if (claim !== "claimed") {
+      // Another invocation owns this event. A 5xx asks Stripe to retry rather than losing it.
+      return NextResponse.json({ error: "Webhook event is already being processed." }, { status: 500 });
+    }
+    claimed = true;
 
     let subscription: Stripe.Subscription | null = null;
     let accountId: string | null = null;
@@ -38,106 +85,129 @@ export async function POST(request: Request) {
       const session = event.data.object as Stripe.Checkout.Session;
       completedSession = session;
 
-      if (session.mode !== "subscription" || typeof session.subscription !== "string") {
+      const subscriptionId = stripeObjectId(session.subscription);
+      if (session.mode !== "subscription" || !subscriptionId) {
         throw new Error("Checkout is not a subscription session.");
       }
-      // The paid subscriptions are card/Apple Pay/Link only. Never grant access for an unpaid or zero-total session.
-      if (session.payment_status !== "paid") throw new Error("Checkout payment is not confirmed as paid.");
+      if (session.payment_status !== "paid") {
+        throw new Error("Checkout payment is not confirmed as paid.");
+      }
 
-      const choice = getChoiceByPaymentLink(typeof session.payment_link === "string" ? session.payment_link : null);
-      if (!choice) throw new Error("Unknown Stripe Payment Link: it is not one of the six approved Run Audit links.");
-      if (!session.client_reference_id) throw new Error("Missing one-time checkout reference.");
+      const paymentLinkId = stripeObjectId(session.payment_link);
+      const choice = getChoiceByPaymentLink(paymentLinkId, mode);
+      if (!choice) throw new Error("Unknown Payment Link: it is not one of the six approved Run Audit links.");
+      if (!session.client_reference_id) throw new Error("Missing server-created checkout reference.");
 
       const { data: pending, error: pendingError } = await admin.from("pending_checkouts")
-        .select("client_reference_id,user_id,package_id,billing_interval,payment_link_id,expires_at,stripe_checkout_session_id")
-        .eq("client_reference_id", session.client_reference_id).maybeSingle();
+        .select("client_reference_id,request_key,user_id,package_id,billing_interval,payment_link_id,price_id,expires_at,stripe_checkout_session_id,completed_at")
+        .eq("client_reference_id", session.client_reference_id)
+        .maybeSingle();
       if (pendingError) throw pendingError;
       if (!pending) throw new Error("Checkout reference is unknown.");
-      if (pending.payment_link_id !== choice.paymentLinkId ||
+
+      if (!pending.request_key || pending.payment_link_id !== choice.paymentLinkId ||
+          pending.price_id !== choice.priceId ||
           pending.package_id !== choice.planId ||
           pending.billing_interval !== choice.interval) {
-        throw new Error("Payment Link, package and billing interval do not match the server-created checkout reference.");
+        throw new Error("The Payment Link, price, package and billing interval do not match the server-created checkout record.");
       }
       if (pending.stripe_checkout_session_id && pending.stripe_checkout_session_id !== session.id) {
-        throw new Error("This one-time checkout reference has already been consumed by another session.");
+        throw new Error("This checkout reference has already been consumed by a different Stripe session.");
+      }
+      if (pending.completed_at && pending.stripe_checkout_session_id !== session.id) {
+        throw new Error("This checkout reference is no longer open.");
       }
       if (!pending.stripe_checkout_session_id && new Date(pending.expires_at).getTime() < Date.now()) {
         throw new Error("Checkout reference expired.");
       }
 
-      const [lineItems, linkItems] = await Promise.all([
+      const [lineItems, linkItems, paymentLink] = await Promise.all([
         stripe.checkout.sessions.listLineItems(session.id, { limit: 2 }),
-        stripe.paymentLinks.listLineItems(choice.paymentLinkId, { limit: 2 })
+        stripe.paymentLinks.listLineItems(choice.paymentLinkId, { limit: 2 }),
+        stripe.paymentLinks.retrieve(choice.paymentLinkId)
       ]);
-      if (lineItems.data.length !== 1 || linkItems.data.length !== 1) {
-        throw new Error("The Stripe checkout and configured Payment Link must each contain exactly one subscription item.");
+      if (!paymentLink.active) throw new Error("The configured Run Audit Payment Link is no longer active.");
+      const trialDays = (paymentLink.subscription_data as { trial_period_days?: number | null } | null)?.trial_period_days;
+      if (typeof trialDays === "number" && trialDays > 0) {
+        throw new Error("A free trial is not permitted for Run Audit subscriptions.");
       }
-      const sessionPriceRaw = lineItems.data[0].price;
-      const linkPriceRaw = linkItems.data[0].price;
-      const [purchasedPrice, configuredLinkPrice] = await Promise.all([
-        typeof sessionPriceRaw === "string" ? stripe.prices.retrieve(sessionPriceRaw) : Promise.resolve(sessionPriceRaw),
-        typeof linkPriceRaw === "string" ? stripe.prices.retrieve(linkPriceRaw) : Promise.resolve(linkPriceRaw)
-      ]);
-      if (!purchasedPrice || !configuredLinkPrice ||
-          purchasedPrice.id !== configuredLinkPrice.id ||
-          purchasedPrice.currency !== "usd" ||
+      if (lineItems.data.length !== 1 || linkItems.data.length !== 1) {
+        throw new Error("Checkout and Payment Link must each contain exactly one subscription item.");
+      }
+
+      const sessionPriceId = stripeObjectId(lineItems.data[0].price);
+      const configuredPriceId = stripeObjectId(linkItems.data[0].price);
+      if (!sessionPriceId || sessionPriceId !== configuredPriceId || sessionPriceId !== choice.priceId) {
+        throw new Error("The purchased price does not match the approved Payment Link price.");
+      }
+
+      const purchasedPrice = await stripe.prices.retrieve(sessionPriceId);
+      if (purchasedPrice.currency !== "usd" ||
           purchasedPrice.unit_amount !== choice.amount * 100 ||
           purchasedPrice.recurring?.interval !== choice.interval ||
           (purchasedPrice.recurring?.interval_count ?? 1) !== 1) {
-        throw new Error("The Checkout price ID, amount, currency or billing interval does not match the current Stripe Payment Link and approved package.");
+        throw new Error("The purchased price amount, currency or billing interval does not match the approved package.");
       }
 
-      const verifiedAccountId = pending.user_id;
-      const verifiedPackageId = choice.planId;
-      const verifiedInterval = choice.interval;
-      const verifiedPlan = getPlan(verifiedPackageId);
-      if (!verifiedPlan) throw new Error("The approved package is missing from the server catalog.");
-      accountId = verifiedAccountId;
-      packageId = verifiedPackageId;
-      interval = verifiedInterval;
+      const plan = getPlan(choice.planId);
+      if (!plan) throw new Error("The approved Run Audit package is missing from the server catalog.");
 
-      const { data: authUser, error: userError } = await admin.auth.admin.getUserById(verifiedAccountId);
-      if (userError || !authUser.user) throw new Error("The checkout reference is not linked to a valid Supabase account.");
+      const { data: authUser, error: userError } = await admin.auth.admin.getUserById(pending.user_id);
+      if (userError || !authUser.user) throw new Error("The checkout reference is not linked to a valid Run Audit account.");
 
-      subscription = await stripe.subscriptions.retrieve(session.subscription);
+      subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (subscription.status !== "active") {
+        throw new Error("Stripe has confirmed payment, but the subscription is not active yet. Retry after Stripe completes subscription activation.");
+      }
+      const sessionCustomerId = stripeObjectId(session.customer);
+      const subscriptionCustomerId = stripeObjectId(subscription.customer);
+      if (!subscriptionCustomerId || (sessionCustomerId && sessionCustomerId !== subscriptionCustomerId)) {
+        throw new Error("Checkout and subscription customer records do not match.");
+      }
+
+      accountId = pending.user_id;
+      packageId = plan.id;
+      interval = choice.interval;
+
       subscription = await stripe.subscriptions.update(subscription.id, {
         metadata: {
           ...subscription.metadata,
-          supabase_user_id: verifiedAccountId,
-          plan_id: verifiedPackageId,
-          plan_name: verifiedPlan.name,
-          billing_interval: verifiedInterval
+          supabase_user_id: accountId,
+          plan_id: packageId,
+          plan_name: plan.name,
+          billing_interval: interval
         }
       });
-    } else if (
-      event.type === "customer.subscription.created" ||
-      event.type === "customer.subscription.updated" ||
-      event.type === "customer.subscription.deleted"
-    ) {
-      subscription = event.data.object as Stripe.Subscription;
+    } else if (SUBSCRIPTION_EVENTS.has(event.type)) {
+      const eventSubscription = event.data.object as Stripe.Subscription;
+      // Always retrieve the latest state. Stripe can deliver lifecycle events out of order;
+      // the event snapshot may predate metadata written by checkout.session.completed.
+      subscription = await stripe.subscriptions.retrieve(eventSubscription.id);
       accountId = subscription.metadata.supabase_user_id || null;
       packageId = subscription.metadata.plan_id || null;
       interval = subscription.metadata.billing_interval === "year" ? "year" :
         subscription.metadata.billing_interval === "month" ? "month" : null;
 
-      // Stripe may deliver subscription lifecycle events before checkout completion.
-      // The checkout event resolves the trusted pending reference and writes the initial subscription state.
       if (!accountId || !packageId || !interval) {
-        return NextResponse.json({ received: true, deferred: true });
+        throw new Error("Subscription is not yet linked to a verified Run Audit checkout. Stripe will retry this event.");
       }
     } else {
-      const { error: logError } = await admin.from("stripe_webhook_events")
-        .insert({ event_id: event.id, event_type: event.type });
-      if (logError && logError.code !== "23505") throw logError;
+      await setEventState(admin, event.id, "processed");
       return NextResponse.json({ received: true, ignored: true });
     }
 
     const plan = packageId ? getPlan(packageId) : null;
-    if (!subscription || !accountId || !plan || !interval) throw new Error("Verified checkout is missing subscription/account/package mapping.");
+    if (!subscription || !accountId || !plan || !interval) {
+      throw new Error("Verified checkout is missing its subscription, account or package mapping.");
+    }
 
-    const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-    const price = subscription.items.data[0]?.price;
-    const periodEnd = (subscription as Stripe.Subscription & { current_period_end?: number }).current_period_end;
+    const customerId = stripeObjectId(subscription.customer);
+    const subscriptionItem = subscription.items.data[0];
+    if (!customerId || !subscriptionItem) throw new Error("Stripe subscription is missing its customer or price item.");
+
+    const itemPeriodEnd = (subscriptionItem as Stripe.SubscriptionItem & { current_period_end?: number }).current_period_end;
+    const legacyPeriodEnd = (subscription as unknown as { current_period_end?: number }).current_period_end;
+    const periodEnd = itemPeriodEnd ?? legacyPeriodEnd;
 
     const { error: upsertError } = await admin.from("subscriptions").upsert({
       user_id: accountId,
@@ -148,8 +218,8 @@ export async function POST(request: Request) {
       plan_name: plan.name,
       billing_interval: interval,
       workflow_ids: [...plan.workflowIds],
-      currency: price?.currency || "usd",
-      amount_total: price?.unit_amount ?? null,
+      currency: subscriptionItem.price.currency || "usd",
+      amount_total: subscriptionItem.price.unit_amount ?? null,
       trial_start: null,
       trial_end: null,
       current_period_end: typeof periodEnd === "number" ? new Date(periodEnd * 1000).toISOString() : null,
@@ -159,7 +229,7 @@ export async function POST(request: Request) {
     if (upsertError) throw upsertError;
 
     if (completedSession) {
-      const { data: claimed, error: claimError } = await admin.from("pending_checkouts")
+      const { data: claimedCheckout, error: checkoutClaimError } = await admin.from("pending_checkouts")
         .update({
           stripe_checkout_session_id: completedSession.id,
           stripe_subscription_id: subscription.id,
@@ -167,17 +237,24 @@ export async function POST(request: Request) {
         })
         .eq("client_reference_id", completedSession.client_reference_id)
         .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + completedSession.id)
-        .select("client_reference_id").maybeSingle();
-      if (claimError) throw claimError;
-      if (!claimed) throw new Error("Checkout reference could not be safely claimed.");
+        .select("client_reference_id")
+        .maybeSingle();
+      if (checkoutClaimError) throw checkoutClaimError;
+      if (!claimedCheckout) throw new Error("The one-time checkout reference could not be safely claimed.");
     }
 
-    const { error: logError } = await admin.from("stripe_webhook_events")
-      .insert({ event_id: event.id, event_type: event.type });
-    if (logError && logError.code !== "23505") throw logError;
+    await setEventState(admin, event.id, "processed");
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("Stripe webhook processing failed", error);
+    const message = error instanceof Error ? error.message : "Unknown webhook processing error";
+    if (admin && claimed) {
+      try {
+        await setEventState(admin, event.id, "failed", message);
+      } catch (stateError) {
+        console.error("Unable to record failed Stripe webhook state", stateError);
+      }
+    }
+    console.error("Stripe webhook processing failed", { eventId: event.id, eventType: event.type, message });
     return NextResponse.json({ error: "Webhook processing failed; Stripe may retry." }, { status: 500 });
   }
 }
