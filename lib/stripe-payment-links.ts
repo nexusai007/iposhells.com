@@ -42,10 +42,17 @@ export const STRIPE_TEST_PAYMENT_LINKS = {
 
 export type PackageId = keyof typeof STRIPE_PAYMENT_LINKS;
 
-export function getStripeMode(secretKey: string): StripeMode {
-  if (secretKey.startsWith("sk_live_")) return "live";
-  if (secretKey.startsWith("sk_test_")) return "test";
-  throw new Error("STRIPE_SECRET_KEY must be a Stripe test or live secret key.");
+export function getStripeMode(secretKey: string, expectedMode: string): StripeMode {
+  const actualMode: StripeMode | null = secretKey.startsWith("sk_live_") ? "live" :
+    secretKey.startsWith("sk_test_") ? "test" : null;
+  if (!actualMode) throw new Error("STRIPE_SECRET_KEY must be a Stripe test or live secret key.");
+  if (expectedMode !== "test" && expectedMode !== "live") {
+    throw new Error("STRIPE_EXPECTED_MODE must be explicitly set to test or live.");
+  }
+  if (actualMode !== expectedMode) {
+    throw new Error("Stripe secret key mode does not match STRIPE_EXPECTED_MODE.");
+  }
+  return actualMode;
 }
 
 export function getPaymentChoice(planId: string, interval: string, mode: StripeMode) {
