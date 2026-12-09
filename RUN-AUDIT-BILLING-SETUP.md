@@ -1,10 +1,10 @@
-# Run Audit paid billing integration — isolated preview
+# Run Audit paid billing integration — production release candidate
 
-This work is isolated on `runaudit-six-stripe-links-no-trial-dec-2026`. It does not change the production branch, Stripe account settings, or Supabase settings.
+This integration is isolated on `runaudit-production-hardening-2026-12-09`. It preserves the six existing LIVE Stripe Payment Links, their products, prices, and no-trial commercial terms. The production `main` branch is not changed by this work.
 
 ## Commercial rules
 
-The six existing Stripe Payment Links are the source of truth:
+The six LIVE Stripe Payment Links are the source of truth:
 
 | Package | Monthly | Annual |
 |---|---:|---:|
@@ -14,77 +14,79 @@ The six existing Stripe Payment Links are the source of truth:
 
 Annual prices equal ten monthly payments for twelve months of service. No free trial is offered or created. The 30-day paid pilot remains a separate, qualified-customer arrangement under a written proposal; it is not part of checkout.
 
+## Mode separation
+
+The server selects the matching six-link catalog from the Stripe secret-key prefix and requires an explicit `STRIPE_EXPECTED_MODE` value:
+
+- Preview: `STRIPE_EXPECTED_MODE=test`, TEST `STRIPE_SECRET_KEY`, TEST `STRIPE_WEBHOOK_SECRET`, and the Run Audit Supabase project.
+- Production: `STRIPE_EXPECTED_MODE=live`, LIVE `STRIPE_SECRET_KEY`, LIVE `STRIPE_WEBHOOK_SECRET`, and the Run Audit Supabase project.
+
+A mode mismatch fails closed. Test credentials can never select live Payment Links; live credentials can never select test Payment Links. Do not copy a TEST webhook secret into Production or a LIVE secret into Preview.
+
 ## Checkout/account association
 
-- Customer must authenticate with Supabase before checkout.
-- The server chooses one of the six fixed Payment Links from the validated package and billing interval.
-- The server appends the authenticated Supabase user UUID as Stripe's `client_reference_id`.
-- The webhook verifies the Stripe signature, confirms the Payment Link ID, validates the single USD line item amount and recurring interval, verifies the Supabase user, and only then records the subscription.
-- The webhook copies the verified account and package mapping onto Stripe subscription metadata for later subscription lifecycle events.
-- Checkout return URLs are not used to activate subscriptions.
+- The customer must authenticate with Supabase before checkout.
+- The server selects one of the six fixed Payment Links from the validated package and billing interval.
+- A server-generated random `client_reference_id` binds the payment to the authenticated Supabase user. The Supabase user UUID is never exposed in a customer-editable Stripe URL.
+- `pending_checkouts` records the required `request_key` and exact `price_id` as well as the Payment Link, package, interval, user and expiry.
+- The webhook verifies the Stripe signature, expected mode, Payment Link ID, price ID, currency, amount, recurring interval, no-trial configuration, and the Supabase user before recording a subscription.
+- The webhook writes verified account/package metadata to the Stripe subscription so later lifecycle events can be reconciled even when Stripe delivers events out of order.
+- Checkout redirects do not activate accounts. Only a valid signed Stripe event can activate or change subscription status.
+- The account page waits for webhook confirmation after a successful checkout and warns the customer not to pay again while confirmation is pending.
 
-## Database
+## Database and webhook processing
 
-Apply the existing migration first:
+The connected Run Audit Supabase database already contains the required billing schema, including `request_key`, `price_id`, webhook processing state, and the `claim_stripe_webhook_event` function. The function is restricted to `service_role` and provides atomic claims, duplicate detection, stale-claim recovery and failed-event retry.
 
-`supabase/migrations/202611270001_initial_billing.sql`
+The repository migrations now include the required pending-checkout fields and webhook claim function so a new database can build the same billing foundation. The connected database has additional customer-automation and integration migrations that were applied separately and still need to be reconciled into source control before a full database rebuild is considered reproducible.
 
-Then apply the additive migration:
+## Required Vercel environment variables
 
-`supabase/migrations/202612070001_package_billing.sql`
+Set these separately by environment on the `iposhells-site` Vercel project:
 
-The second migration adds package metadata columns and an index. It retains legacy trial columns and status values for compatibility with any historical rows; the updated checkout never creates a trial and the webhook writes both trial fields as NULL.
+| Variable | Preview | Production |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Run Audit Supabase URL | Same Run Audit Supabase URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Run Audit publishable key | Same Run Audit publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Run Audit service-role secret | Same Run Audit service-role secret |
+| `STRIPE_EXPECTED_MODE` | `test` | `live` |
+| `STRIPE_SECRET_KEY` | Stripe TEST secret | Stripe LIVE secret |
+| `STRIPE_WEBHOOK_SECRET` | TEST endpoint signing secret | LIVE endpoint signing secret |
+| `NEXT_PUBLIC_SITE_URL` | Exact protected preview origin | `https://runaudit.io` |
 
-## Preview environment variables
+The code also accepts the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` as a fallback. Never expose the service-role key through a `NEXT_PUBLIC_` variable. Never commit real credentials.
 
-Configure these only for a protected Vercel preview after the account owner approves connecting the preview:
+## Webhook events
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — server only; never expose in a browser variable
-- `STRIPE_SECRET_KEY` — TEST-mode secret for test fixtures/test-mode links only
-- `STRIPE_WEBHOOK_SECRET` — signing secret for the preview webhook
-- `NEXT_PUBLIC_SITE_URL` — exact protected preview deployment URL
-
-Never commit credentials or copy production secrets into preview. The six supplied live Payment Links must not be used for a test payment. A real payment must not be initiated during preview testing.
-
-## Supabase Auth
-
-For preview testing, set the preview URL as the Supabase Auth Site URL only in a dedicated test project, and add:
-
-`https://YOUR-PREVIEW-DOMAIN/auth/callback`
-
-Do not change the production Supabase Auth URL while testing. Keep email confirmation enabled and configure reliable SMTP delivery before customer launch.
-
-## Stripe webhook
-
-Configure a TEST-mode webhook for the protected preview URL:
-
-`https://YOUR-PREVIEW-DOMAIN/api/stripe/webhook`
-
-Subscribe to:
+The application handles:
 
 - `checkout.session.completed`
+- `checkout.session.async_payment_succeeded`
 - `customer.subscription.created`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
+- `customer.subscription.paused`
+- `customer.subscription.resumed`
+- `customer.subscription.collection_paused`
+- `customer.subscription.collection_resumed`
+- `customer.subscription.pending_update_applied`
+- `customer.subscription.pending_update_expired`
 
-The six supplied live links remain unchanged. End-to-end payment testing requires test-mode Payment Links/Prices and test keys; do not substitute a live charge.
+Create distinct TEST and LIVE endpoints pointing to the corresponding deployed Run Audit webhook URL. Each endpoint must have its own signing secret saved in the matching Vercel environment. The currently discovered TEST endpoint targets the obsolete preview branch; no LIVE endpoint was found.
 
-## Required validation before any production approval
+## Validation before production release
 
-1. Build succeeds on the isolated integration branch.
-2. Signup, email confirmation, login, and signout work on preview.
-3. All six package/interval combinations resolve to their exact existing Payment Link URL.
-4. Each URL receives the signed-in Supabase user's `client_reference_id`.
-5. Test-mode webhook rejects invalid signatures and unknown Payment Link IDs.
-6. Test-mode webhook rejects a mismatched amount, currency, or billing interval.
-7. A valid signed test checkout updates only the matching Supabase account.
-8. Subscription lifecycle events update the same account and remain idempotent.
-9. A signed-in user can read only their own subscription row.
-10. Customer Portal opens for the correct Stripe customer.
-11. Cancelled checkout does not create an active paid subscription.
-12. No trial is offered, created, or represented in the customer flow.
-13. Production site, SEO, logos, styling, pricing, Stripe links, and existing records remain unchanged.
+1. CI resolves and creates the lockfile, installs from it, runs the billing mapping tests, and completes the production build.
+2. All six TEST and all six LIVE package/interval mappings resolve to the exact Stripe Payment Link and Price IDs verified in the connected account.
+3. Signup, email confirmation, login and signout work with the configured Supabase Auth redirect URL and outbound email delivery.
+4. A signed-in customer can create a pending checkout with non-null `request_key` and `price_id`.
+5. TEST webhook rejects invalid signatures, unknown Payment Links, wrong mode, mismatched prices, amounts, currency, intervals and expired references.
+6. A valid signed TEST checkout activates only the matching Supabase user.
+7. Duplicate and out-of-order subscription lifecycle events remain idempotent and reconcile to the latest Stripe subscription state.
+8. A signed-in customer sees the activated plan and can open the Stripe Customer Portal.
+9. Cancellations and failed-payment status changes are reflected in the account record.
+10. No trial is offered, created, or represented in checkout.
+11. Existing LIVE Payment Link URLs, products and prices remain unchanged.
+12. Production environment variables and distinct LIVE webhook signing secret are verified before the release is merged/deployed.
 
-A successful build alone does not prove Stripe or Supabase is configured. Do not call the checkout integration complete until the test-mode webhook and database checks pass.
+A successful build or a direct Stripe test payment alone does not prove the complete customer journey. Do not mark the release live until signed webhook delivery and Supabase account activation are verified.
