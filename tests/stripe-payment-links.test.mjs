@@ -42,10 +42,12 @@ const cases = [
 ];
 
 test("Stripe secret-key prefixes select the correct isolated mode", () => {
-  assert.equal(getStripeMode("sk_test_example"), "test");
-  assert.equal(getStripeMode("sk_live_example"), "live");
-  assert.throws(() => getStripeMode("pk_test_example"));
-  assert.throws(() => getStripeMode(""));
+  assert.equal(getStripeMode("sk_test_example", "test"), "test");
+  assert.equal(getStripeMode("sk_live_example", "live"), "live");
+  assert.throws(() => getStripeMode("sk_test_example", "live"));
+  assert.throws(() => getStripeMode("sk_test_example", ""));
+  assert.throws(() => getStripeMode("pk_test_example", "test"));
+  assert.throws(() => getStripeMode("", "test"));
 });
 
 for (const item of cases) {
