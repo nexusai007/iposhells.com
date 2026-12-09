@@ -306,6 +306,15 @@ export async function handleQuickBooksSyncJob(
     throw new PermanentJobError(`Unsupported QuickBooks job type: ${job.job_type}`);
   }
 
+  const { data: subscription, error: subscriptionError } = await admin.from("subscriptions")
+    .select("status,workflow_ids")
+    .eq("user_id", job.user_id)
+    .maybeSingle();
+  if (subscriptionError) throw new Error("Unable to verify the QuickBooks subscription entitlement.");
+  if (subscription?.status !== "active" || !subscription.workflow_ids?.includes("multi-system-sync")) {
+    throw new PermanentJobError("An active Finance or Enterprise subscription is required for QuickBooks synchronization.");
+  }
+
   const { data: connection, error: connectionError } = await admin.from("integration_connections")
     .select("id,user_id,provider,external_account_id,status,credential_secret_ref,access_token_expires_at,refresh_token_expires_at,last_synced_at,cursor")
     .eq("id", job.connection_id)
