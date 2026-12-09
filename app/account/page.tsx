@@ -27,7 +27,8 @@ export default function AccountPage() {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
-    const checkoutComplete = new URLSearchParams(window.location.search).get("checkout") === "complete";
+    const checkoutState = new URLSearchParams(window.location.search).get("checkout");
+    const checkoutComplete = checkoutState === "success" || checkoutState === "complete";
 
     async function loadAccount() {
       if (!active) return;
@@ -113,6 +114,7 @@ export default function AccountPage() {
         <p>Your subscription is active. Keep this account page as your billing and package reference. Use Manage billing for invoices, payment methods, or subscription changes.</p>
       </>}
       {subscription.stripe_customer_id && <button className="button button-primary" disabled={busy} onClick={portal}>{busy ? "Opening portal…" : "Manage billing"}</button>}
+      {subscription.status === "active" && <a className="button button-secondary" href="/dashboard">Open audit workspace</a>}
     </> : <>
       <p>No paid subscription is linked to this account yet.</p>
       <a className="button button-primary" href="/pricing">Compare plans</a>
