@@ -7,6 +7,7 @@ export const PLANS = [
     monthlyUsd: STRIPE_PAYMENT_LINKS["core-ops-controls"].month.amount,
     annualUsd: STRIPE_PAYMENT_LINKS["core-ops-controls"].year.amount,
     workflowIds: [
+      "csv-data-screening",
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
       "ticket-triage-routing",
@@ -19,6 +20,7 @@ export const PLANS = [
     monthlyUsd: STRIPE_PAYMENT_LINKS["finance-data-governance"].month.amount,
     annualUsd: STRIPE_PAYMENT_LINKS["finance-data-governance"].year.amount,
     workflowIds: [
+      "csv-data-screening",
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
       "ticket-triage-routing",
@@ -36,6 +38,7 @@ export const PLANS = [
     monthlyUsd: STRIPE_PAYMENT_LINKS["enterprise-suite"].month.amount,
     annualUsd: STRIPE_PAYMENT_LINKS["enterprise-suite"].year.amount,
     workflowIds: [
+      "csv-data-screening",
       "operational-status-broadcasting",
       "sla-monitoring-alerts",
       "ticket-triage-routing",
