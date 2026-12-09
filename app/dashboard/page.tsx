@@ -1,0 +1,191 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+
+type Subscription = { status: string; plan_name: string | null; billing_interval: string };
+type Run = { id: string; status: string; row_count: number; findings_count: number; started_at: string; completed_at: string | null };
+type Report = { id: string; created_at: string; metadata: Record<string, unknown> };
+type Finding = { id: string; severity: string; title: string; description: string; category: string };
+type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string };
+
+const when = (value: string) => new Date(value).toLocaleString();
+const bytes = (value: number) => value < 1024 * 1024 ? \`\${Math.max(1, Math.round(value / 1024))} KB\` : \`\${(value / 1024 / 1024).toFixed(1)} MB\`;
+
+export default function DashboardPage() {
+  const [email, setEmail] = useState("");
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    const supabase = createSupabaseBrowserClient();
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    if (!user) {
+      window.location.href = "/auth/login";
+      return;
+    }
+    setEmail(user.email || "");
+
+    const [sub, runResult, reportResult, assetResult] = await Promise.all([
+      supabase.from("subscriptions").select("status,plan_name,billing_interval").eq("user_id", user.id).maybeSingle(),
+      supabase.from("audit_runs").select("id,status,row_count,findings_count,started_at,completed_at").eq("user_id", user.id).order("started_at", { ascending: false }).limit(10),
+      supabase.from("executive_reports").select("id,created_at,metadata").eq("user_id", user.id).eq("status", "ready").order("created_at", { ascending: false }).limit(10),
+      supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10)
+    ]);
+
+    if (sub.error || runResult.error || reportResult.error || assetResult.error) {
+      throw new Error("We could not load all of your workspace data. Refresh the page or contact support.");
+    }
+
+    setSubscription(sub.data as Subscription | null);
+    setRuns((runResult.data || []) as Run[]);
+    setReports((reportResult.data || []) as Report[]);
+    setAssets((assetResult.data || []) as Asset[]);
+
+    const latest = (runResult.data || []).find((run) => run.status === "completed");
+    if (latest) {
+      const { data, error: findingError } = await supabase.from("audit_findings")
+        .select("id,severity,title,description,category")
+        .eq("user_id", user.id)
+        .eq("audit_run_id", latest.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (findingError) throw findingError;
+      setFindings((data || []) as Finding[]);
+    } else {
+      setFindings([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Workspace could not load."))
+      .finally(() => setLoading(false));
+  }, [refresh]);
+
+  async function upload(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    const form = event.currentTarget;
+    const input = form.elements.namedItem("file") as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      setError("Choose a CSV file first.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/data/upload", { method: "POST", body });
+      const result = await response.json();
+      if (!response.ok && response.status !== 202) throw new Error(result.error || "Upload failed.");
+      if (!result.reportId) throw new Error(result.error || "The report was not confirmed. Do not upload the same file again until the workspace has refreshed.");
+      setMessage(\`Report ready: \${Number(result.rowCount).toLocaleString()} rows reviewed and \${result.findingsCount} findings created.\`);
+      form.reset();
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Upload failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signout() {
+    await createSupabaseBrowserClient().auth.signOut();
+    window.location.href = "/";
+  }
+
+  if (loading) {
+    return <main className="tool-page"><section className="tool-intro"><h1>Loading your Run Audit workspace…</h1></section></main>;
+  }
+
+  return (
+    <main className="tool-page workspace-page">
+      <header className="tool-header">
+        <a className="brand" href="/"><img src="/run-logo.jpg" alt="Run Audit" width="44" height="44" /><span>Run Audit</span></a>
+        <nav><a href="/account">Account</a><a href="/pricing">Packages</a><button onClick={signout}>Sign out</button></nav>
+      </header>
+
+      <section className="tool-intro">
+        <p className="eyebrow">CUSTOMER WORKSPACE</p>
+        <h1>Your audit and report centre</h1>
+        <p>{email} · {subscription?.plan_name || "Run Audit subscription"} · {subscription?.billing_interval === "year" ? "Annual" : "Monthly"} billing · {subscription?.status || "No subscription"}</p>
+      </section>
+
+      {subscription?.status !== "active" ? (
+        <section className="workspace-panel">
+          <h2>An active paid subscription is required</h2>
+          <p>Your secure workspace becomes available after Stripe confirms your subscription.</p>
+          <a className="button button-primary" href="/pricing">View packages</a>
+        </section>
+      ) : (
+        <>
+          <section className="workspace-panel">
+            <p className="eyebrow">SUPPORTED INITIAL WORKFLOW</p>
+            <h2>Upload a CSV data export</h2>
+            <p>Run Audit screens the file for missing values, exact duplicate rows, recognized status exceptions, and older date records. Results are saved to your private workspace and a downloadable PDF report is generated.</p>
+            <form className="workspace-upload" onSubmit={upload}>
+              <label>Choose a CSV file<input type="file" name="file" accept=".csv,text/csv" required /></label>
+              <button className="button button-primary" disabled={busy}>{busy ? "Uploading and generating report…" : "Upload and run screening"}</button>
+              <small>CSV only · 10 MB maximum · 50,000 rows · 250 columns</small>
+            </form>
+            {message && <p className="workspace-success" role="status">{message}</p>}
+            {error && <p className="auth-message" role="alert">{error}</p>}
+            <p className="workspace-disclaimer">This is deterministic data screening, not a full audit, assurance engagement, compliance certification, or verified savings calculation. Review all findings in business context.</p>
+          </section>
+
+          <section className="workspace-stats">
+            <article><span>Source files</span><strong>{assets.length}</strong></article>
+            <article><span>Audit runs</span><strong>{runs.length}</strong></article>
+            <article><span>Reports ready</span><strong>{reports.length}</strong></article>
+          </section>
+
+          <section className="workspace-panel">
+            <p className="eyebrow">DELIVERY</p>
+            <h2>Your executive reports</h2>
+            {reports.length ? (
+              <ul className="workspace-list">
+                {reports.map((report) => (
+                  <li key={report.id}>
+                    <div><strong>Run Audit CSV Data Screening Report</strong><small>{when(report.created_at)} · {String(report.metadata.source_records_reviewed || 0)} rows · {String(report.metadata.findings_count || 0)} findings</small></div>
+                    <a className="button button-secondary" href={\`/api/reports/\${report.id}\`}>Download PDF</a>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No reports have been generated yet. Upload a CSV export to create your first report.</p>}
+          </section>
+
+          <section className="workspace-panel">
+            <p className="eyebrow">LATEST RESULTS</p>
+            <h2>Recent audit runs</h2>
+            {runs.length ? (
+              <ul className="workspace-list">
+                {runs.map((run) => (
+                  <li key={run.id}>
+                    <div><strong>{run.status.toUpperCase()} · {run.row_count.toLocaleString()} rows · {run.findings_count} findings</strong><small>{when(run.started_at)} · {run.id}</small></div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No audit runs yet.</p>}
+            {findings.length > 0 && <>
+              <h3>Findings from the latest completed run</h3>
+              <ul className="workspace-findings">
+                {findings.map((finding) => <li key={finding.id}><span>{finding.severity.toUpperCase()}</span><strong>{finding.title}</strong><p>{finding.description}</p></li>)}
+              </ul>
+            </>}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}
