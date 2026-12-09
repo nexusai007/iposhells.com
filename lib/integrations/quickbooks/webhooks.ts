@@ -19,7 +19,12 @@ export function verifyIntuitWebhookSignature(rawBody: string, signature: string,
   const expected = createHmac("sha256", verifierToken).update(rawBody, "utf8").digest();
   let supplied: Buffer;
   try { supplied = Buffer.from(signature, "base64"); } catch { return false; }
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  if (supplied.length !== expected.length) return false;
+  const left = new Uint8Array(supplied.length);
+  const right = new Uint8Array(expected.length);
+  left.set(supplied);
+  right.set(expected);
+  return timingSafeEqual(left, right);
 }
 
 function record(value: unknown): Record<string, unknown> {
