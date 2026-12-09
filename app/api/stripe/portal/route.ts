@@ -15,7 +15,7 @@ export async function POST() {
     const secret = process.env.STRIPE_SECRET_KEY;
     const site = process.env.NEXT_PUBLIC_SITE_URL;
     if (!secret || !site) return NextResponse.json({ error: "Stripe is not configured." }, { status: 503 });
-    const stripe = new Stripe(secret);
+    const stripe = new Stripe(secret, { apiVersion: "2026-11-18.endive" });
     const session = await stripe.billingPortal.sessions.create({
       customer: data.stripe_customer_id,
       return_url: `${site}/account`
