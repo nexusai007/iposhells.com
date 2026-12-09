@@ -82,3 +82,31 @@
 .stats-disclaimer{max-width:980px;margin:24px 0 0;color:#667085;font-size:.78rem;line-height:1.6}
 @media(max-width:900px){.stats-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.stats-grid{grid-template-columns:1fr}.stat-card{padding:22px}}
+
+
+.workspace-page{padding-bottom:80px}
+.workspace-page .tool-intro{padding-bottom:24px}
+.workspace-panel{max-width:1100px;margin:18px auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 35px #10233b08}
+.workspace-panel h2{margin:0 0 12px;color:var(--navy);font-size:1.55rem}
+.workspace-panel h3{margin:28px 0 12px;color:var(--navy)}
+.workspace-panel p{color:#596579}
+.workspace-upload{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-top:22px}
+.workspace-upload label{display:grid;gap:8px;min-width:min(100%,360px);font-weight:700;color:#435168}
+.workspace-upload input{padding:12px;border:1px solid #cbd6e5;border-radius:7px;background:#fff}
+.workspace-upload small,.workspace-list small{display:block;color:var(--muted);font-size:.82rem}
+.workspace-success{color:#087c55!important;font-weight:700}
+.workspace-disclaimer{font-size:.82rem;color:#68758a!important;border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+.workspace-stats{max-width:1100px;margin:18px auto;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.workspace-stats article{padding:20px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.workspace-stats span,.workspace-stats strong{display:block}
+.workspace-stats span{font-size:.85rem;color:var(--muted)}
+.workspace-stats strong{font-size:2rem;color:var(--navy)}
+.workspace-list{list-style:none;margin:14px 0 0;padding:0}
+.workspace-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.workspace-list li strong{display:block;color:var(--navy)}
+.workspace-findings{list-style:none;margin:12px 0 0;padding:0}
+.workspace-findings li{padding:16px 0;border-top:1px solid var(--line)}
+.workspace-findings li span{display:inline-block;margin-right:10px;font-size:.72rem;font-weight:800;color:#a77d28;letter-spacing:.08em}
+.workspace-findings li strong{color:var(--navy)}
+.workspace-findings li p{margin:6px 0 0;font-size:.92rem}
+@media(max-width:720px){.workspace-panel,.workspace-stats{margin-left:16px;margin-right:16px}.workspace-stats{grid-template-columns:1fr}.workspace-list li{align-items:flex-start;flex-direction:column}.workspace-upload{align-items:stretch;flex-direction:column}.workspace-upload .button{width:100%}}
