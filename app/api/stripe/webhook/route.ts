@@ -4,6 +4,14 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
 import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode } from "@/lib/stripe-payment-links";
 
+const INVOICE_EVENTS = new Set(["invoice.paid", "invoice.payment_failed"]);
+
+const RISK_EVENTS = new Set([
+  "charge.dispute.created",
+  "charge.refunded",
+  "radar.early_fraud_warning.created"
+]);
+
 const SUBSCRIPTION_EVENTS = new Set([
   "customer.subscription.created",
   "customer.subscription.updated",
@@ -34,6 +42,15 @@ async function setEventState(
 function stripeObjectId(value: string | { id: string } | null | undefined) {
   if (!value) return null;
   return typeof value === "string" ? value : value.id;
+}
+
+function invoiceSubscriptionId(invoice: Stripe.Invoice) {
+  const current = invoice as unknown as {
+    parent?: { subscription_details?: { subscription?: string | { id: string } | null } | null } | null;
+    subscription?: string | { id: string } | null;
+  };
+  return stripeObjectId(current.parent?.subscription_details?.subscription) ||
+    stripeObjectId(current.subscription);
 }
 
 export async function POST(request: Request) {
@@ -102,6 +119,104 @@ export async function POST(request: Request) {
       }
       await setEventState(admin, event.id, "processed");
       return NextResponse.json({ received: true, checkoutClosed: true });
+    }
+
+    if (INVOICE_EVENTS.has(event.type)) {
+      const eventInvoice = event.data.object as Stripe.Invoice;
+      const invoice = await stripe.invoices.retrieve(eventInvoice.id, {
+        expand: ["parent.subscription_details.subscription"]
+      });
+      const subscriptionId = invoiceSubscriptionId(invoice);
+      if (!subscriptionId) {
+        await setEventState(admin, event.id, "processed");
+        return NextResponse.json({ received: true, ignored: true, reason: "invoice_not_linked_to_subscription" });
+      }
+
+      subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      accountId = subscription.metadata.supabase_user_id || null;
+      packageId = subscription.metadata.plan_id || null;
+      interval = subscription.metadata.billing_interval === "year" ? "year" :
+        subscription.metadata.billing_interval === "month" ? "month" : null;
+      if (!accountId || !packageId || !interval) {
+        throw new Error("Subscription invoice is not linked to a verified Run Audit account.");
+      }
+    }
+
+    if (RISK_EVENTS.has(event.type)) {
+      const riskObject = event.data.object as unknown as {
+        id?: string;
+        charge?: string | { id: string } | null;
+        amount?: number;
+        amount_refunded?: number;
+        currency?: string;
+        refunded?: boolean;
+        status?: string;
+        reason?: string;
+        actionable?: boolean;
+        fraud_type?: string;
+        created?: number;
+      };
+      const chargeId = event.type === "charge.refunded"
+        ? riskObject.id || null
+        : stripeObjectId(riskObject.charge);
+      let invoiceId: string | null = null;
+      let subscriptionId: string | null = null;
+      let riskUserId: string | null = null;
+
+      if (chargeId) {
+        const charge = await stripe.charges.retrieve(chargeId);
+        invoiceId = stripeObjectId(charge.invoice);
+      }
+      if (invoiceId) {
+        const invoice = await stripe.invoices.retrieve(invoiceId, {
+          expand: ["parent.subscription_details.subscription"]
+        });
+        subscriptionId = invoiceSubscriptionId(invoice);
+      }
+      if (subscriptionId) {
+        const riskSubscription = await stripe.subscriptions.retrieve(subscriptionId);
+        riskUserId = riskSubscription.metadata.supabase_user_id || null;
+      }
+
+      const { error: riskInsertError } = await admin.from("stripe_risk_events").upsert({
+        stripe_event_id: event.id,
+        event_type: event.type,
+        user_id: riskUserId,
+        stripe_charge_id: chargeId,
+        stripe_invoice_id: invoiceId,
+        stripe_subscription_id: subscriptionId,
+        status: "needs_review",
+        event_summary: {
+          amount: riskObject.amount ?? null,
+          amount_refunded: riskObject.amount_refunded ?? null,
+          currency: riskObject.currency ?? null,
+          refunded: riskObject.refunded ?? null,
+          dispute_status: riskObject.status ?? null,
+          dispute_reason: riskObject.reason ?? null,
+          actionable: riskObject.actionable ?? null,
+          fraud_type: riskObject.fraud_type ?? null,
+          created: riskObject.created ?? null
+        }
+      }, { onConflict: "stripe_event_id" });
+      if (riskInsertError) throw riskInsertError;
+
+      if (riskUserId) {
+        const { error: activityError } = await admin.from("automation_events").insert({
+          user_id: riskUserId,
+          event_type: "billing.risk_review_required",
+          payload: {
+            stripe_event_id: event.id,
+            event_type: event.type,
+            stripe_charge_id: chargeId,
+            stripe_invoice_id: invoiceId,
+            stripe_subscription_id: subscriptionId
+          }
+        });
+        if (activityError) throw activityError;
+      }
+
+      await setEventState(admin, event.id, "processed");
+      return NextResponse.json({ received: true, riskReviewRecorded: true });
     }
 
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
