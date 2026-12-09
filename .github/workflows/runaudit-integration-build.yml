@@ -1,16 +1,35 @@
-name: Run Audit isolated integration build
+name: Run Audit production integration validation
 
 on:
   push:
-    branches: [runaudit-six-stripe-links-no-trial-dec-2026]
+    branches: [runaudit-production-hardening-2026-12-09]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run build
+          cache: npm
+      - name: Resolve and generate lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run billing configuration tests
+        run: npm test
+      - name: Type-check and production build
+        run: npm run build
+      - name: Preserve generated lockfile for release commit
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
