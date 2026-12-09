@@ -22,10 +22,17 @@ export default function SignupPage() {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
       const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-      const { error } = await createSupabaseBrowserClient().auth.signUp({
+      const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email, password, options: { emailRedirectTo: callback }
       });
       if (error) throw error;
+      // Supabase returns a session immediately when email confirmation is disabled.
+      // Continue straight to the requested destination instead of leaving the customer
+      // on a misleading "check your email" message with an already-authenticated session.
+      if (data.session) {
+        window.location.href = next;
+        return;
+      }
       setMessage("Check your email to confirm your account. You will then continue to secure checkout to pay for your selected plan.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to create account.");
