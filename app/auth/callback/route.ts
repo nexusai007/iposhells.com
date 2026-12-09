@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-function safeNext(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/account";
-}
+import { safeNext } from "@/lib/auth/safe-next";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
