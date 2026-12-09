@@ -211,6 +211,7 @@ export async function POST(request: Request) {
       client_reference_id: reference,
       customer_email: user.email || undefined,
       line_items: [{ price: choice.priceId, quantity: 1 }],
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
       success_url: new URL("/account?checkout=success&session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
       cancel_url: (() => {
         const cancelUrl = new URL("/checkout", siteUrl);
