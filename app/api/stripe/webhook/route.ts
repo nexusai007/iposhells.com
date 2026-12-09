@@ -159,23 +159,26 @@ export async function POST(request: Request) {
       const chargeId = event.type === "charge.refunded"
         ? riskObject.id || null
         : stripeObjectId(riskObject.charge);
+      let customerId: string | null = null;
       let invoiceId: string | null = null;
       let subscriptionId: string | null = null;
       let riskUserId: string | null = null;
 
       if (chargeId) {
         const charge = await stripe.charges.retrieve(chargeId);
-        invoiceId = stripeObjectId(charge.invoice);
+        customerId = stripeObjectId(charge.customer);
       }
-      if (invoiceId) {
-        const invoice = await stripe.invoices.retrieve(invoiceId, {
-          expand: ["parent.subscription_details.subscription"]
-        });
-        subscriptionId = invoiceSubscriptionId(invoice);
-      }
-      if (subscriptionId) {
-        const riskSubscription = await stripe.subscriptions.retrieve(subscriptionId);
-        riskUserId = riskSubscription.metadata.supabase_user_id || null;
+      // Resolve the charge through the first-class Stripe Customer mapping.
+      if (customerId) {
+        const { data: mapping, error: mappingError } = await admin.from("subscriptions")
+          .select("user_id,stripe_subscription_id")
+          .eq("stripe_customer_id", customerId)
+          .maybeSingle();
+        if (mappingError) throw mappingError;
+        if (mapping) {
+          riskUserId = mapping.user_id;
+          subscriptionId = mapping.stripe_subscription_id;
+        }
       }
 
       const { error: riskInsertError } = await admin.from("stripe_risk_events").upsert({
@@ -183,6 +186,7 @@ export async function POST(request: Request) {
         event_type: event.type,
         user_id: riskUserId,
         stripe_charge_id: chargeId,
+        stripe_customer_id: customerId,
         stripe_invoice_id: invoiceId,
         stripe_subscription_id: subscriptionId,
         status: "needs_review",
@@ -208,6 +212,7 @@ export async function POST(request: Request) {
             stripe_event_id: event.id,
             event_type: event.type,
             stripe_charge_id: chargeId,
+            stripe_customer_id: customerId,
             stripe_invoice_id: invoiceId,
             stripe_subscription_id: subscriptionId
           }
