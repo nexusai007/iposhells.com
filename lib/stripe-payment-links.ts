@@ -56,7 +56,8 @@ export function getStripeMode(secretKey: string, expectedMode: string): StripeMo
 }
 
 export function getPaymentChoice(planId: string, interval: string, mode: StripeMode) {
-  if (!(planId in STRIPE_PAYMENT_LINKS) || (interval !== "month" && interval !== "year")) return null;
+  if (!Object.prototype.hasOwnProperty.call(STRIPE_PAYMENT_LINKS, planId) ||
+      (interval !== "month" && interval !== "year")) return null;
   const links = mode === "live" ? STRIPE_PAYMENT_LINKS : STRIPE_TEST_PAYMENT_LINKS;
   const choice = links[planId as PackageId][interval as BillingInterval];
   return { ...choice, planId, interval: interval as BillingInterval, mode };
