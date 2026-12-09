@@ -2,10 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-
-function safeNext(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/account";
-}
+import { safeNext } from "@/lib/auth/safe-next";
 
 export default function SignupPage() {
   const [next, setNext] = useState("/account");
