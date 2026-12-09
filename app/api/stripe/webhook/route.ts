@@ -353,7 +353,7 @@ export async function POST(request: Request) {
       if (!accountId || !packageId || !interval) {
         throw new Error("Subscription is not yet linked to a verified Run Audit checkout. Stripe will retry this event.");
       }
-    } else {
+    } else if (!INVOICE_EVENTS.has(event.type)) {
       await setEventState(admin, event.id, "processed");
       return NextResponse.json({ received: true, ignored: true });
     }
