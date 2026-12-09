@@ -13,7 +13,7 @@ test("CSV screening detects missing values and exact duplicate rows", () => {
 });
 
 test("CSV screening does not collapse case-distinct records into duplicates", () => {
-  const result = analyzeCsv("id,status\\n1,Open\\n1,open\\n");
+  const result = analyzeCsv("id,status\n1,Open\n1,open\n");
   assert.equal(result.duplicateRows, 0);
 });
 
