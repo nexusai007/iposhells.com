@@ -122,8 +122,8 @@ export async function POST(request: Request) {
     let { data: pending, error: pendingError } = await loadOpenCheckout(admin, user.id);
     if (pendingError) throw pendingError;
 
-    let reference: string;
-    let requestKey: string;
+    let reference = "";
+    let requestKey = "";
     const expirePending = async (row: PendingCheckout) => {
       const { error } = await admin.from("pending_checkouts")
         .update({ completed_at: new Date().toISOString() })
@@ -194,6 +194,10 @@ export async function POST(request: Request) {
           }, { status: 409 });
         }
       }
+    }
+
+    if (!reference || !requestKey) {
+      throw new Error("Checkout could not establish a stable account reference and idempotency key.");
     }
 
     const metadata = {
