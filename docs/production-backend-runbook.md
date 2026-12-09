@@ -53,10 +53,11 @@ Create exactly one LIVE endpoint after the production host, DNS, environment var
 3. Verify Supabase Auth email/redirect configuration and outbound email delivery.
 4. Verify the six approved LIVE Stripe package/interval mappings still match the intended catalogue. Do not change their prices or payment links without approval.
 5. Verify checkout idempotency, signed webhook activation, account entitlement, authenticated report delivery, and cancellation/retry paths in a Stripe test environment.
-6. Verify QuickBooks OAuth using Intuit sandbox, initial sync, incremental sync, webhook enqueue, worker retries, report generation, and tenant isolation.
+6. QuickBooks is not a customer-ready feature in this release candidate: before enabling it, add the customer-facing connect/disconnect and status flow, then verify OAuth using Intuit sandbox, initial sync, incremental sync, webhook enqueue, worker retries, report generation, and tenant isolation.
 7. Confirm all GitHub Actions tests/build/security checks and Vercel Preview checks pass.
 8. Confirm the commercial hosting plan, production secrets, LIVE webhook and scheduler are active before go-live.
+9. If customer email notifications are required, configure a transactional email provider and implement/verify the outbox dispatcher. The current candidate delivers CSV reports through the authenticated workspace and download endpoint; it does not send automated report emails.
 
 ## Product scope
 
-The CSV and QuickBooks analytics currently perform deterministic screening and generate reports. They are not a statutory audit, assurance engagement, compliance certification, or legal/accounting opinion. Only workflows with implemented handlers and server-side entitlement checks should be represented as active paid automations.
+The currently customer-accessible workflow is CSV data screening and private PDF report delivery through the authenticated workspace. QuickBooks sync/audit backend code exists but lacks a customer-facing connection flow and is not launch-ready. The analytics are deterministic screening tools, not a statutory audit, assurance engagement, compliance certification, or legal/accounting opinion. Only workflows with implemented handlers, customer access paths, and server-side entitlement checks should be represented as active paid automations.
