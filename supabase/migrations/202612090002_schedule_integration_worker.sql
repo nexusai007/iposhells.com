@@ -1,4 +1,5 @@
 -- Run Audit durable worker schedule using Supabase Cron + pg_net.
+-- The protected Next.js worker route exports GET, so invoke it with net.http_get.
 -- Provision these two secrets in Supabase Vault before applying this migration:
 --   runaudit_worker_url    = https://runaudit.io/api/cron/integrations
 --   runaudit_worker_secret = the same high-entropy value configured as Vercel CRON_SECRET
@@ -31,7 +32,7 @@ select cron.schedule(
   'runaudit-integration-worker',
   '*/5 * * * *',
   $job$
-    select net.http_post(
+    select net.http_get(
       url := (
         select decrypted_secret
         from vault.decrypted_secrets
@@ -44,10 +45,6 @@ select cron.schedule(
           from vault.decrypted_secrets
           where name = 'runaudit_worker_secret'
         )
-      ),
-      body := jsonb_build_object(
-        'source', 'supabase-cron',
-        'requested_at', now()
       ),
       timeout_milliseconds := 10000
     );
