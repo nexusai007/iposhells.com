@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
   if (!signature) return NextResponse.json({ error: "Missing Stripe signature." }, { status: 400 });
 
-  const stripe = new Stripe(secret);
+  const stripe = new Stripe(secret, { apiVersion: "2026-11-18.endive" });
   const rawBody = await request.text();
   let event: Stripe.Event;
   try {
@@ -81,6 +81,20 @@ export async function POST(request: Request) {
     let packageId: string | null = null;
     let interval: "month" | "year" | null = null;
     let completedSession: Stripe.Checkout.Session | null = null;
+
+    if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
+      const expiredSession = event.data.object as Stripe.Checkout.Session;
+      if (expiredSession.client_reference_id) {
+        const { error: expireError } = await admin.from("pending_checkouts")
+          .update({ completed_at: new Date().toISOString() })
+          .eq("client_reference_id", expiredSession.client_reference_id)
+          .is("completed_at", null)
+          .is("stripe_checkout_session_id", null);
+        if (expireError) throw expireError;
+      }
+      await setEventState(admin, event.id, "processed");
+      return NextResponse.json({ received: true, checkoutClosed: true });
+    }
 
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object as Stripe.Checkout.Session;
