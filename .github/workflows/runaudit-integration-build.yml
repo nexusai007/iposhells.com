@@ -2,9 +2,9 @@ name: Run Audit production integration validation
 
 on:
   push:
-    branches: [runaudit-production-hardening-2026-12-09, fix/checkout-session-idempotency-2026-12-09]
+    branches: [runaudit-production-hardening-2026-12-09, fix/checkout-session-idempotency-2026-12-09, feat/csv-audit-report-delivery-2026-12-09]
   pull_request:
-    branches: [main, fix/stripe-expired-checkout-reconciliation-2026-12-09]
+    branches: [main, fix/stripe-expired-checkout-reconciliation-2026-12-09, fix/checkout-session-idempotency-2026-12-09]
 
 permissions:
   contents: write
