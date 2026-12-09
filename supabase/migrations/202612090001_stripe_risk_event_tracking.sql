@@ -30,7 +30,7 @@ create index if not exists stripe_risk_events_status_created_idx
 alter table public.stripe_risk_events enable row level security;
 create policy "Customers read their own billing risk notices"
   on public.stripe_risk_events for select to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 revoke all on public.stripe_risk_events from anon,authenticated;
 grant select on public.stripe_risk_events to authenticated;
