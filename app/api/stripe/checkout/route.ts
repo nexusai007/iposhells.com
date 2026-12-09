@@ -211,6 +211,7 @@ export async function POST(request: Request) {
       client_reference_id: reference,
       customer_email: user.email || undefined,
       line_items: [{ price: choice.priceId, quantity: 1 }],
+      integration_identifier: `runaudit_checkout_${requestKey.replace(/-/g, "").slice(0, 8).replace(/[0-9]/g, digit => String.fromCharCode(97 + Number(digit)))}` ,
       expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
       success_url: new URL("/account?checkout=success&session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
       cancel_url: (() => {
