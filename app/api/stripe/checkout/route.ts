@@ -212,7 +212,13 @@ export async function POST(request: Request) {
       customer_email: user.email || undefined,
       line_items: [{ price: choice.priceId, quantity: 1 }],
       success_url: new URL("/account?checkout=success&session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
-      cancel_url: new URL("/pricing?checkout=cancelled", siteUrl).toString(),
+      cancel_url: (() => {
+        const cancelUrl = new URL("/checkout", siteUrl);
+        cancelUrl.searchParams.set("plan", plan.id);
+        cancelUrl.searchParams.set("interval", interval);
+        cancelUrl.searchParams.set("checkout", "cancelled");
+        return cancelUrl.toString();
+      })(),
       allow_promotion_codes: false,
       billing_address_collection: paymentLink.automatic_tax.enabled ? "required" : "auto",
       automatic_tax: { enabled: paymentLink.automatic_tax.enabled },
