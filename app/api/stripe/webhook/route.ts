@@ -85,11 +85,19 @@ export async function POST(request: Request) {
     if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const expiredSession = event.data.object as Stripe.Checkout.Session;
       if (expiredSession.client_reference_id) {
+        // The checkout route normally persists the Session ID before Stripe delivers
+        // this event. The old NULL-only predicate therefore skipped the common case,
+        // leaving a closed checkout marked as unfinished. Accept either the exact
+        // Session ID or NULL (the narrow webhook-before-persist race), and persist
+        // the ID atomically so a different Session can never close this reference.
         const { error: expireError } = await admin.from("pending_checkouts")
-          .update({ completed_at: new Date().toISOString() })
+          .update({
+            stripe_checkout_session_id: expiredSession.id,
+            completed_at: new Date().toISOString()
+          })
           .eq("client_reference_id", expiredSession.client_reference_id)
           .is("completed_at", null)
-          .is("stripe_checkout_session_id", null);
+          .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + expiredSession.id);
         if (expireError) throw expireError;
       }
       await setEventState(admin, event.id, "processed");
