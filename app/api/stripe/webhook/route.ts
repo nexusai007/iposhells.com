@@ -53,6 +53,34 @@ function invoiceSubscriptionId(invoice: Stripe.Invoice) {
     stripeObjectId(current.subscription);
 }
 
+async function resolveRunAuditSubscription(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  subscription: Stripe.Subscription
+): Promise<{ accountId: string; packageId: string; interval: "month" | "year" } | null> {
+  const metadataAccount = subscription.metadata.supabase_user_id || null;
+  const metadataPackage = subscription.metadata.plan_id || null;
+  const metadataInterval = subscription.metadata.billing_interval === "year" ? "year" :
+    subscription.metadata.billing_interval === "month" ? "month" : null;
+
+  if (metadataAccount && metadataPackage && getPlan(metadataPackage) && metadataInterval) {
+    return { accountId: metadataAccount, packageId: metadataPackage, interval: metadataInterval };
+  }
+
+  // Stripe also delivers account-wide events for unrelated products. Resolve an
+  // existing Run Audit subscription through the database's verified Stripe ID
+  // mapping; unrelated subscriptions must be acknowledged, not retried forever.
+  const { data: mapping, error } = await admin.from("subscriptions")
+    .select("user_id,package_id,billing_interval")
+    .eq("stripe_subscription_id", subscription.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!mapping || !mapping.user_id || !mapping.package_id || !getPlan(mapping.package_id)) return null;
+  const interval = mapping.billing_interval === "year" ? "year" :
+    mapping.billing_interval === "month" ? "month" : null;
+  if (!interval) return null;
+  return { accountId: mapping.user_id, packageId: mapping.package_id, interval };
+}
+
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -133,13 +161,14 @@ export async function POST(request: Request) {
       }
 
       subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      accountId = subscription.metadata.supabase_user_id || null;
-      packageId = subscription.metadata.plan_id || null;
-      interval = subscription.metadata.billing_interval === "year" ? "year" :
-        subscription.metadata.billing_interval === "month" ? "month" : null;
-      if (!accountId || !packageId || !interval) {
-        throw new Error("Subscription invoice is not linked to a verified Run Audit account.");
+      const mapping = await resolveRunAuditSubscription(admin, subscription);
+      if (!mapping) {
+        await setEventState(admin, event.id, "processed");
+        return NextResponse.json({ received: true, ignored: true, reason: "not_a_run_audit_subscription" });
       }
+      accountId = mapping.accountId;
+      packageId = mapping.packageId;
+      interval = mapping.interval;
     }
 
     if (RISK_EVENTS.has(event.type)) {
@@ -350,14 +379,14 @@ export async function POST(request: Request) {
       // Always retrieve the latest state. Stripe can deliver lifecycle events out of order;
       // the event snapshot may predate metadata written by checkout.session.completed.
       subscription = await stripe.subscriptions.retrieve(eventSubscription.id);
-      accountId = subscription.metadata.supabase_user_id || null;
-      packageId = subscription.metadata.plan_id || null;
-      interval = subscription.metadata.billing_interval === "year" ? "year" :
-        subscription.metadata.billing_interval === "month" ? "month" : null;
-
-      if (!accountId || !packageId || !interval) {
-        throw new Error("Subscription is not yet linked to a verified Run Audit checkout. Stripe will retry this event.");
+      const mapping = await resolveRunAuditSubscription(admin, subscription);
+      if (!mapping) {
+        await setEventState(admin, event.id, "processed");
+        return NextResponse.json({ received: true, ignored: true, reason: "not_a_run_audit_subscription" });
       }
+      accountId = mapping.accountId;
+      packageId = mapping.packageId;
+      interval = mapping.interval;
     } else if (!INVOICE_EVENTS.has(event.type)) {
       await setEventState(admin, event.id, "processed");
       return NextResponse.json({ received: true, ignored: true });
