@@ -75,7 +75,7 @@ export default function PricingPage() {
             <ul className="package-workflows">
               {plan.workflows.map((workflow) => <li key={workflow}>{workflow}</li>)}
             </ul>
-            <div className="hero-actions"><a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href={`/checkout?plan=${plan.id}`}>Choose this plan</a><a className="button button-secondary" href="/roi-calculator">Calculate your opportunity</a></div>
+            <a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href={`/checkout?plan=${plan.id}`}>{plan.name === "Enterprise Suite" ? "See what the full suite could unlock" : "Calculate your opportunity"}</a>
           </article>
         ))}
       </section>
