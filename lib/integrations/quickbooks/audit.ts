@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildQuickBooksFindings, type QuickBooksAuditRecord } from "./analytics";
-import { generateExecutivePdf } from "../../reports/pdf";
+import { buildQuickBooksFindings, type QuickBooksAuditRecord } from "./analytics.ts";
+import { generateExecutivePdf } from "../../reports/pdf.ts";
 
 const PAGE_SIZE = 1000;
 const MAX_ANALYSIS_RECORDS = 100000;
