@@ -9,12 +9,33 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancellationReady, setCancellationReady] = useState(true);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedPlan = params.get("plan");
     if (requestedPlan && PLANS.some(item => item.id === requestedPlan)) setPlanId(requestedPlan);
-    if (params.get("checkout") === "cancelled") setNotice("Checkout was cancelled. No payment was taken.");
+    const requestedInterval = params.get("interval");
+    if (requestedInterval === "month" || requestedInterval === "year") setInterval(requestedInterval);
+    if (params.get("checkout") === "cancelled") {
+      setNotice("Closing the previous Stripe checkout safely…");
+      setCancelling(true);
+      setCancellationReady(false);
+      fetch("/api/stripe/checkout/cancel", { method: "POST" })
+        .then(async response => {
+          const data = await response.json();
+          if (response.status === 409) {
+            window.location.href = "/account?checkout=success";
+            return;
+          }
+          if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed.");
+          setNotice("Checkout cancelled. No payment was taken. You can safely choose a package or try again.");
+          setCancellationReady(true);
+        })
+        .catch(cause => setError(cause instanceof Error ? cause.message : "Previous checkout could not be closed."))
+        .finally(() => setCancelling(false));
+    }
   }, []);
 
   const plan = PLANS.find(item => item.id === planId) || PLANS[2];
@@ -73,7 +94,7 @@ export default function CheckoutPage() {
         <div className="result-line"><span>Billing</span><strong>{interval === "month" ? "Monthly" : "Annual"}</strong></div>
         <div className="result-line"><span>Subscription price</span><strong>${amount.toLocaleString("en-US")} / {interval === "month" ? "month" : "year"}</strong></div>
         {interval === "year" && <p className="fine-print">Annual price reflects 10 months of the monthly rate for 12 months of service.</p>}
-        <button className="button button-primary" disabled={busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
+        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
         <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Listed prices are in USD; applicable taxes are not included in the displayed subscription price.</p>
         {notice && <p className="auth-message" role="status">{notice}</p>}
         {error && <p className="auth-message" role="alert">{error}</p>}
