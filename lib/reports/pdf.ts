@@ -15,7 +15,7 @@ function wrap(value: unknown, width = 88): string[] {
       lines.push(line);
       line = word;
     } else {
-      line = line ? \`\${line} \${word}\` : word;
+      line = line ? `${line} ${word}` : word;
     }
   }
   if (line) lines.push(line);
@@ -57,28 +57,28 @@ export function generateExecutivePdf(args: {
     pageIds.push(pageId);
     const commands = ["BT", "/F1 10 Tf", "48 748 Td", "14 TL"];
     for (const line of pageLines) {
-      commands.push(\`/\${line.bold ? "F2" : "F1"} 10 Tf\`);
-      commands.push(\`(\${escapePdf(line.text)}) Tj\`);
+      commands.push(`/${line.bold ? "F2" : "F1"} 10 Tf`);
+      commands.push(`(${escapePdf(line.text)}) Tj`);
       commands.push("T*");
     }
     commands.push("ET");
     const stream = commands.join("\n");
-    objects[pageId] = \`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents \${contentId} 0 R >>\`;
-    objects[contentId] = \`<< /Length \${Buffer.byteLength(stream, "ascii")} >>\nstream\n\${stream}\nendstream\`;
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+    objects[contentId] = `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`;
   }
-  objects[2] = \`<< /Type /Pages /Kids [\${pageIds.map((id) => \`\${id} 0 R\`).join(" ")}] /Count \${pageIds.length} >>\`;
+  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
 
   let output = "%PDF-1.4\n";
   const offsets = [0];
   for (let id = 1; id < objects.length; id += 1) {
     offsets[id] = Buffer.byteLength(output, "ascii");
-    output += \`\${id} 0 obj\n\${objects[id]}\nendobj\n\`;
+    output += `${id} 0 obj\n${objects[id]}\nendobj\n`;
   }
   const xrefOffset = Buffer.byteLength(output, "ascii");
-  output += \`xref\n0 \${objects.length}\n0000000000 65535 f \n\`;
+  output += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
   for (let id = 1; id < objects.length; id += 1) {
-    output += \`\${String(offsets[id]).padStart(10, "0")} 00000 n \n\`;
+    output += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
   }
-  output += \`trailer\n<< /Size \${objects.length} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\n\`;
+  output += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(output, "ascii");
 }
