@@ -46,7 +46,7 @@ async function recoverStaleCsvAssets(admin: ReturnType<typeof createSupabaseAdmi
   const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data: assets, error } = await admin.from("customer_data_assets")
     .select("id,user_id,storage_path").eq("status", "processing")
-    .lt("processing_started_at", staleBefore).order("processing_started_at", { ascending: true }).limit(10);
+    .lt("processing_started_at", staleBefore).order("processing_started_at", { ascending: true }).limit(1);
   if (error) throw new Error("Stale CSV upload recovery could not be queried.");
   let recovered = 0;
   let failed = 0;
