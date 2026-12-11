@@ -1,0 +1,86 @@
+import { parse } from "csv-parse/sync";
+import { createHash } from "node:crypto";
+
+export type AuditFinding={
+ severity:"critical"|"high"|"medium"|"low"|"info";
+ category:string;title:string;description:string;evidence:Record<string,unknown>;
+ recommendation:{priority:"urgent"|"high"|"medium"|"low";title:string;description:string;expected_outcome:string};
+};
+export type CsvAuditResult={
+ rowCount:number;columnCount:number;columns:string[];
+ missingCells:number;duplicateRows:number;
+ findings:AuditFinding[];
+ summary:Record<string,unknown>;
+};
+
+const blank=(v:unknown)=>v===null||v===undefined||String(v).trim()==="";
+const pct=(n:number,d:number)=>d?Math.round(n/d*1000)/10:0;
+
+export function analyzeCsv(content:string):CsvAuditResult{
+ const records=parse(content,{columns:true,skip_empty_lines:true,bom:true,trim:true,relax_column_count:false,max_record_size:100000}) as Record<string,string>[];
+ if(!records.length)throw new Error("The CSV file contains a header but no data rows.");
+ if(records.length>50000)throw new Error("This CSV exceeds the 50,000-row analysis limit. Split it into smaller files.");
+ const columns=Object.keys(records[0]||{}).map(x=>x.trim()).filter(Boolean);
+ if(!columns.length)throw new Error("The CSV must contain named columns.");
+ const findings:AuditFinding[]=[];
+ let missingCells=0;
+ const columnStats=columns.map(column=>{
+  const missing=records.reduce((n,row)=>n+(blank(row[column])?1:0),0);
+  missingCells+=missing;
+  const rate=pct(missing,records.length);
+  if(rate>=5){
+   const severity=rate>=30?"high":rate>=15?"medium":"low";
+   findings.push({
+    severity,category:"data_quality",title:`Missing values in ${column}`,
+    description:`${missing} of ${records.length} records (${rate}%) have no value in this field. Missing information can weaken downstream reporting and automated decisions.`,
+    evidence:{column,missingRecords:missing,totalRecords:records.length,missingPercent:rate},
+    recommendation:{priority:rate>=30?"high":rate>=15?"medium":"low",title:`Review completeness of ${column}`,description:`Identify why ${column} is blank, define whether it is required, and correct the upstream capture or validation rule.`,expected_outcome:"A measurable reduction in incomplete records and fewer downstream exceptions."}
+   });
+  }
+  return {column,missing,missingPercent:rate};
+ });
+ const seen=new Set<string>();let duplicateRows=0;
+ for(const row of records){
+  const canonical=columns.map(c=>String(row[c]??"").trim().toLowerCase()).join("\u001f");
+  const key=createHash("sha256").update(canonical).digest("hex");
+  if(seen.has(key))duplicateRows++;else seen.add(key);
+ }
+ const duplicateRate=pct(duplicateRows,records.length);
+ if(duplicateRows){
+  findings.push({severity:duplicateRate>=10?"high":"medium",category:"data_quality",title:"Duplicate records detected",
+   description:`${duplicateRows} of ${records.length} rows (${duplicateRate}%) are exact duplicates across the uploaded columns. Duplicates can inflate counts and create repeated work.`,
+   evidence:{duplicateRows,totalRows:records.length,duplicatePercent:duplicateRate},
+   recommendation:{priority:duplicateRate>=10?"high":"medium",title:"Review duplicate record handling",description:"Identify the correct business key, define a deduplication rule, and prevent repeat submissions at the source where appropriate.",expected_outcome:"Cleaner reporting and fewer repeated records in downstream workflows."}});
+ }
+ const statusColumn=columns.find(c=>/^(status|state|outcome|result|disposition|processing_status)$/i.test(c)||/(^|_)(status|outcome|result)$/i.test(c));
+ if(statusColumn){
+  const failed=records.filter(r=>/fail|error|reject|overdue|blocked|exception/i.test(String(r[statusColumn]||""))).length;
+  const failureRate=pct(failed,records.length);
+  if(failed){
+   findings.push({severity:failureRate>=15?"high":failureRate>=5?"medium":"low",category:"operational_exceptions",title:"Exceptions in status records",
+    description:`${failed} of ${records.length} records (${failureRate}%) have a status that appears to indicate failure, rejection, overdue work, or an exception. This is a signal for investigation, not a diagnosis of root cause.`,
+    evidence:{statusColumn,exceptionRecords:failed,totalRows:records.length,exceptionPercent:failureRate},
+    recommendation:{priority:failureRate>=15?"high":failureRate>=5?"medium":"low",title:"Triage recurring operational exceptions",description:`Group the exceptions in ${statusColumn} by source, owner, and reason code; resolve the highest-volume causes and monitor the rate over time.`,expected_outcome:"Improved visibility into recurring exceptions and a measurable reduction in the exception rate."}});
+  }
+ }
+ const dateColumn=columns.find(c=>/(date|time|created|updated|modified|timestamp)/i.test(c));
+ if(dateColumn){
+  const now=Date.now(),valid=records.map(r=>Date.parse(String(r[dateColumn]||""))).filter(Number.isFinite);
+  const stale=valid.filter(d=>d<now-90*86400000).length;
+  const staleRate=pct(stale,valid.length);
+  if(valid.length>=Math.max(5,Math.floor(records.length*.25))&&staleRate>=20){
+   findings.push({severity:staleRate>=60?"high":"medium",category:"process_freshness",title:"Older records may need review",
+    description:`${stale} of ${valid.length} parseable dates in ${dateColumn} (${staleRate}%) are more than 90 days old. Whether this is an issue depends on the dataset's intended retention and refresh cycle.`,
+    evidence:{dateColumn,olderThan90Days:stale,parseableDates:valid.length,olderPercent:staleRate},
+    recommendation:{priority:staleRate>=60?"high":"medium",title:"Confirm the data refresh and retention policy",description:`Confirm whether ${dateColumn} should be refreshed, archived, or excluded from current operational reporting; document the accepted freshness threshold.`,expected_outcome:"Clearer data freshness controls and fewer decisions based on out-of-date records."}});
+  }
+ }
+ if(!findings.length){
+  findings.push({severity:"info",category:"data_quality",title:"No threshold-based issues detected in this upload",
+   description:"The initial CSV profile did not find missing-value, exact-duplicate, recognized status-exception, or date-freshness rates above its screening thresholds. This is not a certification or a full business-process audit.",
+   evidence:{rows:records.length,columns:columns.length,checks:["missing_values","exact_duplicate_rows","recognized_status_exceptions","date_freshness"]},
+   recommendation:{priority:"low",title:"Add business context for a deeper review",description:"Provide column definitions, process ownership, target service levels, and the business outcome represented by each record to enable more specific rules.",expected_outcome:"More context-specific checks and recommendations in subsequent assessments."}});
+ }
+ return {rowCount:records.length,columnCount:columns.length,columns,missingCells,duplicateRows,findings,
+  summary:{rows:records.length,columns:columns.length,missingCells,missingPercent:pct(missingCells,records.length*columns.length),duplicateRows,duplicatePercent:duplicateRate,checksRun:4,analysisType:"deterministic_csv_profile",limitations:"Automated screening of the uploaded CSV only; findings require business context and do not constitute assurance, compliance certification, or verified financial savings.",columnStats}};
+}

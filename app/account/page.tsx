@@ -106,6 +106,7 @@ export default function AccountPage() {
       <p>Billing: {subscription.billing_interval === "year" ? "Annual" : "Monthly"}</p>
       {subscription.current_period_end && <p>Current period ends: {new Date(subscription.current_period_end).toLocaleDateString()}</p>}
       {subscription.cancel_at_period_end && <p>Your subscription is scheduled to end at the close of the current billing period.</p>}
+      {subscription.status === "active" && <p><a className="button button-primary" href="/dashboard">Open customer workspace</a></p>}
       {subscription.status === "active" && subscription.workflow_ids?.length > 0 && <>
         <h2>Included workflows</h2>
         <ul>{subscription.workflow_ids.map((id) => <li key={id}>{readableWorkflow(id)}</li>)}</ul>
