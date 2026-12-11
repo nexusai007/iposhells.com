@@ -57,7 +57,8 @@ export async function POST(request: Request) {
       content_type: "text/csv",
       size_bytes: file.size,
       source_type: "csv_upload",
-      status: "processing"
+      status: "processing",
+      processing_started_at: new Date().toISOString()
     }).select("id").single();
     if (assetError || !asset) throw assetError || new Error("Could not register the uploaded file.");
     assetId = asset.id;
@@ -90,7 +91,8 @@ export async function POST(request: Request) {
 
 
     const { error: finalizeError } = await admin.from("customer_data_assets").update({
-      status: "ready"
+      status: "ready",
+      processing_started_at: null
     }).eq("id", asset.id).eq("user_id", user.id).eq("status", "processing");
 
     return NextResponse.json({
@@ -117,7 +119,7 @@ export async function POST(request: Request) {
           if (!removeError) {
             const { error: deleteError } = await admin.from("customer_data_assets").delete().eq("id", assetId);
             if (deleteError) {
-              await admin.from("customer_data_assets").update({ status: "failed" }).eq("id", assetId);
+              await admin.from("customer_data_assets").update({ status: "failed", processing_started_at: null }).eq("id", assetId);
             }
           } else {
             await admin.from("customer_data_assets").update({ status: "failed" }).eq("id", assetId);
