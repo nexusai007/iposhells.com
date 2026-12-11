@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { executeCsvAudit } from "@/lib/execute-csv-audit";
-import { generateExecutivePdf } from "@/lib/reports/pdf";
+import { createCsvExecutiveReport } from "@/lib/reports/create-csv-report";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,7 +13,7 @@ const safeName = (name: string) => name.normalize("NFKD").replace(/[^a-zA-Z0-9._
 export async function POST(request: Request) {
   let storagePath: string | undefined;
   let assetId: string | undefined;
-  let reportPath: string | undefined;
+  let auditCompleted = false;
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -62,45 +62,8 @@ export async function POST(request: Request) {
     if (storageError) throw storageError;
 
     const audit = await executeCsvAudit({ admin, userId: user.id, assetId: asset.id, csvText, sourceType: "csv_upload" });
-    const [{ data: findings, error: findingsError }, { data: recommendations, error: recommendationsError }] = await Promise.all([
-      admin.from("audit_findings").select("severity,title,description").eq("audit_run_id", audit.auditRunId).eq("user_id", user.id).order("created_at", { ascending: true }),
-      admin.from("audit_recommendations").select("priority,title,description,expected_outcome").eq("audit_run_id", audit.auditRunId).eq("user_id", user.id).order("created_at", { ascending: true })
-    ]);
-    if (findingsError || recommendationsError) throw new Error("Audit completed, but its report content could not be loaded.");
-
-    const summary = audit.summary as Record<string, unknown>;
-    const pdf = generateExecutivePdf({
-      title: "Run Audit Executive Screening Report",
-      subtitle: `CSV screening · ${audit.rowCount.toLocaleString()} rows · ${new Date().toISOString().slice(0, 10)}`,
-      sections: [
-        { heading: "Screening summary", lines: [
-          `Rows reviewed: ${audit.rowCount}`,
-          `Columns reviewed: ${String(summary.columns ?? "Not available")}`,
-          `Missing cells: ${String(summary.missingCells ?? 0)}`,
-          `Exact duplicate rows: ${String(summary.duplicateRows ?? 0)}`,
-          `Findings generated: ${audit.findingsCount}`
-        ]},
-        { heading: "Findings", lines: (findings || []).map((f) => `[${f.severity}] ${f.title}: ${f.description}`) },
-        { heading: "Recommendations", lines: (recommendations || []).map((r) => `[${r.priority}] ${r.title}: ${r.description} Expected outcome: ${r.expected_outcome}`) },
-        { heading: "Scope and limitations", lines: [
-          "This is a deterministic screening of the uploaded CSV only.",
-          "Findings are signals for customer review and do not constitute assurance, compliance certification, legal advice, or verified financial savings.",
-          "No external accounting or enterprise system was connected or modified."
-        ]}
-      ]
-    });
-
-    reportPath = `${user.id}/${audit.auditRunId}-${randomUUID()}.pdf`;
-    const { error: reportUploadError } = await admin.storage.from("executive-reports")
-      .upload(reportPath, pdf, { contentType: "application/pdf", upsert: false });
-    if (reportUploadError) throw new Error("The audit completed, but the private PDF report could not be stored.");
-
-    const { data: report, error: reportRowError } = await admin.from("executive_reports").insert({
-      user_id: user.id, audit_run_id: audit.auditRunId, storage_path: reportPath,
-      status: "ready", report_format: "application/pdf",
-      metadata: { source_type: "csv_upload", row_count: audit.rowCount, findings_count: audit.findingsCount }
-    }).select("id").single();
-    if (reportRowError || !report) throw reportRowError || new Error("The private PDF report could not be registered.");
+    auditCompleted = true;
+    const reportId = await createCsvExecutiveReport({ admin, userId: user.id, auditRunId: audit.auditRunId, rowCount: audit.rowCount, findingsCount: audit.findingsCount, summary: audit.summary });
 
     await admin.from("customer_data_assets").update({ status: "ready", processing_started_at: null })
       .eq("id", asset.id).eq("user_id", user.id).eq("status", "processing");
@@ -111,13 +74,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true, assetId: asset.id, auditRunId: audit.auditRunId, reportId: report.id,
-      reportUrl: `/api/reports/${report.id}`, rowCount: audit.rowCount,
+      reportUrl: `/api/reports/${reportId}`, rowCount: audit.rowCount,
       findingsCount: audit.findingsCount, summary: audit.summary,
       optimizationScheduled: audit.optimizationScheduled
     });
   } catch (error) {
-    if (reportPath) {
-      try { await createSupabaseAdminClient().storage.from("executive-reports").remove([reportPath]); } catch {}
+    if (auditCompleted) {
+      try { await createSupabaseAdminClient().from("customer_data_assets").update({ status: "ready", processing_started_at: null }).eq("id", assetId); } catch {}
+      return NextResponse.json({ error: "The screening completed and your findings are saved, but the private PDF report could not be created. Please retry or contact Run Audit support." }, { status: 202 });
     }
     if (storagePath) {
       try {

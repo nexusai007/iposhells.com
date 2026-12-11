@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/csv-optimization",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}
