@@ -69,11 +69,11 @@ export async function POST(request: Request) {
       .eq("id", asset.id).eq("user_id", user.id).eq("status", "processing");
     await admin.from("automation_events").insert({
       user_id: user.id, event_type: "report.generated",
-      payload: { audit_run_id: audit.auditRunId, report_id: report.id, source_type: "csv_upload" }
+      payload: { audit_run_id: audit.auditRunId, report_id: reportId, source_type: "csv_upload" }
     });
 
     return NextResponse.json({
-      ok: true, assetId: asset.id, auditRunId: audit.auditRunId, reportId: report.id,
+      ok: true, assetId: asset.id, auditRunId: audit.auditRunId, reportId: reportId,
       reportUrl: `/api/reports/${reportId}`, rowCount: audit.rowCount,
       findingsCount: audit.findingsCount, summary: audit.summary,
       optimizationScheduled: audit.optimizationScheduled
