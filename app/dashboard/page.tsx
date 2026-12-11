@@ -8,6 +8,7 @@ type Run = { id: string; status: string; row_count: number; findings_count: numb
 type Report = { id: string; created_at: string; metadata: Record<string, unknown> };
 type Finding = { id: string; severity: string; title: string; description: string; category: string };
 type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string };
+type Optimization = { status: string; cadence_days: number; last_run_at: string | null; next_run_at: string | null; last_error: string | null };
 
 const when = (value: string) => new Date(value).toLocaleString();
 
@@ -17,6 +18,7 @@ export default function DashboardPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [optimization, setOptimization] = useState<Optimization | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,10 +39,11 @@ export default function DashboardPage() {
       supabase.from("subscriptions").select("status,plan_name,billing_interval").eq("user_id", user.id).maybeSingle(),
       supabase.from("audit_runs").select("id,status,row_count,findings_count,started_at,completed_at").eq("user_id", user.id).order("started_at", { ascending: false }).limit(10),
       supabase.from("executive_reports").select("id,created_at,metadata").eq("user_id", user.id).eq("status", "ready").order("created_at", { ascending: false }).limit(10),
-      supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10)
+      supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+      supabase.from("optimization_programs").select("status,cadence_days,last_run_at,next_run_at,last_error").eq("user_id", user.id).maybeSingle()
     ]);
 
-    if (sub.error || runResult.error || reportResult.error || assetResult.error) {
+    if (sub.error || runResult.error || reportResult.error || assetResult.error || optimizationResult.error) {
       throw new Error("We could not load all of your workspace data. Refresh the page or contact support.");
     }
 
@@ -48,6 +51,7 @@ export default function DashboardPage() {
     setRuns((runResult.data || []) as Run[]);
     setReports((reportResult.data || []) as Report[]);
     setAssets((assetResult.data || []) as Asset[]);
+    setOptimization(optimizationResult.data as Optimization | null);
 
     const latest = (runResult.data || []).find((run) => run.status === "completed");
     if (latest) {
@@ -150,6 +154,17 @@ export default function DashboardPage() {
           </section>
 
           <section className="workspace-panel">
+            <p className="eyebrow">CONTINUOUS REVIEW</p>
+            <h2>Scheduled optimization</h2>
+            {optimization?.status === "active" && optimization.next_run_at ? (
+              <>
+                <p>Next CSV screening: {when(optimization.next_run_at)} · every {optimization.cadence_days} days.</p>
+                {optimization.last_run_at && <p>Last completed screening: {when(optimization.last_run_at)}.</p>}
+                {optimization.last_error && <p className="auth-message">The last scheduled run needs attention: {optimization.last_error}</p>}
+              </>
+            ) : (
+              <p>Upload your first CSV to start a recurring screening schedule. Scheduled runs stop if the subscription is no longer active.</p>
+            )}
             <p className="eyebrow">DELIVERY</p>
             <h2>Your executive reports</h2>
             {reports.length ? (
