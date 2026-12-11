@@ -75,6 +75,19 @@ export async function POST(request: Request) {
       csvText
     });
     auditCompleted = true;
+    const completedAt = new Date().toISOString();
+    const nextOptimizationAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { error: scheduleError } = await admin.from("optimization_programs").upsert({
+      user_id: user.id, status: "active", cadence_days: 7,
+      last_run_at: completedAt, next_run_at: nextOptimizationAt, updated_at: completedAt
+    }, { onConflict: "user_id" });
+    if (scheduleError) {
+      await admin.from("automation_events").insert({
+        user_id: user.id, event_type: "optimization.schedule_failed",
+        payload: { audit_run_id: audit.auditRunId, message: "Initial screening completed; scheduled optimization needs repair." }
+      });
+    }
+
 
     const { error: finalizeError } = await admin.from("customer_data_assets").update({
       status: "ready"
@@ -84,7 +97,9 @@ export async function POST(request: Request) {
       ok: true,
       assetId: asset.id,
       ...audit,
-      assetFinalizationPending: Boolean(finalizeError)
+      assetFinalizationPending: Boolean(finalizeError),
+      optimizationScheduled: !scheduleError,
+      nextOptimizationAt: scheduleError ? null : nextOptimizationAt
     }, { status: finalizeError ? 202 : 200 });
   } catch (error) {
     console.error("Customer CSV upload failed", error instanceof Error ? error.message : "unknown error");
