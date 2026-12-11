@@ -51,6 +51,7 @@ async function recoverStaleCsvAssets(admin: ReturnType<typeof createSupabaseAdmi
   let recovered = 0;
   let failed = 0;
   for (const asset of assets || []) {
+    let auditCompleted = false;
     try {
       const { data: file, error: fileError } = await admin.storage.from("customer-data").download(asset.storage_path);
       if (fileError || !file) {
@@ -61,6 +62,7 @@ async function recoverStaleCsvAssets(admin: ReturnType<typeof createSupabaseAdmi
       const { data: completed, error: completedError } = await admin.from("audit_runs").select("id")
         .eq("data_asset_id", asset.id).eq("user_id", asset.user_id).eq("status", "completed").limit(1).maybeSingle();
       if (completedError) throw completedError;
+      auditCompleted = Boolean(completed);
       if (!completed) {
         const { data: running, error: runningError } = await admin.from("audit_runs").select("id")
           .eq("data_asset_id", asset.id).eq("user_id", asset.user_id).eq("status", "running").limit(10);
@@ -71,6 +73,7 @@ async function recoverStaleCsvAssets(admin: ReturnType<typeof createSupabaseAdmi
           await admin.from("audit_runs").update({ status: "failed", error_message: "Recovered after an interrupted CSV processing attempt.", completed_at: new Date().toISOString() }).eq("id", run.id).eq("user_id", asset.user_id);
         }
         await executeCsvAudit({ admin, userId: asset.user_id, assetId: asset.id, csvText: await file.text() });
+        auditCompleted = true;
       }
       const { data: subscription, error: subscriptionError } = await admin.from("subscriptions").select("status").eq("user_id", asset.user_id).maybeSingle();
       if (subscriptionError) throw subscriptionError;
@@ -85,7 +88,7 @@ async function recoverStaleCsvAssets(admin: ReturnType<typeof createSupabaseAdmi
       await admin.from("customer_data_assets").update({ status: "ready", processing_started_at: null }).eq("id", asset.id).eq("user_id", asset.user_id);
       recovered += 1;
     } catch {
-      await admin.from("customer_data_assets").update({ status: "failed", processing_started_at: null }).eq("id", asset.id).eq("user_id", asset.user_id);
+      await admin.from("customer_data_assets").update({ status: auditCompleted ? "ready" : "failed", processing_started_at: null }).eq("id", asset.id).eq("user_id", asset.user_id);
       failed += 1;
     }
   }

@@ -122,13 +122,13 @@ export async function POST(request: Request) {
               await admin.from("customer_data_assets").update({ status: "failed", processing_started_at: null }).eq("id", assetId);
             }
           } else {
-            await admin.from("customer_data_assets").update({ status: "failed" }).eq("id", assetId);
+            await admin.from("customer_data_assets").update({ status: "failed", processing_started_at: null }).eq("id", assetId);
           }
         }
       } catch {
         if (assetId) {
           try {
-            await createSupabaseAdminClient().from("customer_data_assets").update({ status: "failed" }).eq("id", assetId);
+            await createSupabaseAdminClient().from("customer_data_assets").update({ status: "failed", processing_started_at: null }).eq("id", assetId);
           } catch {
             // Keep the upload non-ready when cleanup cannot be confirmed.
           }
