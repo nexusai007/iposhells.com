@@ -61,3 +61,9 @@ Create exactly one LIVE endpoint after the production host, DNS, environment var
 ## Product scope
 
 The currently customer-accessible workflow is CSV data screening and private PDF report delivery through the authenticated workspace. QuickBooks sync/audit backend code exists but lacks a customer-facing connection flow and is not launch-ready. The analytics are deterministic screening tools, not a statutory audit, assurance engagement, compliance certification, or legal/accounting opinion. Only workflows with implemented handlers, customer access paths, and server-side entitlement checks should be represented as active paid automations.
+
+## Scheduled CSV optimization
+
+The initial paid workspace schedules a repeat CSV screening seven days after the customer's first successful upload. Vercel Cron invokes GET /api/cron/optimization every 15 minutes. The route requires the same production CRON_SECRET configured in Vercel and checks the customer's subscription before processing. It uses the database lease functions from migration 013 so overlapping invocations cannot process the same tenant concurrently. Failed work is retried after 15 minutes; a non-active subscription pauses the schedule.
+
+Do not enable this schedule until the Vercel project is on a commercial plan, CRON_SECRET is installed in Production, and the CSV workspace migration and lease functions have been applied and verified in the correct production Supabase project.
