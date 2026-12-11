@@ -11,10 +11,10 @@ type Program = { id: string; user_id: string; cadence_days: number; lease_token:
 
 function authorized(request: Request) {
   const secret = process.env.CRON_SECRET;
-  const match = /^Bearer ([^\\s]+)$/i.exec(request.headers.get("authorization") || "");
-  if (!secret || !match?.[1]) return false;
+  const parts = (request.headers.get("authorization") || "").trim().split(" ");
+  if (!secret || parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) return false;
   const expected = Buffer.from(secret);
-  const supplied = Buffer.from(match[1]);
+  const supplied = Buffer.from(parts[1]);
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
 
