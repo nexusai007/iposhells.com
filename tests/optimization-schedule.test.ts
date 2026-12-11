@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { boundedCadenceDays, nextOptimizationAt, retryOptimizationAt } from "../lib/optimization/schedule";
+import { boundedCadenceDays, nextOptimizationAt, retryOptimizationAt } from "../lib/optimization/schedule.ts";
 
 describe("CSV optimization scheduling", () => {
   it("bounds cadence to one through ninety days", () => {

@@ -35,7 +35,7 @@ export default function DashboardPage() {
     }
     setEmail(user.email || "");
 
-    const [sub, runResult, reportResult, assetResult] = await Promise.all([
+    const [sub, runResult, reportResult, assetResult, optimizationResult] = await Promise.all([
       supabase.from("subscriptions").select("status,plan_name,billing_interval").eq("user_id", user.id).maybeSingle(),
       supabase.from("audit_runs").select("id,status,row_count,findings_count,started_at,completed_at").eq("user_id", user.id).order("started_at", { ascending: false }).limit(10),
       supabase.from("executive_reports").select("id,created_at,metadata").eq("user_id", user.id).eq("status", "ready").order("created_at", { ascending: false }).limit(10),
