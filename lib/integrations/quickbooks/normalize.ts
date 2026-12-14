@@ -1,0 +1,129 @@
+import { createHash } from "node:crypto";
+
+export type QuickBooksEntity = "Account" | "Invoice" | "Bill" | "Purchase";
+
+export type NormalizedQuickBooksRecord = {
+  sourceRecordId: string;
+  sourceUpdatedAt: string | null;
+  recordStatus: "normalized" | "quarantined" | "deleted" | "archived";
+  normalizedData: Record<string, unknown>;
+  sourceMetadata: Record<string, unknown>;
+  sourceFingerprint: string;
+  quarantineReason: string | null;
+};
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function stringValue(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function validDate(value: unknown): string | null {
+  const raw = stringValue(value);
+  if (!raw) return null;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const ACCOUNT_TYPES = new Set([
+  "Bank", "Accounts Receivable", "Other Current Asset", "Fixed Asset",
+  "Other Asset", "Accounts Payable", "Credit Card", "Other Current Liability",
+  "Long Term Liability", "Equity", "Income", "Other Income",
+  "Cost of Goods Sold", "Expense", "Other Expense",
+]);
+
+export function normalizeQuickBooksRecord(
+  entity: QuickBooksEntity,
+  rawValue: unknown,
+  realmId: string,
+  homeCurrency: string | null = null,
+): NormalizedQuickBooksRecord {
+  const raw = object(rawValue);
+  const meta = object(raw.MetaData);
+  const sourceUpdatedAt = validDate(meta.LastUpdatedTime);
+  const sourceId = stringValue(raw.Id);
+  const amount = raw.TotalAmt === undefined ? null : Number(raw.TotalAmt);
+  const currencyRef = object(raw.CurrencyRef);
+  const currency = (stringValue(currencyRef.value) || homeCurrency)?.toUpperCase() || null;
+  const txnDate = validDate(raw.TxnDate);
+  const sourceFingerprint = createHash("sha256")
+    .update(JSON.stringify({ entity, raw }))
+    .digest("hex");
+  const sourceRecordId = sourceId || `missing-${sourceFingerprint.slice(0, 32)}`;
+
+  let quarantineReason: string | null = null;
+  let normalizedData: Record<string, unknown> = {};
+  let recordStatus: NormalizedQuickBooksRecord["recordStatus"] = "normalized";
+
+  if (stringValue(raw.status)?.toLowerCase() === "deleted") {
+    recordStatus = "deleted";
+  } else if (!sourceId) {
+    quarantineReason = "Source record has no stable QuickBooks ID.";
+  } else if (entity === "Account") {
+    const name = stringValue(raw.Name);
+    const accountType = stringValue(raw.AccountType);
+    if (!name) quarantineReason = "Account name is missing.";
+    else if (!accountType || !ACCOUNT_TYPES.has(accountType)) {
+      quarantineReason = "Account type is missing or not mapped to the supported chart-of-accounts taxonomy.";
+    } else {
+      normalizedData = {
+        entity_type: entity,
+        source_id: sourceId,
+        name,
+        account_number: stringValue(raw.AcctNum),
+        account_type: accountType,
+        account_sub_type: stringValue(raw.AccountSubType),
+        active: raw.Active === true,
+      };
+      if (raw.Active === false) recordStatus = "archived";
+    }
+  } else {
+    if (!txnDate) quarantineReason = "Transaction date is missing or invalid.";
+    else if (amount === null || !Number.isFinite(amount)) quarantineReason = "Transaction total is missing or invalid.";
+    else if (!currency || !/^[A-Z]{3}$/.test(currency)) {
+      quarantineReason = "Transaction currency is missing or invalid; company home currency was unavailable.";
+    } else {
+      normalizedData = {
+        entity_type: entity,
+        source_id: sourceId,
+        transaction_date: txnDate,
+        total_amount: amount,
+        currency,
+        document_number: stringValue(raw.DocNumber),
+        due_date: validDate(raw.DueDate),
+        balance: raw.Balance === undefined ? null : Number(raw.Balance),
+        account_ref: stringValue(object(raw.AccountRef).value),
+        customer_ref: stringValue(object(raw.CustomerRef).value),
+        vendor_ref: stringValue(object(raw.VendorRef).value),
+      };
+      if (normalizedData.balance !== null && !Number.isFinite(normalizedData.balance)) {
+        quarantineReason = "Transaction balance is invalid.";
+        normalizedData = {};
+      }
+    }
+  }
+
+  const sourceMetadata = {
+    provider: "quickbooks",
+    realm_id: realmId,
+    entity_type: entity,
+    source_record_id: sourceRecordId,
+    source_updated_at: sourceUpdatedAt,
+    document_number: stringValue(raw.DocNumber),
+    txn_date: stringValue(raw.TxnDate),
+  };
+
+  return {
+    sourceRecordId,
+    sourceUpdatedAt,
+    recordStatus: quarantineReason ? "quarantined" : recordStatus,
+    normalizedData,
+    sourceMetadata,
+    sourceFingerprint,
+    quarantineReason,
+  };
+}
