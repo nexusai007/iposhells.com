@@ -35,7 +35,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ ticke
 
     const admin = createSupabaseAdminClient();
     const { data: updated, error: updateError } = await admin.from("operational_tickets")
-      .update({ status: nextStatus }).eq("id", ticketId).eq("user_id", user.id)
+      .update({ status: nextStatus }).eq("id", ticketId).eq("user_id", user.id).eq("status", current.status)
       .select("id,status,updated_at,resolved_at").single();
     if (updateError || !updated) throw updateError || new Error("Ticket status was not updated.");
 
