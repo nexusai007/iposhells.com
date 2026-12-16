@@ -48,4 +48,3 @@ grant all on public.stripe_webhook_events to service_role;
 
 create index if not exists subscriptions_stripe_customer_idx on public.subscriptions(stripe_customer_id);
 create index if not exists subscriptions_status_idx on public.subscriptions(status);
-;
