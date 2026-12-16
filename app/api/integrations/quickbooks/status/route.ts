@@ -23,7 +23,7 @@ export async function GET() {
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (connectionError) throw connectionError;
 
-    const configuration = getQuickBooksConfiguration(process.env, process.env.NODE_ENV);
+    const configuration = getQuickBooksConfiguration(process.env, process.env.VERCEL_ENV || process.env.NODE_ENV);
     return NextResponse.json({
       configuration: {
         configured: configuration.configured,
