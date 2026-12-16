@@ -19,9 +19,23 @@ create table if not exists public.subscriptions (
 );
 
 alter table public.subscriptions enable row level security;
-create policy "Users can read their own subscription"
-  on public.subscriptions for select
-  using (auth.uid() = user_id);
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='subscriptions'
+      and policyname='Users can read their own subscription'
+  ) then
+    create policy "Users can read their own subscription"
+      on public.subscriptions for select to authenticated
+      using ((select auth.uid()) = user_id);
+  end if;
+end;
+$$;
+revoke all privileges on table public.subscriptions from anon;
+revoke insert,update,delete,truncate,references,trigger on table public.subscriptions from authenticated;
+grant select on table public.subscriptions to authenticated;
+grant all privileges on table public.subscriptions to service_role;
 
 create table if not exists public.stripe_webhook_events (
   event_id text primary key,
@@ -29,7 +43,7 @@ create table if not exists public.stripe_webhook_events (
   processed_at timestamptz not null default now()
 );
 alter table public.stripe_webhook_events enable row level security;
-revoke all on public.stripe_webhook_events from anon, authenticated;
+revoke all on public.stripe_webhook_events from anon,authenticated;
 grant all on public.stripe_webhook_events to service_role;
 
 create index if not exists subscriptions_stripe_customer_idx on public.subscriptions(stripe_customer_id);

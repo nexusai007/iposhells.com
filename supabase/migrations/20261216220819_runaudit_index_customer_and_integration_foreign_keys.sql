@@ -1,0 +1,16 @@
+begin;
+create index if not exists audit_findings_user_id_fk_idx on public.audit_findings(user_id);
+create index if not exists audit_recommendations_audit_run_id_fk_idx on public.audit_recommendations(audit_run_id);
+create index if not exists audit_runs_data_asset_id_fk_idx on public.audit_runs(data_asset_id);
+create index if not exists automation_outbox_user_id_fk_idx on public.automation_outbox(user_id);
+create index if not exists executive_reports_audit_run_id_fk_idx on public.executive_reports(audit_run_id);
+create index if not exists executive_reports_connection_id_fk_idx on public.executive_reports(connection_id);
+create index if not exists integration_oauth_states_user_id_fk_idx on public.integration_oauth_states(user_id);
+create index if not exists integration_source_record_versions_user_id_fk_idx on public.integration_source_record_versions(user_id);
+create index if not exists integration_source_record_versions_connection_user_fk_idx on public.integration_source_record_versions(connection_id,user_id);
+create index if not exists integration_source_records_connection_user_fk_idx on public.integration_source_records(connection_id,user_id);
+create index if not exists integration_sync_jobs_connection_user_fk_idx on public.integration_sync_jobs(connection_id,user_id);
+create index if not exists integration_sync_jobs_user_id_fk_idx on public.integration_sync_jobs(user_id);
+create index if not exists integration_sync_runs_connection_user_fk_idx on public.integration_sync_runs(connection_id,user_id);
+create index if not exists integration_sync_runs_user_id_fk_idx on public.integration_sync_runs(user_id);
+commit;
