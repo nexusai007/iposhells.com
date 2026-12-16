@@ -9,6 +9,8 @@ type Report = { id: string; created_at: string; metadata: Record<string, unknown
 type Finding = { id: string; severity: string; title: string; description: string; category: string };
 type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string };
 type Optimization = { status: string; cadence_days: number; last_run_at: string | null; next_run_at: string | null; last_error: string | null };
+type OperationalTicket = { id: string; severity: string; category: string; title: string; description: string; queue: string; status: string; sla_due_at: string; sla_breached_at: string | null };
+type WorkflowEvent = { id: string; event_type: string; payload: Record<string, unknown>; created_at: string };
 
 const when = (value: string) => new Date(value).toLocaleString();
 
@@ -20,6 +22,9 @@ export default function DashboardPage() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [optimization, setOptimization] = useState<Optimization | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [tickets, setTickets] = useState<OperationalTicket[]>([]);
+  const [workflowEvents, setWorkflowEvents] = useState<WorkflowEvent[]>([]);
+  const [ticketBusy, setTicketBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -52,6 +57,12 @@ export default function DashboardPage() {
     setReports((reportResult.data || []) as Report[]);
     setAssets((assetResult.data || []) as Asset[]);
     setOptimization(optimizationResult.data as Optimization | null);
+
+    const operationsResponse = await fetch("/api/workspace/operations");
+    const operationsData = await operationsResponse.json();
+    if (!operationsResponse.ok) throw new Error(operationsData.error || "Operational workflows could not be loaded.");
+    setTickets((operationsData.tickets || []) as OperationalTicket[]);
+    setWorkflowEvents((operationsData.events || []) as WorkflowEvent[]);
 
     const latest = (runResult.data || []).find((run) => run.status === "completed");
     if (latest) {
@@ -103,6 +114,27 @@ export default function DashboardPage() {
     }
   }
 
+  async function updateTicket(ticketId: string, status: string) {
+    setTicketBusy(ticketId);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/workspace/operations/${ticketId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Ticket update failed.");
+      setMessage("Operational ticket updated.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Ticket update failed.");
+    } finally {
+      setTicketBusy(null);
+    }
+  }
+
   async function signout() {
     await createSupabaseBrowserClient().auth.signOut();
     window.location.href = "/";
@@ -151,6 +183,43 @@ export default function DashboardPage() {
             <article><span>Source files</span><strong>{assets.length}</strong></article>
             <article><span>Audit runs</span><strong>{runs.length}</strong></article>
             <article><span>Reports ready</span><strong>{reports.length}</strong></article>
+          </section>
+
+          <section className="workspace-panel">
+            <p className="eyebrow">CORE OPS · LIVE WORK QUEUE</p>
+            <h2>Operational tickets and SLA monitoring</h2>
+            <p>Each screening finding is routed into an operational queue with a severity-based response target. Review and update ticket status here. SLA breaches are recorded automatically by the scheduled worker.</p>
+            {tickets.length ? (
+              <ul className="workspace-list">
+                {tickets.map((ticket) => (
+                  <li key={ticket.id}>
+                    <div>
+                      <strong>{ticket.severity.toUpperCase()} · {ticket.title}</strong>
+                      <small>{ticket.queue.replaceAll("_", " ")} · {ticket.status.replaceAll("_", " ")} · due {when(ticket.sla_due_at)}{ticket.sla_breached_at ? " · SLA BREACHED" : ""}</small>
+                      <p>{ticket.description}</p>
+                      <small>Ticket {ticket.id}</small>
+                    </div>
+                    <div>
+                      {ticket.status === "open" && <button className="button button-secondary" disabled={ticketBusy === ticket.id} onClick={() => updateTicket(ticket.id, "acknowledged")}>Acknowledge</button>}
+                      {(ticket.status === "open" || ticket.status === "acknowledged") && <button className="button button-secondary" disabled={ticketBusy === ticket.id} onClick={() => updateTicket(ticket.id, "in_progress")}>Start work</button>}
+                      {(ticket.status === "acknowledged" || ticket.status === "in_progress") && <button className="button button-primary" disabled={ticketBusy === ticket.id} onClick={() => updateTicket(ticket.id, "resolved")}>Resolve</button>}
+                      {ticket.status === "resolved" && <button className="button button-secondary" disabled={ticketBusy === ticket.id} onClick={() => updateTicket(ticket.id, "in_progress")}>Reopen</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No operational tickets yet. New screening findings will appear here automatically.</p>}
+            <p className="eyebrow">STATUS BROADCASTS · AUDIT ACTIVITY</p>
+            <h3>Operational activity log</h3>
+            {workflowEvents.length ? (
+              <ul className="workspace-list">
+                {workflowEvents.map((event) => (
+                  <li key={event.id}>
+                    <div><strong>{event.event_type.replaceAll(".", " ").replaceAll("_", " ")}</strong><small>{when(event.created_at)} · {String(event.payload.message || event.payload.severity || event.payload.to || "")}</small></div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No operational activity has been recorded yet.</p>}
           </section>
 
           <section className="workspace-panel">
