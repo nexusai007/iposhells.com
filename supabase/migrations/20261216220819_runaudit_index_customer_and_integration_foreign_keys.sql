@@ -13,4 +13,4 @@ create index if not exists integration_sync_jobs_connection_user_fk_idx on publi
 create index if not exists integration_sync_jobs_user_id_fk_idx on public.integration_sync_jobs(user_id);
 create index if not exists integration_sync_runs_connection_user_fk_idx on public.integration_sync_runs(connection_id,user_id);
 create index if not exists integration_sync_runs_user_id_fk_idx on public.integration_sync_runs(user_id);
-commit;;
+commit;
