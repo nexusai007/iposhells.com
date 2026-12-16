@@ -121,12 +121,14 @@ export function analyzeCsv(content: string): CsvAuditResult {
   }
 
   const dateColumn = columns.find((column) => /(date|time|created|updated|modified|timestamp)/i.test(column));
+  let freshnessEvaluated = false;
   if (dateColumn) {
     const now = Date.now();
     const valid = records.map((row) => Date.parse(String(row[dateColumn] || ""))).filter(Number.isFinite);
     const stale = valid.filter((date) => date < now - 90 * 86400000).length;
     const staleRate = pct(stale, valid.length);
-    if (valid.length >= Math.max(5, Math.floor(records.length * 0.25)) && staleRate >= 20) {
+    freshnessEvaluated = valid.length >= Math.max(5, Math.floor(records.length * 0.25));
+    if (freshnessEvaluated && staleRate >= 20) {
       findings.push({
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
@@ -161,14 +163,14 @@ export function analyzeCsv(content: string): CsvAuditResult {
     {
       policy_id: "status_exceptions",
       name: "Operational status exceptions",
-      status: findings.some((finding) => finding.category === "operational_exceptions") ? "review" : "pass",
+      status: !statusColumn ? "not_evaluated" : findings.some((finding) => finding.category === "operational_exceptions") ? "review" : "pass",
       rule: "Review status values containing failure, error, reject, overdue, blocked or exception indicators.",
       evidence: { status_column: statusColumn || null }
     },
     {
       policy_id: "record_freshness",
       name: "Record freshness",
-      status: findings.some((finding) => finding.category === "process_freshness") ? "review" : "pass",
+      status: !dateColumn || !freshnessEvaluated ? "not_evaluated" : findings.some((finding) => finding.category === "process_freshness") ? "review" : "pass",
       rule: "Review date fields where at least 20% of a sufficiently sized valid sample is older than 90 days.",
       evidence: { date_column: dateColumn || null }
     }
