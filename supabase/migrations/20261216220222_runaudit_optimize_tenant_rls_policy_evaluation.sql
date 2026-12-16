@@ -10,4 +10,4 @@ begin
    execute v_sql;
  end loop;
 end;
-$$;;
+$$;
