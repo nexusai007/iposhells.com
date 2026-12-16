@@ -47,9 +47,13 @@ export function isStripeEventModeValid(eventLivemode: boolean, mode: StripeMode)
 }
 
 export function getStripeMode(secretKey: string, expectedMode: string): StripeMode {
-  const actualMode: StripeMode | null = secretKey.startsWith("sk_live_") ? "live" :
-    secretKey.startsWith("sk_test_") ? "test" : null;
-  if (!actualMode) throw new Error("STRIPE_SECRET_KEY must be a Stripe test or live secret key.");
+  // Stripe standard (sk_) and restricted (rk_) secret keys both authenticate
+  // server-side API requests. Mode is determined by the key prefix; permissions
+  // for rk_ keys are enforced by Stripe and must be scoped in the Dashboard.
+  const actualMode: StripeMode | null =
+    secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_") ? "live" :
+    secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_") ? "test" : null;
+  if (!actualMode) throw new Error("STRIPE_SECRET_KEY must be a Stripe live or test secret key (sk_ or rk_).");
   if (expectedMode !== "test" && expectedMode !== "live") {
     throw new Error("STRIPE_EXPECTED_MODE must be explicitly set to test or live.");
   }
