@@ -8,7 +8,7 @@ type QuickBooksStatus = { configuration: { configured: boolean; environment: str
 type Run = { id: string; status: string; row_count: number; findings_count: number; started_at: string; completed_at: string | null };
 type Report = { id: string; created_at: string; metadata: Record<string, unknown> };
 type Finding = { id: string; severity: string; title: string; description: string; category: string };
-type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string };
+type Asset = { id: string; original_filename: string; size_bytes: number; created_at: string; status: string };
 type Optimization = { status: string; cadence_days: number; last_run_at: string | null; next_run_at: string | null; last_error: string | null };
 type OperationalTicket = { id: string; severity: string; category: string; title: string; description: string; queue: string; status: string; sla_due_at: string; sla_breached_at: string | null };
 type WorkflowEvent = { id: string; event_type: string; payload: Record<string, unknown>; created_at: string };
@@ -46,7 +46,7 @@ export default function DashboardPage() {
       supabase.from("subscriptions").select("status,plan_name,billing_interval,workflow_ids").eq("user_id", user.id).maybeSingle(),
       supabase.from("audit_runs").select("id,status,row_count,findings_count,started_at,completed_at").eq("user_id", user.id).order("started_at", { ascending: false }).limit(10),
       supabase.from("executive_reports").select("id,created_at,metadata").eq("user_id", user.id).eq("status", "ready").order("created_at", { ascending: false }).limit(10),
-      supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
+      supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at,status").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
       supabase.from("optimization_programs").select("status,cadence_days,last_run_at,next_run_at,last_error").eq("user_id", user.id).maybeSingle()
     ]);
 
@@ -220,6 +220,24 @@ export default function DashboardPage() {
                 </>
               )}
               <p className="workspace-disclaimer">QuickBooks synchronization is separate from CSV screening. Do not rely on this connection until its OAuth authorization, initial synchronization, webhook delivery and scheduled refresh have all been verified.</p>
+            </section>
+          )}
+
+          {subscription?.workflow_ids?.includes("data-validation-cleansing") && (
+            <section className="workspace-panel">
+              <p className="eyebrow">FINANCE & GOVERNANCE · DATA QUALITY</p>
+              <h2>Normalize a source CSV</h2>
+              <p>Create a separate normalized copy with leading and trailing whitespace removed from headers and cell values and consistent CSV quoting. Original files, missing values and duplicate rows are preserved; no source data is overwritten or silently deleted.</p>
+              {assets.filter((asset) => asset.status === "ready").length ? (
+                <ul className="workspace-list">
+                  {assets.filter((asset) => asset.status === "ready").map((asset) => (
+                    <li key={asset.id}>
+                      <div><strong>{asset.original_filename}</strong><small>{when(asset.created_at)} · {(asset.size_bytes / 1024).toFixed(1)} KB</small></div>
+                      <a className="button button-secondary" href={`/api/data/normalize?assetId=${asset.id}`}>Download normalized CSV</a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>Upload a CSV source file to create a normalized copy.</p>}
             </section>
           )}
 
