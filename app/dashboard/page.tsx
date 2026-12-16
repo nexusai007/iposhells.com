@@ -223,6 +223,15 @@ export default function DashboardPage() {
             </section>
           )}
 
+          {subscription?.workflow_ids?.includes("analytics-feed-preparation") && (
+            <section className="workspace-panel">
+              <p className="eyebrow">FINANCE & GOVERNANCE · ANALYTICS</p>
+              <h2>Prepared analytics feed</h2>
+              <p>Download a normalized JSON feed of your completed screening runs, metrics, findings and recommendations for downstream reporting. The feed contains screening outputs, not source transaction data.</p>
+              <a className="button button-secondary" href="/api/analytics/feed">Download analytics feed (JSON)</a>
+            </section>
+          )}
+
           <section className="workspace-panel">
             <p className="eyebrow">CORE OPS · LIVE WORK QUEUE</p>
             <h2>Operational tickets and SLA monitoring</h2>
