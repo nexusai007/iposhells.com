@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { analyzeCsv } from "@/lib/audit-engine";
-import { generateExecutivePdf } from "@/lib/reports/pdf";
+import { analyzeCsv } from "./audit-engine.ts";
+import { generateExecutivePdf } from "./reports/pdf.ts";
 
 function safeJson(value: unknown): string {
   try {
