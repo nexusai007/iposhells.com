@@ -8,7 +8,7 @@ export type QuickBooksConfiguration = {
 
 export function getQuickBooksConfiguration(
   env: Record<string, string | undefined>,
-  nodeEnvironment = "production"
+  deploymentEnvironment = "production"
 ): QuickBooksConfiguration {
   const environment: QuickBooksEnvironment = env.INTUIT_ENVIRONMENT === "production" ? "production" : "sandbox";
   const required = [
@@ -18,7 +18,7 @@ export function getQuickBooksConfiguration(
     "INTUIT_WEBHOOK_VERIFIER_TOKEN"
   ];
   const missing = required.filter((key) => !env[key]);
-  if (nodeEnvironment === "production" && environment !== "production") {
+  if (deploymentEnvironment === "production" && environment !== "production") {
     missing.push("INTUIT_ENVIRONMENT=production");
   }
   return { configured: missing.length === 0, environment, missing };
