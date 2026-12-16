@@ -11,4 +11,4 @@ alter table public.subscriptions
   )) not valid;
 
 alter table public.subscriptions
-  validate constraint subscriptions_package_id_valid;;
+  validate constraint subscriptions_package_id_valid;
