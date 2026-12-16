@@ -127,7 +127,6 @@ as $$
 $$;
 revoke all on function public.claim_overdue_operational_tickets(integer) from public,anon,authenticated;
 revoke all on function public.create_operational_ticket_from_finding() from public,anon,authenticated;
-revoke all on function public.touch_operational_ticket_updated_at() from public,anon,authenticated;
 grant execute on function public.claim_overdue_operational_tickets(integer) to service_role;
 
 create or replace function public.touch_operational_ticket_updated_at()
@@ -149,3 +148,4 @@ drop trigger if exists operational_ticket_touch_updated_at on public.operational
 create trigger operational_ticket_touch_updated_at
 before update of status on public.operational_tickets
 for each row execute function public.touch_operational_ticket_updated_at();
+revoke all on function public.touch_operational_ticket_updated_at() from public,anon,authenticated;
