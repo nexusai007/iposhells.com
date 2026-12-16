@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createQuickBooksAuthorizationUrl } from "@/lib/integrations/quickbooks/oauth";
+import { getQuickBooksConfiguration } from "@/lib/integrations/quickbooks/config";
 
 export const runtime = "nodejs";
 
@@ -20,6 +21,11 @@ export async function POST(request: Request) {
   }
   if (subscription?.status !== "active" || !subscription.workflow_ids?.includes("multi-system-sync")) {
     return NextResponse.json({ error: "An active Finance or Enterprise subscription is required to connect QuickBooks." }, { status: 403 });
+  }
+
+  const configuration = getQuickBooksConfiguration(process.env, process.env.NODE_ENV);
+  if (!configuration.configured) {
+    return NextResponse.json({ error: "QuickBooks production OAuth and webhook configuration is incomplete." }, { status: 503 });
   }
 
   const state = randomBytes(32).toString("base64url");
