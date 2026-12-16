@@ -100,6 +100,15 @@ export async function executeCsvAudit(args: {
         ]
       },
       {
+        heading: "Baseline policy screening",
+        lines: [
+          "These are default data-screening rules, not customer-specific legal, regulatory, accounting, or contractual compliance tests.",
+          ...((Array.isArray(result.summary.policyChecks) ? result.summary.policyChecks : []) as Array<{ name: string; status: string; rule: string; evidence: Record<string, unknown> }>).map((check) =>
+            `${check.name}: ${check.status.toUpperCase()} — ${check.rule} Evidence: ${safeJson(check.evidence)}`
+          )
+        ]
+      },
+      {
         heading: "Findings and recommendations",
         lines: result.findings.flatMap((finding, index) => [
           `${index + 1}. ${finding.title} [${finding.severity.toUpperCase()}]`,
