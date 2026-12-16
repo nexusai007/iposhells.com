@@ -33,14 +33,11 @@ create policy "Customers read their own operational tickets"
   on public.operational_tickets for select to authenticated
   using ((select auth.uid()) = user_id);
 drop policy if exists "Customers update their own operational ticket status" on public.operational_tickets;
-create policy "Customers update their own operational ticket status"
-  on public.operational_tickets for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
 
+-- Ticket transitions are written only by the authenticated server route after
+-- validating the allowed state machine; browser clients are read-only.
 revoke all on public.operational_tickets from anon,authenticated;
 grant select on public.operational_tickets to authenticated;
-grant update(status) on public.operational_tickets to authenticated;
 grant all on public.operational_tickets to service_role;
 
 create or replace function public.create_operational_ticket_from_finding()
