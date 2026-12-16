@@ -34,6 +34,7 @@ export async function GET(request: Request) {
   const { data: jobs, error } = await admin.rpc("claim_integration_sync_jobs", { p_limit: 5 });
   if (error) {
     // Do not expose database details or tenant/job data from a privileged endpoint.
+    console.error("runaudit.cron.integrations.claim_failed");
     return NextResponse.json({ error: "Unable to claim integration jobs." }, { status: 500 });
   }
 
@@ -65,11 +66,14 @@ export async function GET(request: Request) {
     });
   }
 
-  return NextResponse.json({
+  const summary = {
     claimed: (jobs || []).length,
     succeeded: outcomes.filter((value) => value === "succeeded").length,
     retrying: outcomes.filter((value) => value === "retrying").length,
     deadLettered: outcomes.filter((value) => value === "dead_letter").length,
     leaseLost: outcomes.filter((value) => value === "lease_lost").length,
-  });
+  };
+  // Count-only telemetry: never log tenant identifiers, source data, or secrets.
+  console.info("runaudit.cron.integrations.completed", summary);
+  return NextResponse.json(summary);
 }

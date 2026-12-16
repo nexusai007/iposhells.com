@@ -102,7 +102,10 @@ export async function GET(request: Request) {
     p_limit: 1,
     p_lease_seconds: 900
   });
-  if (claimError) return NextResponse.json({ error: "Scheduled optimization could not be claimed." }, { status: 503 });
+  if (claimError) {
+    console.error("runaudit.cron.optimization.claim_failed");
+    return NextResponse.json({ error: "Scheduled optimization could not be claimed." }, { status: 503 });
+  }
 
   let completed = 0;
   let deferred = 0;
@@ -148,5 +151,16 @@ export async function GET(request: Request) {
       retried += 1;
     }
   }
-  return NextResponse.json({ claimed: (programs || []).length, completed, deferred, retried, paused, recoveredUploads: recovery.recovered, failedUploads: recovery.failed });
+  const summary = {
+    claimed: (programs || []).length,
+    completed,
+    deferred,
+    retried,
+    paused,
+    recoveredUploads: recovery.recovered,
+    failedUploads: recovery.failed
+  };
+  // Count-only telemetry: never log tenant identifiers, source data, or secrets.
+  console.info("runaudit.cron.optimization.completed", summary);
+  return NextResponse.json(summary);
 }
