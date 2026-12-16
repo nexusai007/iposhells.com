@@ -4,8 +4,8 @@ export type OperationalQueue = "operations" | "data_quality" | "compliance" | "g
 
 export function queueForFinding(category: string): OperationalQueue {
   if (["data_quality", "duplicate_records"].includes(category)) return "data_quality";
-  if (["status_exception", "operational_status"].includes(category)) return "operations";
-  if (["stale_records", "compliance"].includes(category)) return "compliance";
+  if (["status_exception", "operational_status", "operational_exceptions"].includes(category)) return "operations";
+  if (["stale_records", "compliance", "process_freshness"].includes(category)) return "compliance";
   return "general";
 }
 
