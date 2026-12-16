@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-type Subscription = { status: string; plan_name: string | null; billing_interval: string };
+type Subscription = { status: string; plan_name: string | null; billing_interval: string; workflow_ids: string[] };
+type QuickBooksStatus = { configuration: { configured: boolean; environment: string; missing: string[] }; connection: { id: string; display_name: string | null; status: string; last_synced_at: string | null; last_error: string | null } | null };
 type Run = { id: string; status: string; row_count: number; findings_count: number; started_at: string; completed_at: string | null };
 type Report = { id: string; created_at: string; metadata: Record<string, unknown> };
 type Finding = { id: string; severity: string; title: string; description: string; category: string };
@@ -25,6 +26,7 @@ export default function DashboardPage() {
   const [tickets, setTickets] = useState<OperationalTicket[]>([]);
   const [workflowEvents, setWorkflowEvents] = useState<WorkflowEvent[]>([]);
   const [ticketBusy, setTicketBusy] = useState<string | null>(null);
+  const [quickBooksStatus, setQuickBooksStatus] = useState<QuickBooksStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -41,7 +43,7 @@ export default function DashboardPage() {
     setEmail(user.email || "");
 
     const [sub, runResult, reportResult, assetResult, optimizationResult] = await Promise.all([
-      supabase.from("subscriptions").select("status,plan_name,billing_interval").eq("user_id", user.id).maybeSingle(),
+      supabase.from("subscriptions").select("status,plan_name,billing_interval,workflow_ids").eq("user_id", user.id).maybeSingle(),
       supabase.from("audit_runs").select("id,status,row_count,findings_count,started_at,completed_at").eq("user_id", user.id).order("started_at", { ascending: false }).limit(10),
       supabase.from("executive_reports").select("id,created_at,metadata").eq("user_id", user.id).eq("status", "ready").order("created_at", { ascending: false }).limit(10),
       supabase.from("customer_data_assets").select("id,original_filename,size_bytes,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10),
@@ -63,6 +65,15 @@ export default function DashboardPage() {
     if (!operationsResponse.ok) throw new Error(operationsData.error || "Operational workflows could not be loaded.");
     setTickets((operationsData.tickets || []) as OperationalTicket[]);
     setWorkflowEvents((operationsData.events || []) as WorkflowEvent[]);
+
+    if (sub.data?.status === "active" && sub.data.workflow_ids?.includes("multi-system-sync")) {
+      const integrationResponse = await fetch("/api/integrations/quickbooks/status");
+      const integrationData = await integrationResponse.json();
+      if (!integrationResponse.ok) throw new Error(integrationData.error || "Integration status could not be loaded.");
+      setQuickBooksStatus(integrationData as QuickBooksStatus);
+    } else {
+      setQuickBooksStatus(null);
+    }
 
     const latest = (runResult.data || []).find((run) => run.status === "completed");
     if (latest) {
@@ -184,6 +195,33 @@ export default function DashboardPage() {
             <article><span>Audit runs</span><strong>{runs.length}</strong></article>
             <article><span>Reports ready</span><strong>{reports.length}</strong></article>
           </section>
+
+          {subscription?.workflow_ids?.includes("multi-system-sync") && (
+            <section className="workspace-panel">
+              <p className="eyebrow">FINANCE & ENTERPRISE · CONNECTED SYSTEMS</p>
+              <h2>QuickBooks Online</h2>
+              {quickBooksStatus?.connection ? (
+                <>
+                  <p>Connection: <strong>{quickBooksStatus.connection.status.replaceAll("_", " ")}</strong> · {quickBooksStatus.configuration.environment}</p>
+                  {quickBooksStatus.connection.last_synced_at && <p>Last successful sync: {when(quickBooksStatus.connection.last_synced_at)}.</p>}
+                  {quickBooksStatus.connection.last_error && <p className="auth-message">Integration attention required: {quickBooksStatus.connection.last_error}</p>}
+                </>
+              ) : <p>No QuickBooks company is connected to this workspace yet.</p>}
+              {quickBooksStatus?.configuration.configured ? (
+                <form action="/api/integrations/quickbooks/connect" method="post">
+                  <button className="button button-primary" type="submit">
+                    {quickBooksStatus.connection?.status === "connected" ? "Connect another QuickBooks company" : "Connect QuickBooks"}
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <p>Production OAuth and webhook credentials are not fully configured. The integration is not available to customers until all required credentials are added and verified.</p>
+                  <small>Missing production settings: {quickBooksStatus?.configuration.missing.join(", ") || "Checking configuration…"}</small>
+                </>
+              )}
+              <p className="workspace-disclaimer">QuickBooks synchronization is separate from CSV screening. Do not rely on this connection until its OAuth authorization, initial synchronization, webhook delivery and scheduled refresh have all been verified.</p>
+            </section>
+          )}
 
           <section className="workspace-panel">
             <p className="eyebrow">CORE OPS · LIVE WORK QUEUE</p>
