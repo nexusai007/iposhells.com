@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "An active Finance or Enterprise subscription is required to connect QuickBooks." }, { status: 403 });
   }
 
-  const configuration = getQuickBooksConfiguration(process.env, process.env.NODE_ENV);
+  const configuration = getQuickBooksConfiguration(process.env, process.env.VERCEL_ENV || process.env.NODE_ENV);
   if (!configuration.configured) {
     return NextResponse.json({ error: "QuickBooks production OAuth and webhook configuration is incomplete." }, { status: 503 });
   }
