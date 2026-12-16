@@ -56,8 +56,8 @@ declare
 begin
   v_queue := case
     when new.category in ('data_quality','duplicate_records') then 'data_quality'
-    when new.category in ('status_exception','operational_status') then 'operations'
-    when new.category in ('stale_records','compliance') then 'compliance'
+    when new.category in ('status_exception','operational_status','operational_exceptions') then 'operations'
+    when new.category in ('stale_records','compliance','process_freshness') then 'compliance'
     else 'general'
   end;
 
@@ -129,6 +129,8 @@ as $$
   select * from breached;
 $$;
 revoke all on function public.claim_overdue_operational_tickets(integer) from public,anon,authenticated;
+revoke all on function public.create_operational_ticket_from_finding() from public,anon,authenticated;
+revoke all on function public.touch_operational_ticket_updated_at() from public,anon,authenticated;
 grant execute on function public.claim_overdue_operational_tickets(integer) to service_role;
 
 create or replace function public.touch_operational_ticket_updated_at()
