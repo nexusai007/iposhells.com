@@ -143,6 +143,37 @@ export function analyzeCsv(content: string): CsvAuditResult {
     }
   }
 
+  const policyChecks = [
+    {
+      policy_id: "data_completeness",
+      name: "Data completeness",
+      status: findings.some((finding) => finding.title.startsWith("Missing values in ")) ? "review" : "pass",
+      rule: "Review any column with at least 5% missing values.",
+      evidence: { columns_reviewed: columnStats.length, columns_flagged: columnStats.filter((column) => column.missingPercent >= 5).length }
+    },
+    {
+      policy_id: "duplicate_records",
+      name: "Duplicate record screening",
+      status: duplicateRows > 0 ? "review" : "pass",
+      rule: "Review exact duplicate rows across all uploaded columns.",
+      evidence: { duplicate_rows: duplicateRows, total_rows: records.length }
+    },
+    {
+      policy_id: "status_exceptions",
+      name: "Operational status exceptions",
+      status: findings.some((finding) => finding.category === "operational_exceptions") ? "review" : "pass",
+      rule: "Review status values containing failure, error, reject, overdue, blocked or exception indicators.",
+      evidence: { status_column: statusColumn || null }
+    },
+    {
+      policy_id: "record_freshness",
+      name: "Record freshness",
+      status: findings.some((finding) => finding.category === "process_freshness") ? "review" : "pass",
+      rule: "Review date fields where at least 20% of a sufficiently sized valid sample is older than 90 days.",
+      evidence: { date_column: dateColumn || null }
+    }
+  ];
+
   if (!findings.length) {
     findings.push({
       severity: "info",
@@ -175,6 +206,9 @@ export function analyzeCsv(content: string): CsvAuditResult {
       duplicatePercent: duplicateRate,
       checksRun: 4,
       analysisType: "deterministic_csv_profile",
+      policyScreeningType: "baseline_csv_policy_screening",
+      policyChecks,
+      complianceDisclaimer: "Baseline screening rules only. Customer-specific legal, regulatory and contractual obligations are not evaluated.",
       limitations: "Automated screening of the uploaded CSV only; findings require business context and do not constitute assurance, compliance certification, or verified financial savings.",
       columnStats
     }
