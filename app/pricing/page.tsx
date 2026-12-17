@@ -51,7 +51,7 @@ export default function PricingPage() {
     <main className="tool-page pricing-page">
       <header className="tool-header">
         <a className="brand" href="/"><img src="/run-logo.jpg" alt="Run Audit logo" width="44" height="44"/><span>Run Audit</span></a>
-        <nav><a href="/ceo">For CEOs</a><a href="/roi-calculator">ROI calculator</a><a href="/overview">Overview</a></nav>
+        <nav><a href="/roi-calculator">ROI calculator</a><a href="/overview">Overview</a></nav>
       </header>
 
       <section className="tool-intro pricing-intro">
