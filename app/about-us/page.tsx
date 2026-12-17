@@ -68,7 +68,7 @@ export default function AboutUsPage() {
           <span>Run Audit</span>
         </a>
         <nav aria-label="Main navigation">
-          <a href="/">Home</a><a href="/overview">Overview</a><a href="/pricing">Pricing</a><a href="/roi-calculator">ROI Calculator</a>
+          <a href="/">Home</a><a href="/ceo">For CEOs</a><a href="/overview">Overview</a><a href="/pricing">Pricing</a><a href="/roi-calculator">ROI Calculator</a>
         </nav>
       </header>
 
