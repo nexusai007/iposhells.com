@@ -128,7 +128,6 @@ export async function POST(request: Request) {
     let accountId: string | null = null;
     let packageId: string | null = null;
     let interval: "month" | "year" | null = null;
-    let completedSession: Stripe.Checkout.Session | null = null;
 
     if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const expiredSession = event.data.object as Stripe.Checkout.Session;
@@ -258,7 +257,6 @@ export async function POST(request: Request) {
 
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object as Stripe.Checkout.Session;
-      completedSession = session;
 
       const subscriptionId = stripeObjectId(session.subscription);
       if (session.mode !== "subscription" || !subscriptionId) {
