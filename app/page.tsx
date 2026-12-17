@@ -36,7 +36,7 @@ export default function Home() {
           <img src="/runaudit-logo.webp" alt="Run Audit — Secure Workflows. Verified Audit Trails." width="180" height="72" />
         </a>
         <nav aria-label="Main navigation">
-          <a href="/about-us">About Us</a><a href="/ceo">For CEOs</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="#workflows">Workflows</a>
+          <a href="/about-us">About Us</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="#workflows">Workflows</a>
           <a href="#governance">Governance</a><a href="#client-stories">Client stories</a><a className="nav-cta" href="/roi-calculator">Explore ROI</a>
         </nav>
       </header>
