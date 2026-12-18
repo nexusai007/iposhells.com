@@ -22,7 +22,11 @@ const packageCopy: Record<string, { label: string; workflows: string[]; descript
 const packages = PLANS.map((plan) => ({
   ...plan,
   ...packageCopy[plan.id]
-}));
+})).sort((left, right) => {
+  if (left.id === "enterprise-suite") return -1;
+  if (right.id === "enterprise-suite") return 1;
+  return 0;
+});
 
 export const metadata = {
   title: "Workflow Automation Pricing",
