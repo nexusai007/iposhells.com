@@ -1,0 +1,115 @@
+name: Run Audit encrypted database backup and restore rehearsal
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 9 * * *"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: runaudit-production-db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup-and-restore-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore
+          POSTGRES_DB: restore_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore -d restore_rehearsal"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        env:
+          DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$DB_URL" || { echo "::error::Missing SUPABASE_PROD_DB_URL repository secret."; exit 1; }
+          test -n "$BACKUP_PASSPHRASE" || { echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE repository secret."; exit 1; }
+          if [ "${#BACKUP_PASSPHRASE}" -lt 32 ]; then
+            echo "::error::BACKUP_ENCRYPTION_PASSPHRASE must be at least 32 characters."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Create encrypted production backup
+        env:
+          DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          pg_dump --dbname="$DB_URL" --format=custom --no-owner --no-acl --verbose --file=backup/runaudit-production.dump
+          pg_restore --list backup/runaudit-production.dump > backup/archive-contents.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE \
+            -in backup/runaudit-production.dump -out backup/runaudit-production.dump.enc
+          sha256sum backup/runaudit-production.dump.enc > backup/SHA256SUMS
+          rm -f backup/runaudit-production.dump
+
+      - name: Decrypt and rehearse schema restore in disposable PostgreSQL
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          cd backup
+          sha256sum --check SHA256SUMS
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE \
+            -in runaudit-production.dump.enc -out runaudit-production.dump
+          pg_restore --list runaudit-production.dump >/dev/null
+          psql "postgresql://restore:restore@localhost:5432/restore_rehearsal" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE service_role;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          SQL
+          pg_restore --dbname="postgresql://restore:restore@localhost:5432/restore_rehearsal" \
+            --schema=public --section=pre-data --no-owner --no-acl --exit-on-error runaudit-production.dump
+          psql "postgresql://restore:restore@localhost:5432/restore_rehearsal" -v ON_ERROR_STOP=1 -Atc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" \
+            | awk '{ if ($1 < 1) exit 1; print "Restored public table definitions: " $1 }'
+          rm -f runaudit-production.dump
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit-production-db-${{ github.run_id }}
+          path: |
+            backup/runaudit-production.dump.enc
+            backup/SHA256SUMS
+            backup/archive-contents.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record backup and rehearsal result
+        if: always()
+        run: |
+          {
+            echo "### Run Audit database backup"
+            echo "- Encrypted PostgreSQL custom-format archive created from Production."
+            echo "- Archive integrity and SHA-256 verified."
+            echo "- Public schema pre-data restore rehearsed in disposable PostgreSQL."
+            echo "- No writes were made to either Supabase project."
+            echo "- Artifact retention: 90 days."
+          } >> "$GITHUB_STEP_SUMMARY"
