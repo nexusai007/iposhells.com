@@ -128,7 +128,6 @@ export async function POST(request: Request) {
     let accountId: string | null = null;
     let packageId: string | null = null;
     let interval: "month" | "year" | null = null;
-    let completedSession: Stripe.Checkout.Session | null = null;
 
     if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const expiredSession = event.data.object as Stripe.Checkout.Session;
@@ -258,7 +257,6 @@ export async function POST(request: Request) {
 
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object as Stripe.Checkout.Session;
-      completedSession = session;
 
       const subscriptionId = stripeObjectId(session.subscription);
       if (session.mode !== "subscription" || !subscriptionId) {
@@ -377,6 +375,28 @@ export async function POST(request: Request) {
           billing_interval: interval
         }
       });
+
+      // Atomically bind the verified paid Session to its one-time checkout reference
+      // BEFORE granting the subscription entitlement. If this claim fails, no local
+      // subscription is activated. If a later database write fails, Stripe's retry
+      // can safely reclaim the same Session because the Session ID remains identical.
+      const { data: claimedCheckout, error: checkoutClaimError } = await admin.from("pending_checkouts")
+        .update({
+          stripe_checkout_session_id: session.id,
+          stripe_subscription_id: subscription.id,
+          completed_at: new Date().toISOString()
+        })
+        .eq("client_reference_id", session.client_reference_id)
+        .eq("user_id", pending.user_id)
+        .eq("package_id", pending.package_id)
+        .eq("billing_interval", pending.billing_interval)
+        .eq("price_id", choice.priceId)
+        .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + session.id)
+        .or("stripe_subscription_id.is.null,stripe_subscription_id.eq." + subscription.id)
+        .select("client_reference_id")
+        .maybeSingle();
+      if (checkoutClaimError) throw checkoutClaimError;
+      if (!claimedCheckout) throw new Error("The one-time checkout reference could not be safely claimed.");
     } else if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const eventSubscription = event.data.object as Stripe.Subscription;
       // Always retrieve the latest state. Stripe can deliver lifecycle events out of order;
@@ -426,21 +446,6 @@ export async function POST(request: Request) {
       updated_at: new Date().toISOString()
     }, { onConflict: "user_id" });
     if (upsertError) throw upsertError;
-
-    if (completedSession) {
-      const { data: claimedCheckout, error: checkoutClaimError } = await admin.from("pending_checkouts")
-        .update({
-          stripe_checkout_session_id: completedSession.id,
-          stripe_subscription_id: subscription.id,
-          completed_at: new Date().toISOString()
-        })
-        .eq("client_reference_id", completedSession.client_reference_id)
-        .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + completedSession.id)
-        .select("client_reference_id")
-        .maybeSingle();
-      if (checkoutClaimError) throw checkoutClaimError;
-      if (!claimedCheckout) throw new Error("The one-time checkout reference could not be safely claimed.");
-    }
 
     await setEventState(admin, event.id, "processed");
     return NextResponse.json({ received: true });
