@@ -1,0 +1,163 @@
+name: Run Audit backend certification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "Deployed isolated-TEST Preview base URL (https://...)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runaudit-certification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Unit and regression tests
+        id: unit
+        continue-on-error: true
+        run: npm test
+
+      - name: Production build and type validation
+        id: build
+        continue-on-error: true
+        run: npm run build
+
+      - name: Dependency security audit
+        id: audit
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Preview unauthenticated API security probes
+        id: preview
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_url != '' }}
+        continue-on-error: true
+        env:
+          PREVIEW_URL: ${{ inputs.preview_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.PREVIEW_URL;
+          const parsed = new URL(base);
+          if (parsed.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
+          const checkout = await fetch(new URL("/api/stripe/checkout", parsed), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ planId: "enterprise-suite", interval: "month" }),
+            redirect: "manual",
+          });
+          if (checkout.status !== 401) {
+            throw new Error(`Unauthenticated checkout expected HTTP 401; received ${checkout.status}`);
+          }
+          const webhook = await fetch(new URL("/api/stripe/webhook", parsed), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+            redirect: "manual",
+          });
+          if (webhook.status !== 400) {
+            throw new Error(`Unsigned webhook expected HTTP 400; received ${webhook.status}`);
+          }
+          console.log(JSON.stringify({
+            checkout_unauthenticated: checkout.status,
+            webhook_unsigned: webhook.status,
+            result: "PASS"
+          }, null, 2));
+          NODE
+
+      - name: Generate machine-readable certification report
+        if: always()
+        env:
+          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
+          PREVIEW_INPUT: ${{ inputs.preview_url }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p certification-report
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          const outcome = (value) => value === "success" ? "PASS" :
+            value === "failure" ? "FAIL" : "NOT_RUN";
+          const report = {
+            schema_version: 1,
+            project: "Run Audit",
+            generated_at: new Date().toISOString(),
+            commit: process.env.COMMIT_SHA,
+            workflow_run_id: process.env.RUN_ID,
+            trigger: process.env.EVENT_NAME,
+            checks: {
+              unit_and_regression_tests: outcome(process.env.UNIT_OUTCOME),
+              production_build_and_type_validation: outcome(process.env.BUILD_OUTCOME),
+              dependency_security_audit: outcome(process.env.AUDIT_OUTCOME),
+              preview_unauthenticated_checkout_and_webhook: process.env.PREVIEW_INPUT
+                ? outcome(process.env.PREVIEW_OUTCOME) : "NOT_RUN"
+            },
+            explicitly_not_certified_by_this_workflow: [
+              "Live Stripe-to-isolated-Supabase paid subscription lifecycle",
+              "Signed webhook delivery, replay, duplicate and concurrent event recovery",
+              "Real authenticated account isolation and cross-tenant authorization",
+              "CSV upload through deployed Preview and private PDF retrieval",
+              "Cancellation, renewal, invoice failure and entitlement downgrade",
+              "Transactional email delivery",
+              "Production backup artifact and isolated restore rehearsal",
+              "Provider-specific integration credentials and live sync"
+            ],
+            certification_status: "PARTIAL",
+            note: "A successful build or unit suite is not full SaaS certification. External service and authenticated end-to-end checks require separate evidence."
+          };
+          writeFileSync("certification-report/report.json", JSON.stringify(report, null, 2) + "\n");
+          writeFileSync("certification-report/report.md",
+            "# Run Audit backend certification\n\n" +
+            `- Commit: ${report.commit}\n- Generated: ${report.generated_at}\n- Overall: PARTIAL\n\n` +
+            Object.entries(report.checks).map(([name, status]) => `- ${name}: ${status}`).join("\n") +
+            "\n\n## Explicitly not certified\n" +
+            report.explicitly_not_certified_by_this_workflow.map((item) => `- ${item}`).join("\n") + "\n"
+          );
+          NODE
+
+      - name: Upload certification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit-certification-${{ github.run_id }}
+          path: certification-report/
+          retention-days: 90
+
+      - name: Fail release gate when required checks fail
+        if: always()
+        env:
+          UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
+          PREVIEW_INPUT: ${{ inputs.preview_url }}
+        run: |
+          test "$UNIT_OUTCOME" = "success"
+          test "$BUILD_OUTCOME" = "success"
+          test "$AUDIT_OUTCOME" = "success"
+          if [ -n "$PREVIEW_INPUT" ]; then test "$PREVIEW_OUTCOME" = "success"; fi
