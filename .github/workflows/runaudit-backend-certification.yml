@@ -93,7 +93,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || '' }}
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
