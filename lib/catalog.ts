@@ -1,4 +1,4 @@
-import { STRIPE_PAYMENT_LINKS } from "@/lib/stripe-payment-links";
+import { STRIPE_PAYMENT_LINKS } from "./stripe-payment-links";
 
 export const PLANS = [
   {
