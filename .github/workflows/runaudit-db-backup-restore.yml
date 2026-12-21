@@ -144,8 +144,10 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
+          # SHA256SUMS is generated from the repository root, so verify it there
+          # before changing into backup/ (the manifest paths are backup/<filename>).
+          sha256sum --check backup/SHA256SUMS
           cd backup
-          sha256sum --check SHA256SUMS
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE \
             -in runaudit-production.dump.enc -out runaudit-production.dump
           pg_restore --list runaudit-production.dump >/dev/null
