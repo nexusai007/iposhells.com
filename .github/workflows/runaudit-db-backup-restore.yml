@@ -33,6 +33,7 @@ jobs:
           --health-retries 10
     steps:
       - name: Validate required secrets
+        id: validate
         shell: bash
         env:
           DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
@@ -52,6 +53,7 @@ jobs:
           sudo apt-get install -y postgresql-client
 
       - name: Create encrypted production backup
+        id: backup
         env:
           DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
@@ -66,6 +68,7 @@ jobs:
           rm -f backup/runaudit-production.dump
 
       - name: Decrypt and rehearse schema restore in disposable PostgreSQL
+        id: restore
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
@@ -92,6 +95,7 @@ jobs:
           rm -f runaudit-production.dump
 
       - name: Upload encrypted backup artifact
+        id: artifact
         uses: actions/upload-artifact@v4
         with:
           name: runaudit-production-db-${{ github.run_id }}
@@ -104,12 +108,25 @@ jobs:
 
       - name: Record backup and rehearsal result
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          BACKUP_OUTCOME: ${{ steps.backup.outcome }}
+          RESTORE_OUTCOME: ${{ steps.restore.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.artifact.outcome }}
         run: |
           {
-            echo "### Run Audit database backup"
-            echo "- Encrypted PostgreSQL custom-format archive created from Production."
-            echo "- Archive integrity and SHA-256 verified."
-            echo "- Public schema pre-data restore rehearsed in disposable PostgreSQL."
+            echo "### Run Audit database backup and restore rehearsal"
+            echo "- Overall job status: **$JOB_STATUS**"
+            echo "- Secret validation: ${VALIDATE_OUTCOME:-not run}"
+            echo "- Encrypted backup creation: ${BACKUP_OUTCOME:-not run}"
+            echo "- Disposable restore: ${RESTORE_OUTCOME:-not run}"
+            echo "- Artifact upload: ${ARTIFACT_OUTCOME:-not run}"
+            echo "- Restore scope: public schema definitions only (pre-data); this is NOT a full data restore."
             echo "- No writes were made to either Supabase project."
-            echo "- Artifact retention: 90 days."
+            if [ "$JOB_STATUS" = "success" ] && [ "$VALIDATE_OUTCOME" = "success" ] && [ "$BACKUP_OUTCOME" = "success" ] && [ "$RESTORE_OUTCOME" = "success" ] && [ "$ARTIFACT_OUTCOME" = "success" ]; then
+              echo "- Result: **PASS — schema-only restore rehearsal completed.**"
+            else
+              echo "- Result: **FAIL / INCOMPLETE — backup and restore rehearsal is not certified.**"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
