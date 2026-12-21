@@ -69,8 +69,14 @@ jobs:
           from urllib.parse import urlsplit, unquote
 
           raw = os.environ["DB_URL"]
-          if raw != raw.strip() or any(ord(ch) < 32 for ch in raw):
-              raise SystemExit("Invalid database URL: leading/trailing whitespace or control characters.")
+          # GitHub Secrets can contain an accidental final newline from clipboard/shell copy.
+          # Remove surrounding whitespace only; reject any remaining control characters.
+          normalized = raw.strip()
+          if normalized != raw:
+              print("Database URL had surrounding whitespace; safely trimmed it.")
+          raw = normalized
+          if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+              raise SystemExit("Invalid database URL: embedded control character detected.")
           if re.search(r'%(?![0-9A-Fa-f]{2})', raw):
               raise SystemExit("Invalid database URL: malformed percent escape.")
           try:
