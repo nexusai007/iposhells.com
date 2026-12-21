@@ -54,44 +54,83 @@ jobs:
 
       - name: Create encrypted production backup
         id: backup
+        shell: bash
         env:
           DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          # Parse the URI without passing it to libpq. Reserved characters in
-          # the password must be percent-encoded in the GitHub Actions secret.
-          eval "$(python3 <<'PY'
-          import os, re, shlex
+          mkdir -p backup
+          python3 <<'PY'
+          import os
+          import re
+          import subprocess
+          import tempfile
           from urllib.parse import urlsplit, unquote
+
           raw = os.environ["DB_URL"]
+          if raw != raw.strip() or any(ord(ch) < 32 for ch in raw):
+              raise SystemExit("Invalid database URL: leading/trailing whitespace or control characters.")
           if re.search(r'%(?![0-9A-Fa-f]{2})', raw):
-              raise SystemExit("Invalid database URL: malformed percent escape. URL-encode reserved password characters.")
+              raise SystemExit("Invalid database URL: malformed percent escape.")
           try:
-              u = urlsplit(raw)
-              host, port = u.hostname, (u.port or 5432)
-              user, password = unquote(u.username or ""), unquote(u.password or "")
-              database = (u.path or "").lstrip("/")
+              parsed = urlsplit(raw)
+              host = parsed.hostname
+              port = parsed.port or 5432
+              user = unquote(parsed.username or "")
+              password = unquote(parsed.password or "")
+              database = unquote((parsed.path or "").lstrip("/"))
           except Exception:
               raise SystemExit("Invalid database URL. Check its structure and percent-encode reserved password characters.")
-          if u.query or u.fragment:
-              raise SystemExit("Invalid database URL: a reserved password character was interpreted as a query or fragment. Percent-encode the password in the GitHub secret.")
-          if u.scheme not in ("postgres", "postgresql") or not all((host, user, password, database)):
+          if parsed.query or parsed.fragment:
+              raise SystemExit("Invalid database URL: query or fragment detected; percent-encode reserved password characters.")
+          if parsed.scheme not in ("postgres", "postgresql") or not all((host, user, password, database)):
               raise SystemExit("Invalid database URL: expected postgresql://USER:PASSWORD@HOST:PORT/DATABASE.")
-          import shlex
-          for key, value in (("PGHOST",host),("PGPORT",str(port)),("PGUSER",user),("PGPASSWORD",password),("PGDATABASE",database),("PGSSLMODE","require")):
-              print(f"export {key}={shlex.quote(value)}")
+          if any(ch in password for ch in "\r\n"):
+              raise SystemExit("Invalid database URL: password contains a line break.")
+
+          # Register the extracted password with Actions masking before any network operation.
+          print("::add-mask::" + password, flush=True)
+
+          def pgpass_escape(value):
+              return value.replace("\\", "\\\\").replace(":", "\\:")
+
+          fd, passfile = tempfile.mkstemp(prefix="runaudit-pgpass-")
+          try:
+              os.fchmod(fd, 0o600)
+              with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                  stream.write(":".join(pgpass_escape(x) for x in (host, str(port), database, user, password)) + "\n")
+              env = os.environ.copy()
+              env["PGPASSFILE"] = passfile
+              env["PGSSLMODE"] = "require"
+              subprocess.run([
+                  "pg_dump", "--host", host, "--port", str(port), "--username", user,
+                  "--dbname", database, "--format=custom", "--no-owner", "--no-acl",
+                  "--file=backup/runaudit-production.dump"
+              ], env=env, check=True)
+              with open("backup/archive-contents.txt", "w", encoding="utf-8") as listing:
+                  subprocess.run(["pg_restore", "--list", "backup/runaudit-production.dump"],
+                                 stdout=listing, check=True)
+          finally:
+              try:
+                  os.unlink(passfile)
+              except FileNotFoundError:
+                  pass
+
+          env = os.environ.copy()
+          subprocess.run([
+              "openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-salt",
+              "-pass", "env:BACKUP_PASSPHRASE",
+              "-in", "backup/runaudit-production.dump",
+              "-out", "backup/runaudit-production.dump.enc"
+          ], env=env, check=True)
+          subprocess.run(
+              ["sha256sum", "backup/runaudit-production.dump.enc"],
+              stdout=open("backup/SHA256SUMS", "w", encoding="utf-8"),
+              check=True
+          )
+          os.unlink("backup/runaudit-production.dump")
           PY
-          )"
-          # Mask the parsed password before any subsequent command can emit it.
-          echo "::add-mask::$PGPASSWORD"
-          mkdir -p backup
-          pg_dump --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE" --format=custom --no-owner --no-acl --file=backup/runaudit-production.dump
-          pg_restore --list backup/runaudit-production.dump > backup/archive-contents.txt
-          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE \
-            -in backup/runaudit-production.dump -out backup/runaudit-production.dump.enc
-          sha256sum backup/runaudit-production.dump.enc > backup/SHA256SUMS
-          rm -f backup/runaudit-production.dump
 
       - name: Decrypt and rehearse schema restore in disposable PostgreSQL
         id: restore
