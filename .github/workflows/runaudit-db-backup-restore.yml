@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: restore
           POSTGRES_PASSWORD: restore
@@ -147,6 +147,11 @@ jobs:
           # SHA256SUMS is generated from the repository root, so verify it there
           # before changing into backup/ (the manifest paths are backup/<filename>).
           sha256sum --check backup/SHA256SUMS
+          echo "PostgreSQL client versions:"
+          pg_dump --version
+          pg_restore --version
+          echo "Disposable restore server version:"
+          psql "postgresql://restore:restore@localhost:5432/restore_rehearsal" -v ON_ERROR_STOP=1 -Atc "SHOW server_version;"
           cd backup
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE \
             -in runaudit-production.dump.enc -out runaudit-production.dump
