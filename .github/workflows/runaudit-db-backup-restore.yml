@@ -59,8 +59,29 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
+          # Parse the URI without passing it to libpq. Reserved characters in
+          # the password must be percent-encoded in the GitHub Actions secret.
+          python3 <<'PY'
+          import os, re
+          from urllib.parse import urlsplit, unquote
+          raw = os.environ["DB_URL"]
+          if re.search(r'%(?![0-9A-Fa-f]{2})', raw):
+              raise SystemExit("Invalid database URL: malformed percent escape. URL-encode reserved password characters.")
+          try:
+              u = urlsplit(raw)
+              host, port = u.hostname, (u.port or 5432)
+              user, password = unquote(u.username or ""), unquote(u.password or "")
+              database = (u.path or "").lstrip("/")
+          except Exception:
+              raise SystemExit("Invalid database URL. Check its structure and percent-encode reserved password characters.")
+          if u.scheme not in ("postgres", "postgresql") or not all((host, user, password, database)):
+              raise SystemExit("Invalid database URL: expected postgresql://USER:PASSWORD@HOST:PORT/DATABASE.")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              for key, value in (("PGHOST",host),("PGPORT",str(port)),("PGUSER",user),("PGPASSWORD",password),("PGDATABASE",database),("PGSSLMODE","require")):
+                  env.write(f"{key}={value}\n")
+          PY
           mkdir -p backup
-          pg_dump --dbname="$DB_URL" --format=custom --no-owner --no-acl --verbose --file=backup/runaudit-production.dump
+          pg_dump --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE" --format=custom --no-owner --no-acl --file=backup/runaudit-production.dump
           pg_restore --list backup/runaudit-production.dump > backup/archive-contents.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE \
             -in backup/runaudit-production.dump -out backup/runaudit-production.dump.enc
