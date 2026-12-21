@@ -61,8 +61,8 @@ jobs:
           set -euo pipefail
           # Parse the URI without passing it to libpq. Reserved characters in
           # the password must be percent-encoded in the GitHub Actions secret.
-          python3 <<'PY'
-          import os, re
+          eval "$(python3 <<'PY'
+          import os, re, shlex
           from urllib.parse import urlsplit, unquote
           raw = os.environ["DB_URL"]
           if re.search(r'%(?![0-9A-Fa-f]{2})', raw):
@@ -78,10 +78,13 @@ jobs:
               raise SystemExit("Invalid database URL: a reserved password character was interpreted as a query or fragment. Percent-encode the password in the GitHub secret.")
           if u.scheme not in ("postgres", "postgresql") or not all((host, user, password, database)):
               raise SystemExit("Invalid database URL: expected postgresql://USER:PASSWORD@HOST:PORT/DATABASE.")
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              for key, value in (("PGHOST",host),("PGPORT",str(port)),("PGUSER",user),("PGPASSWORD",password),("PGDATABASE",database),("PGSSLMODE","require")):
-                  env.write(f"{key}={value}\n")
+          import shlex
+          for key, value in (("PGHOST",host),("PGPORT",str(port)),("PGUSER",user),("PGPASSWORD",password),("PGDATABASE",database),("PGSSLMODE","require")):
+              print(f"export {key}={shlex.quote(value)}")
           PY
+          )"
+          # Mask the parsed password before any subsequent command can emit it.
+          echo "::add-mask::$PGPASSWORD"
           mkdir -p backup
           pg_dump --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE" --format=custom --no-owner --no-acl --file=backup/runaudit-production.dump
           pg_restore --list backup/runaudit-production.dump > backup/archive-contents.txt
