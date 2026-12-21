@@ -74,6 +74,8 @@ jobs:
               database = (u.path or "").lstrip("/")
           except Exception:
               raise SystemExit("Invalid database URL. Check its structure and percent-encode reserved password characters.")
+          if u.query or u.fragment:
+              raise SystemExit("Invalid database URL: a reserved password character was interpreted as a query or fragment. Percent-encode the password in the GitHub secret.")
           if u.scheme not in ("postgres", "postgresql") or not all((host, user, password, database)):
               raise SystemExit("Invalid database URL: expected postgresql://USER:PASSWORD@HOST:PORT/DATABASE.")
           with open(os.environ["GITHUB_ENV"], "a") as env:
