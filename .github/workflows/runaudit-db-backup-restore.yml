@@ -104,12 +104,25 @@ jobs:
 
       - name: Record backup and rehearsal result
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          BACKUP_OUTCOME: ${{ steps.backup.outcome }}
+          RESTORE_OUTCOME: ${{ steps.restore.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.artifact.outcome }}
         run: |
           {
-            echo "### Run Audit database backup"
-            echo "- Encrypted PostgreSQL custom-format archive created from Production."
-            echo "- Archive integrity and SHA-256 verified."
-            echo "- Public schema pre-data restore rehearsed in disposable PostgreSQL."
+            echo "### Run Audit database backup and restore rehearsal"
+            echo "- Overall job status: **$JOB_STATUS**"
+            echo "- Secret validation: ${VALIDATE_OUTCOME:-not run}"
+            echo "- Encrypted backup creation: ${BACKUP_OUTCOME:-not run}"
+            echo "- Disposable restore: ${RESTORE_OUTCOME:-not run}"
+            echo "- Artifact upload: ${ARTIFACT_OUTCOME:-not run}"
+            echo "- Restore scope: public schema definitions only (pre-data); this is NOT a full data restore."
             echo "- No writes were made to either Supabase project."
-            echo "- Artifact retention: 90 days."
+            if [ "$JOB_STATUS" = "success" ] && [ "$VALIDATE_OUTCOME" = "success" ] && [ "$BACKUP_OUTCOME" = "success" ] && [ "$RESTORE_OUTCOME" = "success" ] && [ "$ARTIFACT_OUTCOME" = "success" ]; then
+              echo "- Result: **PASS — schema-only restore rehearsal completed.**"
+            else
+              echo "- Result: **FAIL / INCOMPLETE — backup and restore rehearsal is not certified.**"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
