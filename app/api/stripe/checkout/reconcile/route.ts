@@ -56,6 +56,9 @@ export async function POST() {
 
     const stripe = new Stripe(secret, { apiVersion: "2026-11-18.endive" });
     const session = await stripe.checkout.sessions.retrieve(pending.stripe_checkout_session_id);
+    if (session.livemode !== (mode === "live")) {
+      return NextResponse.json({ error: "The Stripe checkout mode does not match this deployment.", code: "MODE_MISMATCH" }, { status: 409 });
+    }
     if (session.status !== "complete") {
       return NextResponse.json({ error: "Stripe has not marked this checkout complete. Do not submit another payment.", code: "PAYMENT_NOT_CONFIRMED" }, { status: 409 });
     }
@@ -83,7 +86,8 @@ export async function POST() {
       stripe.checkout.sessions.listLineItems(session.id, { limit: 2 }),
       stripe.subscriptions.retrieve(subscriptionId)
     ]);
-    if (lineItems.data.length !== 1 || objectId(lineItems.data[0].price) !== choice.priceId) {
+    if (lineItems.data.length !== 1 || lineItems.data[0].quantity !== 1 ||
+        objectId(lineItems.data[0].price) !== choice.priceId) {
       return NextResponse.json({ error: "The purchased Stripe price does not match the approved package.", code: "PRICE_MISMATCH" }, { status: 409 });
     }
 
@@ -92,6 +96,10 @@ export async function POST() {
         price.recurring?.interval !== choice.interval ||
         (price.recurring?.interval_count ?? 1) !== 1) {
       return NextResponse.json({ error: "The Stripe price amount or billing interval does not match the approved package.", code: "PRICE_MISMATCH" }, { status: 409 });
+    }
+    if (subscription.items.data.length !== 1 ||
+        objectId(subscription.items.data[0].price) !== choice.priceId) {
+      return NextResponse.json({ error: "The Stripe subscription price does not match the approved package.", code: "PRICE_MISMATCH" }, { status: 409 });
     }
     if (subscription.status !== "active" || subscription.trial_start || subscription.trial_end) {
       return NextResponse.json({ error: "Stripe has not confirmed an active, paid, no-trial subscription. Do not pay again.", code: "SUBSCRIPTION_NOT_ACTIVE" }, { status: 409 });
@@ -106,6 +114,17 @@ export async function POST() {
     const { data: authUser, error: userError } = await admin.auth.admin.getUserById(user.id);
     if (userError || !authUser.user) {
       return NextResponse.json({ error: "The checkout is not linked to a valid Run Audit account.", code: "ACCOUNT_NOT_FOUND" }, { status: 409 });
+    }
+
+    const { data: existingSubscription, error: existingSubscriptionError } = await admin.from("subscriptions")
+      .select("stripe_subscription_id,status")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (existingSubscriptionError) throw existingSubscriptionError;
+    if (existingSubscription?.stripe_subscription_id &&
+        existingSubscription.stripe_subscription_id !== subscription.id &&
+        ["active", "trialing", "past_due", "unpaid", "paused"].includes(existingSubscription.status)) {
+      return NextResponse.json({ error: "A different subscription is already linked to this account. Contact support before changing billing.", code: "SUBSCRIPTION_CONFLICT" }, { status: 409 });
     }
 
     // Claim the exact Session before granting entitlements. A retry of this same
