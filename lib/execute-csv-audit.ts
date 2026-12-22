@@ -174,6 +174,17 @@ export async function executeCsvAudit(args: {
     }).eq("id", run.id).eq("user_id", userId);
     if (finishError) throw new Error("Unable to finalize the audit run.");
 
+    // Queue a durable, idempotently deliverable notification only after the report is ready.
+    const { error: notificationError } = await admin.from("automation_outbox").insert({
+      user_id: userId,
+      event_type: "executive_report.ready",
+      channel: "email",
+      template_key: "executive_report_ready",
+      payload: { report_id: reportId, audit_run_id: run.id },
+      status: "queued"
+    });
+    if (notificationError) throw new Error("Unable to queue the report-ready email notification.");
+
     // Activity logging is useful but must not invalidate an already stored report.
     await admin.from("automation_events").insert({
       user_id: userId,
