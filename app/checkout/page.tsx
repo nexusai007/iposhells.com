@@ -18,6 +18,19 @@ export default function CheckoutPage() {
     if (requestedPlan && PLANS.some(item => item.id === requestedPlan)) setPlanId(requestedPlan);
     const requestedInterval = params.get("interval");
     if (requestedInterval === "month" || requestedInterval === "year") setInterval(requestedInterval);
+    if (params.get("checkout") !== "cancelled") {
+      // A customer may return to the plan page after Stripe completed payment
+      // but the webhook did not update the local subscription. Reconcile the
+      // existing Session silently; this never starts another payment.
+      void fetch("/api/stripe/checkout/reconcile", { method: "POST" })
+        .then(async response => {
+          const data = await response.json();
+          if (response.ok && data.reconciled) {
+            window.location.href = "/account?checkout=success";
+          }
+        })
+        .catch(() => null);
+    }
     if (params.get("checkout") === "cancelled") {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
