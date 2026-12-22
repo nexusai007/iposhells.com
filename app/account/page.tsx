@@ -29,6 +29,7 @@ export default function AccountPage() {
     let attempts = 0;
     const checkoutState = new URLSearchParams(window.location.search).get("checkout");
     const checkoutComplete = checkoutState === "success" || checkoutState === "complete";
+    const checkoutSessionId = new URLSearchParams(window.location.search).get("session_id") || "";
 
     async function loadAccount() {
       if (!active) return;
@@ -42,10 +43,14 @@ export default function AccountPage() {
         }
 
         setEmail(user.email || "");
-        if (checkoutComplete) {
-          // Recover a paid Session even if Stripe's webhook delivery was missed.
+        if (checkoutComplete && checkoutSessionId) {
+          // Recover only the exact Session Stripe returned for this customer.
           // This call never creates a new Checkout Session or initiates a charge.
-          await fetch("/api/stripe/checkout/reconcile", { method: "POST" }).catch(() => null);
+          await fetch("/api/stripe/checkout/reconcile", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId: checkoutSessionId })
+          }).catch(() => null);
         }
         const { data, error } = await supabase.from("subscriptions")
           .select("status,plan_name,billing_interval,current_period_end,stripe_customer_id,cancel_at_period_end,workflow_ids")
