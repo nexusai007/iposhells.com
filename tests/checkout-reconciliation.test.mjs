@@ -11,9 +11,14 @@ test("completed checkout recovery verifies paid state and subscription before gr
   assert.match(reconcile, /session\.status !== "complete"/);
   assert.match(reconcile, /session\.payment_status !== "paid"/);
   assert.match(reconcile, /session\.mode !== "subscription"/);
+  assert.match(reconcile, /session\.livemode !== \(mode === "live"\)/);
   assert.match(reconcile, /session\.client_reference_id !== pending\.client_reference_id/);
   assert.match(reconcile, /session\.metadata\?\.supabase_user_id !== user\.id/);
+  assert.match(reconcile, /lineItems\.data\[0\]\.quantity !== 1/);
   assert.match(reconcile, /objectId\(lineItems\.data\[0\]\.price\) !== choice\.priceId/);
+  assert.match(reconcile, /subscription\.items\.data\.length !== 1/);
+  assert.match(reconcile, /objectId\(subscription\.items\.data\[0\]\.price\) !== choice\.priceId/);
+  assert.match(reconcile, /SUBSCRIPTION_CONFLICT/);
   assert.match(reconcile, /price\.unit_amount !== choice\.amount \* 100/);
   assert.match(reconcile, /subscription\.status !== "active"/);
   assert.match(reconcile, /subscription\.trial_start \|\| subscription\.trial_end/);
