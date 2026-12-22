@@ -148,7 +148,8 @@ export async function POST(request: Request) {
         }
         if (existingSession.status === "complete") {
           return NextResponse.json({
-            error: "Payment is being confirmed for this account. Refresh your account page before starting another checkout."
+            error: "A completed Stripe checkout was found. Run Audit is verifying the payment and restoring account access; do not pay again.",
+            code: "CHECKOUT_RECONCILIATION_REQUIRED"
           }, { status: 409 });
         }
         await expirePending(pending);
