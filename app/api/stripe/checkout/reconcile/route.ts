@@ -19,8 +19,18 @@ function objectId(value: string | { id: string } | null | undefined) {
  * entitlement after independently verifying the existing paid Session and its
  * exact account, package, price, amount, interval, customer and subscription.
  */
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    let requestedSessionId = "";
+    try {
+      const payload = await request.json() as { sessionId?: unknown };
+      requestedSessionId = typeof payload.sessionId === "string" ? payload.sessionId : "";
+    } catch {
+      return NextResponse.json({ error: "A Stripe Checkout Session reference is required.", code: "SESSION_REQUIRED" }, { status: 400 });
+    }
+    if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(requestedSessionId)) {
+      return NextResponse.json({ error: "A valid Stripe Checkout Session reference is required.", code: "SESSION_REQUIRED" }, { status: 400 });
+    }
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
@@ -38,6 +48,7 @@ export async function POST() {
     const { data: pending, error: pendingError } = await admin.from("pending_checkouts")
       .select("client_reference_id,user_id,package_id,billing_interval,payment_link_id,price_id,stripe_checkout_session_id,stripe_subscription_id,completed_at")
       .eq("user_id", user.id)
+      .eq("stripe_checkout_session_id", requestedSessionId)
       .not("stripe_checkout_session_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(1)
