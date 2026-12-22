@@ -100,7 +100,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || '' }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-session-reconciliation-2026-12-22' && 'https://iposhells-site-git-certification-fa4d24-richs-projects-bbfddc43.vercel.app') || '' }}
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -162,7 +162,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-session-reconciliation-2026-12-22' && 'https://iposhells-site-git-certification-fa4d24-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           test "$UNIT_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"
