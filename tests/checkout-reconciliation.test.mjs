@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const reconcile = await readFile(new URL("../app/api/stripe/checkout/reconcile/route.ts", import.meta.url), "utf8");
+const checkoutRoute = await readFile(new URL("../app/api/stripe/checkout/route.ts", import.meta.url), "utf8");
+const checkoutPage = await readFile(new URL("../app/checkout/page.tsx", import.meta.url), "utf8");
+const accountPage = await readFile(new URL("../app/account/page.tsx", import.meta.url), "utf8");
+
+test("completed checkout recovery verifies paid state and subscription before granting entitlement", () => {
+  assert.match(reconcile, /session\.status !== "complete"/);
+  assert.match(reconcile, /session\.payment_status !== "paid"/);
+  assert.match(reconcile, /session\.mode !== "subscription"/);
+  assert.match(reconcile, /session\.livemode !== \(mode === "live"\)/);
+  assert.match(reconcile, /session\.client_reference_id !== pending\.client_reference_id/);
+  assert.match(reconcile, /session\.metadata\?\.supabase_user_id !== user\.id/);
+  assert.match(reconcile, /lineItems\.data\[0\]\.quantity !== 1/);
+  assert.match(reconcile, /objectId\(lineItems\.data\[0\]\.price\) !== choice\.priceId/);
+  assert.match(reconcile, /subscription\.items\.data\.length !== 1/);
+  assert.match(reconcile, /objectId\(subscription\.items\.data\[0\]\.price\) !== choice\.priceId/);
+  assert.match(reconcile, /SUBSCRIPTION_CONFLICT/);
+  assert.match(reconcile, /price\.unit_amount !== choice\.amount \* 100/);
+  assert.match(reconcile, /subscription\.status !== "active"/);
+  assert.match(reconcile, /subscription\.trial_start \|\| subscription\.trial_end/);
+  assert.match(reconcile, /sessionCustomerId !== customerId/);
+});
+
+test("reconciliation atomically binds the same checkout and subscription IDs", () => {
+  assert.match(reconcile, /stripe_checkout_session_id: session\.id/);
+  assert.match(reconcile, /stripe_subscription_id: subscription\.id/);
+  assert.match(reconcile, /\.or\("stripe_checkout_session_id\.is\.null,stripe_checkout_session_id\.eq\."/);
+  assert.match(reconcile, /\.or\("stripe_subscription_id\.is\.null,stripe_subscription_id\.eq\."/);
+  assert.match(reconcile, /onConflict: "user_id"/);
+});
+
+test("checkout page attempts recovery instead of asking the customer to pay again", () => {
+  assert.match(checkoutRoute, /CHECKOUT_RECONCILIATION_REQUIRED/);
+  assert.match(checkoutPage, /\/api\/stripe\/checkout\/reconcile/);
+  assert.match(checkoutPage, /params\.get\("checkout"\) !== "cancelled"/);
+  assert.match(checkoutPage, /window\.location\.href = "\/account\?checkout=success"/);
+  assert.match(accountPage, /\/api\/stripe\/checkout\/reconcile/);
+});
+
+test("recovery route never creates a new Checkout Session", () => {
+  assert.doesNotMatch(reconcile, /checkout\.sessions\.create/);
+});
