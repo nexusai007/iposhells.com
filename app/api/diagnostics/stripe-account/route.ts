@@ -30,10 +30,17 @@ export async function GET() {
         unit_amount: price.unit_amount, currency: price.currency,
         recurring_interval: price.recurring?.interval
       } : null,
-      test_webhook_endpoints: endpoints.data.filter((endpoint) => endpoint.status === "enabled").map((endpoint) => ({
-        id: endpoint.id, url: endpoint.url, status: endpoint.status,
-        enabled_event_count: endpoint.enabled_events.length
-      })),
+      test_webhook_endpoints: endpoints.data.filter((endpoint) => endpoint.status === "enabled").map((endpoint) => {
+        const endpointUrl = new URL(endpoint.url);
+        return {
+          id: endpoint.id,
+          origin: endpointUrl.origin,
+          path: endpointUrl.pathname,
+          has_vercel_bypass_parameter: endpointUrl.searchParams.has("x-vercel-protection-bypass"),
+          status: endpoint.status,
+          enabled_event_count: endpoint.enabled_events.length
+        };
+      }),
       webhook_secret_configured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
       vercel_bypass_configured: Boolean(process.env.VERCEL_AUTOMATION_BYPASS_SECRET)
     });
