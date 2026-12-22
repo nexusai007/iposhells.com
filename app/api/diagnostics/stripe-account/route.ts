@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { getStripeMode } from "@/lib/stripe-payment-links";
+import { getStripeMode, STRIPE_TEST_PAYMENT_LINKS } from "@/lib/stripe-payment-links";
 
 export const runtime = "nodejs";
 
@@ -19,9 +19,27 @@ export async function GET() {
   try {
     const stripe = stripeClient();
     const sessionId = "cs_test_a0FYCJN8RpRcCaTn6JP1YTKR2sCbYnYhaazmlisuDZveC0TbR7iwL2Q6Ge";
-    const [link, price, endpoints, session, events] = await Promise.all([
-      stripe.paymentLinks.retrieve("plink_1UkW0DPe8sXlte1vg1nzrHhN").catch(() => null),
-      stripe.prices.retrieve("price_1UkVzfPe8sXlte1vrF9D6XF6").catch(() => null),
+    const choices = Object.entries(STRIPE_TEST_PAYMENT_LINKS).flatMap(([planId, intervals]) =>
+      Object.entries(intervals).map(([interval, choice]) => ({ planId, interval, ...choice }))
+    );
+    const [linkChecks, endpoints, session, events] = await Promise.all([
+      Promise.all(choices.map(async (choice) => {
+        const [link, price] = await Promise.all([
+          stripe.paymentLinks.retrieve(choice.paymentLinkId).catch(() => null),
+          stripe.prices.retrieve(choice.priceId).catch(() => null)
+        ]);
+        return {
+          plan_id: choice.planId,
+          interval: choice.interval,
+          payment_link_found: Boolean(link),
+          payment_link_active: link?.active ?? false,
+          price_found: Boolean(price),
+          price_active: price?.active ?? false,
+          price_amount_matches: price?.unit_amount === choice.amount * 100,
+          currency: price?.currency ?? null,
+          recurring_interval: price?.recurring?.interval ?? null
+        };
+      })),
       stripe.webhookEndpoints.list({ limit: 100 }).catch(() => ({ data: [] })),
       stripe.checkout.sessions.retrieve(sessionId).catch(() => null),
       stripe.events.list({ type: "checkout.session.completed", limit: 100 }).catch(() => ({ data: [] }))
@@ -29,14 +47,11 @@ export async function GET() {
     const completedEvent = events.data.find((item) =>
       (item.data.object as Stripe.Checkout.Session).id === sessionId
     );
+    const subscriptionId = session && typeof session.subscription === "string" ? session.subscription : null;
+    const subscription = subscriptionId ? await stripe.subscriptions.retrieve(subscriptionId).catch(() => null) : null;
     return NextResponse.json({
       mode: "test",
-      expected_test_payment_link: link ? { id: link.id, active: link.active, livemode: link.livemode } : null,
-      expected_test_price: price ? {
-        id: price.id, active: price.active, livemode: price.livemode,
-        unit_amount: price.unit_amount, currency: price.currency,
-        recurring_interval: price.recurring?.interval
-      } : null,
+      test_package_price_checks: linkChecks,
       test_webhook_endpoints: endpoints.data.filter((endpoint) => endpoint.status === "enabled").map((endpoint) => {
         const endpointUrl = new URL(endpoint.url);
         return {
@@ -54,7 +69,17 @@ export async function GET() {
         id: session.id,
         status: session.status,
         payment_status: session.payment_status,
-        subscription_id: typeof session.subscription === "string" ? session.subscription : session.subscription?.id || null
+        amount_total: session.amount_total,
+        currency: session.currency,
+        subscription_id: subscriptionId
+      } : null,
+      test_subscription: subscription ? {
+        id: subscription.id,
+        status: subscription.status,
+        cancel_at_period_end: subscription.cancel_at_period_end,
+        trial_start: subscription.trial_start,
+        trial_end: subscription.trial_end,
+        current_period_end: subscription.current_period_end
       } : null,
       completed_event: completedEvent ? {
         id: completedEvent.id,
