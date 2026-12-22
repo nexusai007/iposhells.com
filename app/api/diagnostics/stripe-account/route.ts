@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getStripeMode } from "@/lib/stripe-payment-links";
@@ -50,41 +51,65 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  // This one-time repair is available only on Vercel-protected Preview TEST deployments.
-  // Access to the protected deployment share link is the temporary authorization gate.
+  // One-time repair/replay tooling is confined to a Vercel-protected Preview TEST deployment.
   try {
     const stripe = stripeClient();
     const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-    if (!bypass) throw new Error("Vercel automation bypass system variable is unavailable.");
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!bypass || !webhookSecret) throw new Error("Preview TEST webhook/bypass configuration is incomplete.");
+
     const endpointId = "we_1UpGf5Pe8sXlte1vCSJKtvbf";
     const webhookUrl = new URL("/api/stripe/webhook", new URL(request.url).origin);
     webhookUrl.searchParams.set("x-vercel-protection-bypass", bypass);
-    const before = await stripe.webhookEndpoints.retrieve(endpointId);
-    const updated = await stripe.webhookEndpoints.update(endpointId, { url: webhookUrl.toString() });
-    const sessionId = "cs_test_a0FYCJN8RpRcCaTn6JP1YTKR2sCbYnYhaazmlisuDZveC0TbR7iwL2Q6Ge";
-    let session = await stripe.checkout.sessions.retrieve(sessionId);
-    const beforeSessionStatus = session.status;
-    if (session.status === "open") {
-      session = await stripe.checkout.sessions.expire(sessionId);
+    const endpoint = await stripe.webhookEndpoints.retrieve(endpointId);
+    const updatedEndpoint = endpoint.url === webhookUrl.toString()
+      ? endpoint
+      : await stripe.webhookEndpoints.update(endpointId, { url: webhookUrl.toString() });
+
+    const body = await request.json().catch(() => ({}));
+    if (body?.action !== "replay_paid_checkout") {
+      return NextResponse.json({
+        webhook: {
+          id: updatedEndpoint.id,
+          status: updatedEndpoint.status,
+          origin: new URL(updatedEndpoint.url).origin,
+          path: new URL(updatedEndpoint.url).pathname,
+          has_vercel_bypass_parameter: new URL(updatedEndpoint.url).searchParams.has("x-vercel-protection-bypass")
+        },
+        message: "Webhook endpoint URL is aligned to the protected Preview TEST deployment."
+      });
     }
-    return NextResponse.json({
-      webhook: {
-        id: updated.id,
-        status: updated.status,
-        url_origin: new URL(updated.url).origin,
-        path: new URL(updated.url).pathname,
-        has_vercel_bypass_parameter: new URL(updated.url).searchParams.has("x-vercel-protection-bypass"),
-        before_url_origin: new URL(before.url).origin
-      },
-      pending_test_session: {
-        id: session.id,
-        status_before: beforeSessionStatus,
-        status_after: session.status,
-        payment_status: session.payment_status,
-        subscription_present: Boolean(session.subscription)
-      }
+
+    const sessionId = "cs_test_a0FYCJN8RpRcCaTn6JP1YTKR2sCbYnYhaazmlisuDZveC0TbR7iwL2Q6Ge";
+    const events = await stripe.events.list({ type: "checkout.session.completed", limit: 100 });
+    const event = events.data.find((item) =>
+      (item.data.object as Stripe.Checkout.Session).id === sessionId
+    );
+    if (!event) return NextResponse.json({ error: "No completed Checkout event found for the paid TEST session." }, { status: 404 });
+
+    const rawBody = JSON.stringify(event);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const digest = createHmac("sha256", webhookSecret).update(`${timestamp}.${rawBody}`, "utf8").digest("hex");
+    const signature = `t=${timestamp},v1=${digest}`;
+    const response = await fetch(webhookUrl.toString(), {
+      method: "POST",
+      headers: { "content-type": "application/json", "stripe-signature": signature },
+      body: rawBody,
+      cache: "no-store"
     });
+    const responseBody = await response.json().catch(() => ({}));
+    return NextResponse.json({
+      webhook_endpoint_id: updatedEndpoint.id,
+      webhook_endpoint_status: updatedEndpoint.status,
+      replayed_event_id: event.id,
+      replayed_event_type: event.type,
+      webhook_http_status: response.status,
+      webhook_response: responseBody,
+      event_signature_verified_by_handler: response.status === 200
+    }, { status: response.status === 200 ? 200 : 502 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message.slice(0, 240) : "Repair failed." }, { status: 503 });
+    return NextResponse.json({
+      error: error instanceof Error ? error.message.slice(0, 240) : "Preview TEST webhook replay failed."
+    }, { status: 503 });
   }
 }
