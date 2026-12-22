@@ -55,22 +55,17 @@ jobs:
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_url != '') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22') }}
         continue-on-error: true
         env:
-          PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
-          VERCEL_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           node --input-type=module <<'NODE'
           const base = process.env.PREVIEW_URL;
           const parsed = new URL(base);
           if (parsed.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
-          const bypass = process.env.VERCEL_BYPASS;
-          if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required to probe the protected Preview deployment.");
           async function probe(path, init, expected) {
             let last;
             for (let attempt = 0; attempt < 12; attempt++) {
               try {
-                const headers = new Headers(init.headers || {});
-                headers.set("x-vercel-protection-bypass", bypass);
-                const response = await fetch(new URL(path, parsed), { ...init, headers, redirect: "manual" });
+                const response = await fetch(new URL(path, parsed), { ...init, redirect: "manual" });
                 if (response.status === expected) return response.status;
                 last = new Error(`${path} expected HTTP ${expected}; received ${response.status}`);
                 if (response.status === 401 || response.status === 400 || response.status === 503) break;
@@ -119,7 +114,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -181,7 +176,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           test "$UNIT_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"
