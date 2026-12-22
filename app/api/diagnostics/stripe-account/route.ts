@@ -79,7 +79,8 @@ export async function GET() {
         cancel_at_period_end: subscription.cancel_at_period_end,
         trial_start: subscription.trial_start,
         trial_end: subscription.trial_end,
-        current_period_end: subscription.current_period_end
+        current_period_end: (subscription as unknown as { current_period_end?: number; items?: { data?: Array<{ current_period_end?: number }> } }).current_period_end ??
+          (subscription as unknown as { items?: { data?: Array<{ current_period_end?: number }> } }).items?.data?.[0]?.current_period_end ?? null
       } : null,
       completed_event: completedEvent ? {
         id: completedEvent.id,
