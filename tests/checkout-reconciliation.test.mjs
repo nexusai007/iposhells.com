@@ -36,6 +36,7 @@ test("reconciliation atomically binds the same checkout and subscription IDs", (
 test("checkout page attempts recovery instead of asking the customer to pay again", () => {
   assert.match(checkoutRoute, /CHECKOUT_RECONCILIATION_REQUIRED/);
   assert.match(checkoutPage, /\/api\/stripe\/checkout\/reconcile/);
+  assert.match(checkoutPage, /params\.get\("checkout"\) !== "cancelled"/);
   assert.match(checkoutPage, /window\.location\.href = "\/account\?checkout=success"/);
   assert.match(accountPage, /\/api\/stripe\/checkout\/reconcile/);
 });
