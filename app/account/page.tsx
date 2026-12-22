@@ -42,6 +42,11 @@ export default function AccountPage() {
         }
 
         setEmail(user.email || "");
+        if (checkoutComplete) {
+          // Recover a paid Session even if Stripe's webhook delivery was missed.
+          // This call never creates a new Checkout Session or initiates a charge.
+          await fetch("/api/stripe/checkout/reconcile", { method: "POST" }).catch(() => null);
+        }
         const { data, error } = await supabase.from("subscriptions")
           .select("status,plan_name,billing_interval,current_period_end,stripe_customer_id,cancel_at_period_end,workflow_ids")
           .eq("user_id", user.id)
