@@ -30,7 +30,7 @@ test("report email worker verifies report ownership and readiness before sending
 
 test("report email uses provider idempotency and bounded retry/dead-letter handling", () => {
   assert.match(worker, /"Idempotency-Key": job\.id/);
-  assert.match(worker, /job\.attempts < 5/);
+  assert.match(worker, /job\.attempts < job\.max_attempts/);
   assert.match(worker, /status: retry \? "retrying" : "dead_letter"/);
   assert.match(worker, /\.eq\("lock_token", job\.lock_token\)/);
   assert.match(worker, /provider_message_id: result\.id/);
