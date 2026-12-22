@@ -1,4 +1,5 @@
 name: Run Audit backend certification
+# Temporary alias protection override is limited to the isolated TEST Preview during CI probes.
 
 on:
   pull_request:
