@@ -21,6 +21,12 @@ function objectId(value: string | { id: string } | null | undefined) {
  */
 export async function POST(request: Request) {
   try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ error: "Sign in to reconcile your completed checkout." }, { status: 401 });
+    }
+
     let requestedSessionId = "";
     try {
       const payload = await request.json() as { sessionId?: unknown };
@@ -30,11 +36,6 @@ export async function POST(request: Request) {
     }
     if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(requestedSessionId)) {
       return NextResponse.json({ error: "A valid Stripe Checkout Session reference is required.", code: "SESSION_REQUIRED" }, { status: 400 });
-    }
-    const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Sign in to reconcile your completed checkout." }, { status: 401 });
     }
 
     const secret = process.env.STRIPE_SECRET_KEY;
