@@ -20,9 +20,13 @@ function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   const parts = (request.headers.get("authorization") || "").trim().split(" ");
   if (!secret || parts.length !== 2 || parts[0].toLowerCase() !== "bearer" || !parts[1]) return false;
-  const expected = Buffer.from(secret);
-  const supplied = Buffer.from(parts[1]);
-  if (expected.length !== supplied.length) return false;
+  const expectedBuffer = Buffer.from(secret);
+  const suppliedBuffer = Buffer.from(parts[1]);
+  if (expectedBuffer.length !== suppliedBuffer.length) return false;
+  const expected = new Uint8Array(expectedBuffer.length);
+  const supplied = new Uint8Array(suppliedBuffer.length);
+  expected.set(expectedBuffer);
+  supplied.set(suppliedBuffer);
   return timingSafeEqual(expected, supplied);
 }
 
