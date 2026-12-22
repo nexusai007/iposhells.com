@@ -55,7 +55,7 @@ jobs:
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_url != '') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22') }}
         continue-on-error: true
         env:
-          PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
+          PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-k8fxsz0xc-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           node --input-type=module <<'NODE'
           const base = process.env.PREVIEW_URL;
@@ -114,7 +114,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-k8fxsz0xc-richs-projects-bbfddc43.vercel.app') || '' }}
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -176,7 +176,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-ohj0mb36d-richs-projects-bbfddc43.vercel.app') || '' }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-k8fxsz0xc-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           test "$UNIT_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"
