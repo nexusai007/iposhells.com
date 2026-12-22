@@ -52,33 +52,40 @@ jobs:
 
       - name: Preview unauthenticated API security probes
         id: preview
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_url != '' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_url != '') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-session-reconciliation-2026-12-22') }}
         continue-on-error: true
         env:
-          PREVIEW_URL: ${{ inputs.preview_url }}
+          PREVIEW_URL: ${{ inputs.preview_url || 'https://iposhells-site-git-certification-fa4d24-richs-projects-bbfddc43.vercel.app' }}
         run: |
           node --input-type=module <<'NODE'
           const base = process.env.PREVIEW_URL;
           const parsed = new URL(base);
           if (parsed.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
-          const checkout = await fetch(new URL("/api/stripe/checkout", parsed), {
+          async function probe(path, init, expected) {
+            let last;
+            for (let attempt = 0; attempt < 12; attempt++) {
+              try {
+                const response = await fetch(new URL(path, parsed), { ...init, redirect: "manual" });
+                if (response.status === expected) return response.status;
+                last = new Error(`${path} expected HTTP ${expected}; received ${response.status}`);
+                if (response.status === 401 || response.status === 400 || response.status === 503) break;
+              } catch (error) {
+                last = error;
+              }
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw last || new Error(`Preview probe failed for ${path}`);
+          }
+          const checkout = await probe("/api/stripe/checkout", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ planId: "enterprise-suite", interval: "month" }),
-            redirect: "manual",
-          });
-          if (checkout.status !== 401) {
-            throw new Error(`Unauthenticated checkout expected HTTP 401; received ${checkout.status}`);
-          }
-          const webhook = await fetch(new URL("/api/stripe/webhook", parsed), {
+          }, 401);
+          const webhook = await probe("/api/stripe/webhook", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: "{}",
-            redirect: "manual",
-          });
-          if (webhook.status !== 400) {
-            throw new Error(`Unsigned webhook expected HTTP 400; received ${webhook.status}`);
-          }
+          }, 400);
           console.log(JSON.stringify({
             checkout_unauthenticated: checkout.status,
             webhook_unsigned: webhook.status,
