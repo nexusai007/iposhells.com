@@ -13,19 +13,22 @@ export async function GET() {
   try {
     const mode = getStripeMode(secret, process.env.STRIPE_EXPECTED_MODE || "");
     const stripe = new Stripe(secret, { apiVersion: "2026-11-18.endive" });
-    const [account, link, price, endpoints] = await Promise.all([
-      stripe.accounts.retrieve(),
+    const [link, price, endpoints] = await Promise.all([
       stripe.paymentLinks.retrieve("plink_1UkW0DPe8sXlte1vg1nzrHhN").catch(() => null),
       stripe.prices.retrieve("price_1UkVzfPe8sXlte1vrF9D6XF6").catch(() => null),
       stripe.webhookEndpoints.list({ limit: 100 }).catch(() => ({ data: [] }))
     ]);
     return NextResponse.json({
       mode,
-      account_id: account.id,
-      account_name: account.business_profile?.name || account.settings?.dashboard?.display_name || null,
-      account_livemode: account.livemode,
-      expected_test_payment_link_found: Boolean(link),
-      expected_test_price_found: Boolean(price),
+      expected_test_payment_link: link ? { id: link.id, active: link.active, livemode: link.livemode } : null,
+      expected_test_price: price ? {
+        id: price.id,
+        active: price.active,
+        livemode: price.livemode,
+        unit_amount: price.unit_amount,
+        currency: price.currency,
+        recurring_interval: price.recurring?.interval
+      } : null,
       test_webhook_endpoints: endpoints.data.map((endpoint) => ({
         id: endpoint.id,
         url: endpoint.url,
