@@ -11,10 +11,6 @@
     {
       "path": "/api/cron/core-ops",
       "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/cron/report-email",
-      "schedule": "*/5 * * * *"
     }
   ]
 }
