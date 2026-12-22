@@ -22,7 +22,6 @@ function authorized(request: Request): boolean {
   if (!secret || parts.length !== 2 || parts[0].toLowerCase() !== "bearer" || !parts[1]) return false;
   const expected = Buffer.from(secret);
   const supplied = Buffer.from(parts[1]);
-  const supplied = Buffer.from(match[1]);
   if (expected.length !== supplied.length) return false;
   return timingSafeEqual(expected, supplied);
 }
