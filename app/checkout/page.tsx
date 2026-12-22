@@ -54,6 +54,15 @@ export default function CheckoutPage() {
         window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
       }
+      if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
+        const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
+        const recovery = await recoveryResponse.json();
+        if (recoveryResponse.ok && recovery.ok) {
+          window.location.href = "/account?checkout=success";
+          return;
+        }
+        throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
+      }
       if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
       if (!data.url) throw new Error("Checkout URL was not returned.");
       window.location.href = data.url;
