@@ -85,7 +85,7 @@ async function deliverReportReadyEmail(
     if (error || !data.user?.email) throw new Error("Customer email address is unavailable.");
     destination = data.user.email;
   }
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(destination)) {
+  if (!destination.includes("@") || destination.includes(" ") || !destination.split("@")[1]?.includes(".")) {
     throw new Error("Customer email address is invalid.");
   }
 
