@@ -18,6 +18,19 @@ export default function CheckoutPage() {
     if (requestedPlan && PLANS.some(item => item.id === requestedPlan)) setPlanId(requestedPlan);
     const requestedInterval = params.get("interval");
     if (requestedInterval === "month" || requestedInterval === "year") setInterval(requestedInterval);
+    if (params.get("checkout") !== "cancelled") {
+      // A customer may return to the plan page after Stripe completed payment
+      // but the webhook did not update the local subscription. Reconcile the
+      // existing Session silently; this never starts another payment.
+      void fetch("/api/stripe/checkout/reconcile", { method: "POST" })
+        .then(async response => {
+          const data = await response.json();
+          if (response.ok && data.reconciled) {
+            window.location.href = "/account?checkout=success";
+          }
+        })
+        .catch(() => null);
+    }
     if (params.get("checkout") === "cancelled") {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
@@ -53,6 +66,15 @@ export default function CheckoutPage() {
       if (response.status === 401) {
         window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
+      }
+      if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
+        const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
+        const recovery = await recoveryResponse.json();
+        if (recoveryResponse.ok && recovery.ok) {
+          window.location.href = "/account?checkout=success";
+          return;
+        }
+        throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
       }
       if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
       if (!data.url) throw new Error("Checkout URL was not returned.");
