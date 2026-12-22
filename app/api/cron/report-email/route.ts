@@ -13,6 +13,7 @@ type OutboxRow = {
   template_key: string;
   payload: { report_id?: string; audit_run_id?: string } | null;
   attempts: number;
+  max_attempts: number;
   lock_token: string;
 };
 
@@ -48,7 +49,7 @@ async function markFailure(
   job: OutboxRow,
   message: string
 ) {
-  const retry = job.attempts < 5;
+  const retry = job.attempts < job.max_attempts;
   const delaySeconds = Math.min(6 * 60 * 60, 30 * 2 ** Math.max(0, job.attempts - 1));
   await admin.from("automation_outbox").update({
     status: retry ? "retrying" : "dead_letter",
@@ -150,7 +151,7 @@ export async function GET(request: Request) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Report email delivery failed.";
       await markFailure(admin, job, message);
-      if (job.attempts < 5) outcomes.retrying += 1;
+      if (job.attempts < job.max_attempts) outcomes.retrying += 1;
       else outcomes.deadLettered += 1;
     }
   }
