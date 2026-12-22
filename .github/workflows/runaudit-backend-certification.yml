@@ -86,9 +86,23 @@ jobs:
             headers: { "content-type": "application/json" },
             body: "{}",
           }, 400);
+          const reconcile = await probe("/api/stripe/checkout/reconcile", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId: "cs_test_security_probe" }),
+          }, 401);
+          const reportEmail = await probe("/api/cron/report-email", { method: "GET" }, 401);
+          const coreOpsCron = await probe("/api/cron/core-ops", { method: "GET" }, 401);
+          const upload = await probe("/api/data/upload", { method: "POST" }, 401);
+          const report = await probe("/api/reports/00000000-0000-4000-8000-000000000000", { method: "GET" }, 401);
           console.log(JSON.stringify({
             checkout_unauthenticated: checkout.status,
             webhook_unsigned: webhook.status,
+            reconciliation_unauthenticated: reconcile.status,
+            report_email_cron_unauthenticated: reportEmail.status,
+            core_ops_cron_unauthenticated: coreOpsCron.status,
+            csv_upload_unauthenticated: upload.status,
+            private_report_unauthenticated: report.status,
             result: "PASS"
           }, null, 2));
           NODE
