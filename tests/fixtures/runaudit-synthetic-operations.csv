@@ -1,0 +1,7 @@
+record_id,status,owner,updated_at
+RA-100,open,Finance,2026-12-10
+RA-101,failed,,2026-05-10
+RA-102,overdue,Operations,2026-04-01
+RA-103,complete,Human Resources,2026-12-01
+RA-104,rejected,Finance,2026-03-01
+RA-104,rejected,Finance,2026-03-01
