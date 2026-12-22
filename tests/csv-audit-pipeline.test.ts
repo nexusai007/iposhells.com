@@ -105,6 +105,12 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
       (call.payload as { status?: string }).status === "completed"
     );
     assert.ok(completedRun);
+
+    const notification = calls.find((call) => call.table === "automation_outbox" && call.action === "insert");
+    assert.equal((notification?.payload as { channel?: string }).channel, "email");
+    assert.equal((notification?.payload as { template_key?: string }).template_key, "executive_report_ready");
+    assert.equal((notification?.payload as { status?: string }).status, "queued");
+    assert.equal((notification?.payload as { user_id?: string }).user_id, "tenant-1");
   });
 
   it("marks the audit failed and rolls back findings when private PDF storage fails", async () => {
