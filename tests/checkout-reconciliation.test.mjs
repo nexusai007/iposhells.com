@@ -13,6 +13,9 @@ test("completed checkout recovery verifies paid state and subscription before gr
   assert.match(reconcile, /session\.mode !== "subscription"/);
   assert.match(reconcile, /session\.livemode !== \(mode === "live"\)/);
   assert.match(reconcile, /session\.client_reference_id !== pending\.client_reference_id/);
+  assert.match(reconcile, /requestedSessionId = typeof payload\.sessionId === "string"/);
+  assert.match(reconcile, /\.eq\("stripe_checkout_session_id", requestedSessionId\)/);
+  assert.match(accountPage, /body: JSON\.stringify\(\{ sessionId: checkoutSessionId \}\)/);
   assert.match(reconcile, /session\.metadata\?\.supabase_user_id !== user\.id/);
   assert.match(reconcile, /lineItems\.data\[0\]\.quantity !== 1/);
   assert.match(reconcile, /objectId\(lineItems\.data\[0\]\.price\) !== choice\.priceId/);
