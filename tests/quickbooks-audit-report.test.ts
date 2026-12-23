@@ -41,6 +41,7 @@ function fakeAdmin(options: Options = {}) {
                 entity_type: row.entity_type,
                 source_record_id: row.source_record_id,
                 source_fingerprint: row.source_fingerprint,
+                created_at: "2026-12-01T00:00:00.000Z",
               };
             });
             return Promise.resolve({ data, error: null }).then(resolve, reject);
