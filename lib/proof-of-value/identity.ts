@@ -7,12 +7,20 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
 ]);
 
 export function normalizeBusinessDomain(input: string): string {
-  const candidate = input.trim().toLowerCase().replace(/^https?:\\/\\//, "").replace(/^www\\./, "").split(/[/:?#]/, 1)[0].replace(/\\.$/, "");
-  const ascii = new URL(`http://${candidate}`).hostname.toLowerCase();
-  if (!ascii || ascii.length > 253 || !ascii.includes(".") || ascii.split(".").some(label => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) {
+  const value = input.trim().toLowerCase();
+  let hostname: string;
+  try {
+    hostname = new URL(value.includes("://") ? value : `https://${value}`).hostname.toLowerCase();
+  } catch {
     throw new Error("Enter a valid company website domain.");
   }
-  return ascii;
+  if (hostname.startsWith("www.")) hostname = hostname.slice(4);
+  if (!hostname || hostname.length > 253 || !hostname.includes(".") ||
+      hostname.split(".").some(label => !label || label.length > 63 ||
+        !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))) {
+    throw new Error("Enter a valid company website domain.");
+  }
+  return hostname;
 }
 
 export function isPublicEmailDomain(domain: string): boolean {
