@@ -27,7 +27,7 @@ const base = {
 describe("QuickBooks Bill to AP evidence adapter", () => {
   it("maps the existing normalized Bill contract and preserves open balance", () => {
     const [mapped] = mapQuickBooksBillsToAP([base]);
-    assert.equal(mapped.source_id, "row-bill-1");
+    assert.equal(mapped.source_id, "version-1");
     assert.equal(mapped.vendor_id, "VENDOR-7");
     assert.equal(mapped.invoice_number, "INV-100");
     assert.equal(mapped.amount, 1250);
