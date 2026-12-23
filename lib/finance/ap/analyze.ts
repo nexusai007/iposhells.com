@@ -129,7 +129,15 @@ export function analyzeAccountsPayable(
     if (group.length < 2) continue;
     const ids = group.map((row) => row.source_id);
     const amounts = group.map((row) => amount(row.amount));
-    const sameAmount = amounts.every((value) => value !== null && Math.abs(value - amounts[0]!) <= MONEY_TOLERANCE);
+    if (amounts.some((value) => value === null)) {
+      for (const row of group) evidenceGaps.push({
+        rule_id: "AP_DUPLICATE_AMOUNT_COMPARISON",
+        source_record_id: row.source_id,
+        reason: "Duplicate-document candidates were found, but one or more invoice amounts are unavailable; conflict classification was withheld.",
+      });
+      continue;
+    }
+    const sameAmount = amounts.every((value) => Math.abs(value! - amounts[0]!) <= MONEY_TOLERANCE);
     addFinding(
       sameAmount ? "AP_DUPLICATE_INVOICE_CANDIDATE" : "AP_DUPLICATE_DOCUMENT_CONFLICT",
       sameAmount ? "duplicate_invoice" : "duplicate_document_conflict",
