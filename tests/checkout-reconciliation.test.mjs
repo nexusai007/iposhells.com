@@ -36,12 +36,12 @@ test("reconciliation atomically binds the same checkout and subscription IDs", (
   assert.match(reconcile, /onConflict: "user_id"/);
 });
 
-test("checkout page attempts recovery instead of asking the customer to pay again", () => {
-  assert.match(checkoutRoute, /CHECKOUT_RECONCILIATION_REQUIRED/);
-  assert.match(checkoutPage, /\/api\/stripe\/checkout\/reconcile/);
-  assert.match(checkoutPage, /params\.get\("checkout"\) !== "cancelled"/);
-  assert.match(checkoutPage, /window\.location\.href = "\/account\?checkout=success"/);
-  assert.match(accountPage, /\/api\/stripe\/checkout\/reconcile/);
+test("successful reconciliation sends the customer directly to the authenticated upload workspace", () => {
+  assert.match(checkoutPage, /data\?\.ok === true && data\?\.reconciled === true/);
+  assert.match(checkoutPage, /recoveryResponse\.ok && recovery\?\.ok === true && recovery\?\.reconciled === true/);
+  assert.match(checkoutPage, /window\.location\.replace\("\/dashboard"\)/);
+  assert.doesNotMatch(checkoutPage, /window\.location\.href = "\/account\?checkout=success"/);
+  assert.match(accountPage, /window\.location\.replace\("\/dashboard"\)/);
 });
 
 test("ambiguous account-bound fallback refuses to choose between multiple pending sessions", () => {
