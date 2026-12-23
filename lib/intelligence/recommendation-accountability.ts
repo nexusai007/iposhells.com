@@ -6,9 +6,11 @@ export const RECOMMENDATION_DISPOSITIONS = [
 export type RecommendationDisposition = typeof RECOMMENDATION_DISPOSITIONS[number];
 
 export class AccountabilityError extends Error {
-  constructor(message: string, public readonly status: number) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
     this.name = "AccountabilityError";
+    this.status = status;
   }
 }
 
