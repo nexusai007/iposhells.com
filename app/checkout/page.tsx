@@ -39,7 +39,14 @@ export default function CheckoutPage() {
         .then(async response => {
           const data = await response.json();
           if (response.status === 409) {
-            window.location.href = "/account?checkout=success";
+            const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
+            const recovery = await recoveryResponse.json();
+            if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
+              window.location.replace("/dashboard");
+              return;
+            }
+            // The account page continues the authenticated recovery/polling path.
+            window.location.replace("/account?checkout=success");
             return;
           }
           if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed.");
