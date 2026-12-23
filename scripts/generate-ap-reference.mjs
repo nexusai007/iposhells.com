@@ -26,6 +26,7 @@ function invoice(monthIndex, slot, overrides = {}) {
     invoice_number: `INV-${monthIndex + 1}-${slot + 1}`,
     currency: "CAD",
     amount: amount.toFixed(2),
+    po_amount: amount.toFixed(2),
     po_id: `PO-${month}-${String(slot + 1).padStart(2, "0")}`,
     receipt_id: `GRN-${month}-${String(slot + 1).padStart(2, "0")}`,
     approval_required: true,
