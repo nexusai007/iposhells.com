@@ -44,6 +44,12 @@ test("checkout page attempts recovery instead of asking the customer to pay agai
   assert.match(accountPage, /\/api\/stripe\/checkout\/reconcile/);
 });
 
+test("ambiguous account-bound fallback refuses to choose between multiple pending sessions", () => {
+  assert.match(reconcile, /if \(!requestedSessionId && \(pendingRows\?\.length \?\? 0\) > 1\)/);
+  assert.match(reconcile, /\.eq\("user_id", user\.id\)/);
+  assert.match(reconcile, /\.not\("stripe_checkout_session_id", "is", null\)/);
+});
+
 test("recovery route never creates a new Checkout Session", () => {
   assert.doesNotMatch(reconcile, /checkout\.sessions\.create/);
 });
