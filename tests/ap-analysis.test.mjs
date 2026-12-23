@@ -54,6 +54,14 @@ describe("Accounts Payable deterministic evidence rules", () => {
     assert.equal(finding?.evidence.days_overdue, 9);
   });
 
+  it("abstains on duplicate-document classification when amount evidence is missing", () => {
+    const a = { ...fixture[0], source_id: "MISSING-AMOUNT-A", invoice_number: "UNKNOWN-AMOUNT", amount: "" };
+    const b = { ...fixture[1], source_id: "MISSING-AMOUNT-B", vendor_id: a.vendor_id, invoice_number: "UNKNOWN-AMOUNT", amount: "100.00" };
+    const result = analyzeAccountsPayable([a, b], { asOfDate: "2027-01-31" });
+    assert.ok(!result.findings.some((finding) => finding.category === "duplicate_document_conflict"));
+    assert.equal(result.evidence_gaps.filter((gap) => gap.rule_id === "AP_DUPLICATE_AMOUNT_COMPARISON").length, 2);
+  });
+
   it("rejects duplicate source IDs and invalid analysis dates", () => {
     assert.throws(() => analyzeAccountsPayable([fixture[0], fixture[0]], { asOfDate: "2027-01-31" }), /unique/i);
     assert.throws(() => analyzeAccountsPayable([], { asOfDate: "not-a-date" }), /valid asOfDate/i);
