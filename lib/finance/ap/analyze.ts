@@ -22,6 +22,7 @@ export type APSourceRecord = {
   approval_started_at?: string | null;
   approved_at?: string | null;
   paid_at?: string | null;
+  outstanding_balance?: string | number | null;
   vendor_status?: string | null;
   evidence?: {
     po_available?: boolean;
@@ -212,13 +213,23 @@ export function analyzeAccountsPayable(
           currency: row.currency,
         }, "Payment evidence shows settlement occurred after the recorded due date.");
       } else if (paid === null && asOf > due) {
-        const daysLate = Math.ceil((asOf - due) / 86400000);
-        addFinding("AP_OVERDUE_UNPAID", "overdue_payment", "high", "high", [row.source_id], {
-          due_date: row.due_date,
-          as_of_date: options.asOfDate,
-          days_overdue: daysLate,
-          currency: row.currency,
-        }, "The invoice remains unpaid after its recorded due date.");
+        const balance = amount(row.outstanding_balance);
+        if (balance !== null && balance < 0) {
+          evidenceGaps.push({ rule_id: "AP_PAYMENT_TIMELINESS", source_record_id: row.source_id, reason: "Outstanding balance is negative or inconsistent; payment state cannot be safely classified." });
+        } else if (balance !== null && balance <= MONEY_TOLERANCE) {
+          evidenceGaps.push({ rule_id: "AP_PAYMENT_SETTLEMENT_DATE", source_record_id: row.source_id, reason: "The source shows a zero outstanding balance but does not provide a settlement date; late settlement cannot be assessed." });
+        } else if (balance !== null || row.outstanding_balance === undefined) {
+          const daysLate = Math.ceil((asOf - due) / 86400000);
+          addFinding("AP_OVERDUE_UNPAID", "overdue_payment", "high", "high", [row.source_id], {
+            due_date: row.due_date,
+            as_of_date: options.asOfDate,
+            days_overdue: daysLate,
+            outstanding_balance: balance,
+            currency: row.currency,
+          }, "The invoice has a positive evidenced outstanding balance after its recorded due date.");
+        } else {
+          evidenceGaps.push({ rule_id: "AP_PAYMENT_TIMELINESS", source_record_id: row.source_id, reason: "Outstanding balance is unavailable; unpaid status cannot be established." });
+        }
       }
     }
 
