@@ -27,6 +27,13 @@ describe("synthetic AP reference benchmark", () => {
     const duplicates = buildReferenceDataset().filter((row) => row.expected_labels.includes("duplicate_invoice"));
     assert.equal(duplicates.length, 24);
     assert.ok(duplicates.every((row) => row.paid_at !== null));
+    for (const row of duplicates.filter((item) => item.duplicate_of)) {
+      const original = duplicates.find((item) => item.source_id === row.duplicate_of);
+      assert.ok(original);
+      assert.equal(row.vendor_id, original.vendor_id);
+      assert.equal(row.invoice_number, original.invoice_number);
+      assert.equal(row.amount, original.amount);
+    }
     assert.ok(duplicates.every((row) => !("realized_savings" in row)));
   });
 
