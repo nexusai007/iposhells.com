@@ -61,11 +61,7 @@ jobs:
           const base = process.env.PREVIEW_URL;
           const parsed = new URL(base);
           const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-          if (!bypass) {
-            console.log("SKIP: optional Vercel automation bypass secret is not configured; manual Preview security probes are tracked separately.");
-            await import("node:fs").then(({ appendFileSync }) => appendFileSync(process.env.GITHUB_OUTPUT, "result=NOT_RUN\n"));
-            process.exit(0);
-          }
+          if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required; refusing to mark skipped Preview security probes as passed.");
           if (parsed.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
           async function probe(path, init, expected) {
             let last;
