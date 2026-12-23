@@ -162,7 +162,7 @@ Treat $2M–$6M ARR as a strategic target, not a forecast or guarantee. Measure:
 
 Illustrative subscription customer counts at the current monthly list prices, before discounts, taxes, churn, or mix effects:
 - At $249/month: approximately 670 customers for $2M ARR; 2,009 for $6M ARR.
-- At $699/month: approximately 239 customers for $2M ARR; 715 for $6M ARR.
+- At $699/month: approximately 239 customers for $2M ARR; 716 for $6M ARR.
 - At $1,199/month: approximately 139 customers for $2M ARR; 417 for $6M ARR.
 
 These are arithmetic illustrations, not a sales forecast. The actual plan must model customer mix, annual billing, churn, discounts, gross margin, sales capacity, and acquisition economics.
