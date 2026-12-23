@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [newReportId, setNewReportId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -116,8 +117,10 @@ export default function DashboardPage() {
       if (!response.ok && response.status !== 202) throw new Error(result.error || "Upload failed.");
       if (!result.reportId) throw new Error(result.error || "The report was not confirmed. Do not upload the same file again until the workspace has refreshed.");
       setMessage(`Report ready: ${Number(result.rowCount).toLocaleString()} rows reviewed and ${result.findingsCount} findings created.`);
+      setNewReportId(String(result.reportId));
       form.reset();
-      await refresh();
+      // Keep the report link usable immediately; refresh the larger workspace in the background.
+      void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Workspace refresh is still pending."));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Upload failed.");
     } finally {
@@ -186,6 +189,7 @@ export default function DashboardPage() {
               <small>CSV only · 10 MB maximum · 50,000 rows · 250 columns</small>
             </form>
             {message && <p className="workspace-success" role="status">{message}</p>}
+            {newReportId && <p><a className="button button-secondary" href={`/api/reports/${newReportId}`}>Download your PDF report</a></p>}
             {error && <p className="auth-message" role="alert">{error}</p>}
             <p className="workspace-disclaimer">This is deterministic data screening, not a full audit, assurance engagement, compliance certification, or verified savings calculation. Review all findings in business context.</p>
           </section>
