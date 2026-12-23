@@ -103,7 +103,7 @@ export async function recordRecommendationDisposition(
 
   const sourceIds = [...new Set(input.sourceVersionIds ?? [])].sort();
   const [{ data: recommendation, error: recommendationError }] = await Promise.all([
-    admin.from("audit_recommendations").select("id,audit_run_id,title,description")
+    admin.from("audit_recommendations").select("id,audit_run_id,title,description,status")
       .eq("id", input.recommendationId).eq("user_id", input.userId).maybeSingle(),
   ]);
   if (recommendationError) throw new Error("Unable to load the tenant recommendation.");
@@ -149,6 +149,9 @@ export async function recordRecommendationDisposition(
   if (existingEventError) throw new Error("Unable to check recommendation event idempotency.");
   if (existingEvent && !sameEvent(existingEvent, input, plannedAction, sourceIds)) {
     throw new AccountabilityError("This idempotency key was already used for a different disposition.", 409);
+  }
+  if (!existingEvent && ["completed", "dismissed"].includes(recommendation.status)) {
+    throw new AccountabilityError("This recommendation is already closed. A separate, audited reopen decision is required before changing it.", 409);
   }
 
   let eventId = existingEvent?.id as string | undefined;
