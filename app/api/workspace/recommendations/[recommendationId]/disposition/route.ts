@@ -27,11 +27,34 @@ export async function POST(
       return NextResponse.json({ error: "An active subscription with Core Ops workflows is required." }, { status: 403 });
     }
 
-    let body: Record<string, unknown>;
+    let parsed: unknown;
     try {
-      body = await request.json();
+      parsed = await request.json();
     } catch {
       return NextResponse.json({ error: "A valid JSON request body is required." }, { status: 400 });
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "A JSON object is required." }, { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
+    if (body.source_version_ids !== undefined &&
+        (!Array.isArray(body.source_version_ids) || body.source_version_ids.some((id) => typeof id !== "string"))) {
+      return NextResponse.json({ error: "Source evidence references must be an array of IDs." }, { status: 400 });
+    }
+    if (body.actual_resolution_minutes !== undefined && typeof body.actual_resolution_minutes !== "number") {
+      return NextResponse.json({ error: "Actual resolution minutes must be a number." }, { status: 400 });
+    }
+    if (body.ticket_id !== undefined && typeof body.ticket_id !== "string") {
+      return NextResponse.json({ error: "Ticket reference must be an ID." }, { status: 400 });
+    }
+    if (body.objective_id !== undefined && typeof body.objective_id !== "string") {
+      return NextResponse.json({ error: "Objective reference must be an ID." }, { status: 400 });
+    }
+    if (body.planned_action !== undefined && typeof body.planned_action !== "string") {
+      return NextResponse.json({ error: "Planned action must be text." }, { status: 400 });
+    }
+    if (body.actual_action !== undefined && typeof body.actual_action !== "string") {
+      return NextResponse.json({ error: "Actual action must be text." }, { status: 400 });
     }
 
     const { recommendationId } = await context.params;
