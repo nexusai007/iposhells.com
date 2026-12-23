@@ -37,7 +37,7 @@ export function mapQuickBooksBillsToAP(records: QuickBooksBillRecord[]): APSourc
       const transactionDate = textValue(data.transaction_date);
       const balance = numericValue(data.balance);
       return {
-        source_id: record.id,
+        source_id: record.source_version_id ?? record.id,
         period: transactionDate.slice(0, 7),
         invoice_date: transactionDate,
         due_date: textValue(data.due_date),
