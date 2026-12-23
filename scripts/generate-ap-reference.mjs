@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 1)).toISOString().slice(0, 7));
 const VENDORS = ["V-ALPHA", "V-BRAVO", "V-CHARLIE", "V-DELTA", "V-ECHO"];
@@ -73,7 +75,7 @@ export function buildReferenceDataset() {
 
 const rows = buildReferenceDataset();
 const output = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const path = process.argv[2] || "tests/fixtures/ap-reference-2026.jsonl";
   writeFileSync(path, output);
   process.stdout.write(`Wrote ${rows.length} synthetic AP records to ${path}\n`);
