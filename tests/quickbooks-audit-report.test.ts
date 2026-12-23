@@ -135,9 +135,11 @@ describe("QuickBooks audit and executive report orchestration", () => {
     };
     const records = [
       { ...base, id: "bill-1", entity_type: "Bill", source_record_id: "bill-1", source_fingerprint: "fp-1",
-        normalized_data: { vendor_ref: "vendor-1", document_number: "INV-44", total_amount: 250, currency: "USD" } },
+        normalized_data: { vendor_ref: "vendor-1", document_number: "INV-44", total_amount: 250, currency: "USD",
+          transaction_date: "2026-10-01T00:00:00.000Z", due_date: "2000-01-01T00:00:00.000Z", balance: 100 } },
       { ...base, id: "bill-2", entity_type: "Bill", source_record_id: "bill-2", source_fingerprint: "fp-2",
-        normalized_data: { vendor_ref: "vendor-1", document_number: "inv-44", total_amount: 250, currency: "USD" } },
+        normalized_data: { vendor_ref: "vendor-1", document_number: "inv-44", total_amount: 250, currency: "USD",
+          transaction_date: "2026-10-02T00:00:00.000Z", due_date: "2000-01-01T00:00:00.000Z", balance: 0 } },
       { ...base, id: "invoice-1", entity_type: "Invoice", source_record_id: "invoice-1", source_fingerprint: "fp-3",
         normalized_data: { due_date: "2000-01-01", balance: 100, currency: "USD" } },
     ];
@@ -150,6 +152,11 @@ describe("QuickBooks audit and executive report orchestration", () => {
     const recommendations = calls.find((call) => call.table === "audit_recommendations" && call.action === "insert");
     assert.equal((findings?.payload as unknown[]).length, 2);
     assert.equal((recommendations?.payload as unknown[]).length, 2);
+    const persistedFindings = findings?.payload as Array<Record<string, unknown>>;
+    const apFinding = persistedFindings.find((finding) => finding.category === "accounts_payable_overdue_payment");
+    assert.ok(apFinding, "the normalized QuickBooks Bill balance should feed the AP overdue control");
+    const evidence = apFinding.evidence as { source_refs?: Array<{ source_version_id?: string }> };
+    assert.equal(evidence.source_refs?.[0]?.source_version_id, "version-bill-1");
   });
 
   it("marks the audit failed when the executive PDF cannot be stored", async () => {
