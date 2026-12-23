@@ -43,19 +43,19 @@ export default function Home() {
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">LABOR COST REDUCTION · WORKFORCE EFFICIENCY · BUSINESS AUTOMATION</p>
-          <h1>Reduce Labor Costs. Improve Workforce Efficiency.</h1>
-          <p className="hero-lede">Identify repetitive manual work, streamline business processes, and prioritize automation opportunities. Run Audit helps leaders improve workforce efficiency and operational oversight with secure workflows and traceable activity.</p>
+          <h1>We Don&apos;t Just Audit Your Business. We Make It Better. Continuously.</h1>
+          <p className="hero-lede">RunAudit combines AI-powered business intelligence, workforce automation, and continuous operational improvement to identify inefficiencies, reduce unnecessary costs, and deliver measurable results.</p>
           <div className="hero-actions"><a className="button button-primary" href="/roi-calculator">Calculate Your Opportunity</a><a className="button button-secondary" href="/overview">Watch the 75-second overview</a></div>
-          <p className="hero-note">Explore practical ways to reduce manual work and make better use of your workforce.</p>
+          <p className="hero-note">We Find. We Fix. We Prove. We Improve.</p>
         </div>
         <div className="hero-panel" aria-label="Workflow audit framework">
           <div className="panel-top"><span className="status-dot" /> WORKFLOW REVIEW</div>
           <div className="panel-title">From process to progress</div>
           {[
-            ["01","Discover","Understand the work and its constraints"],
-            ["02","Assess","Find risk, friction, and opportunity"],
-            ["03","Design","Define an integrated, governed workflow"],
-            ["04","Improve","Measure outcomes and refine over time"]
+            ["01","Find","Continuously identify inefficiencies and opportunities"],
+            ["02","Fix","Help resolve problems through controlled workflows"],
+            ["03","Prove","Show what changed with supporting evidence"],
+            ["04","Improve","Identify the next opportunity for measurable progress"]
           ].map(([number,title,detail]) => <div className="process-step" key={number}><span>{number}</span><div><b>{title}</b><small>{detail}</small></div></div>)}
           <div className="panel-foot">A clear path from manual effort to measurable improvement.</div>
         </div>
