@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildQuickBooksFindings, type QuickBooksAuditRecord, type QuickBooksFinding } from "./analytics.ts";
 import { analyzeAccountsPayable } from "../../finance/ap/analyze.ts";
 import { mapQuickBooksBillsToAP } from "../../finance/ap/quickbooks-adapter.ts";
+import { persistQuickBooksBillGraph } from "../../intelligence/quickbooks-graph.ts";
 import { generateExecutivePdf } from "../../reports/pdf.ts";
 
 const PAGE_SIZE = 1000;
@@ -25,20 +26,21 @@ export async function loadQuickBooksAuditRecords(
     const page = (data || []) as QuickBooksAuditRecord[];
     if (page.length) {
       const { data: versions, error: versionsError } = await admin.from("integration_source_record_versions")
-        .select("id,entity_type,source_record_id,source_fingerprint")
+        .select("id,entity_type,source_record_id,source_fingerprint,created_at")
         .eq("user_id", userId)
         .eq("connection_id", connectionId)
         .in("source_record_id", [...new Set(page.map((record) => record.source_record_id))])
         .in("source_fingerprint", [...new Set(page.map((record) => record.source_fingerprint))]);
       if (versionsError) throw new Error("Unable to verify immutable QuickBooks source versions.");
-      const versionByKey = new Map<string, string>((versions || []).map((version) => [
+      const versionByKey = new Map<string, { id: string; created_at: string }>((versions || []).map((version) => [
         [version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
-        version.id,
+        { id: version.id, created_at: version.created_at },
       ] as const));
       for (const record of page) {
-        const versionId = versionByKey.get([record.entity_type, record.source_record_id, record.source_fingerprint].join("|"));
-        if (!versionId) throw new Error("A normalized QuickBooks record is missing its immutable source version; analysis was stopped to preserve evidence traceability.");
-        record.source_version_id = versionId;
+        const version = versionByKey.get([record.entity_type, record.source_record_id, record.source_fingerprint].join("|"));
+        if (!version?.id || !version.created_at) throw new Error("A normalized QuickBooks record is missing its immutable source version timestamp; analysis was stopped to preserve evidence traceability.");
+        record.source_version_id = version.id;
+        record.source_version_created_at = version.created_at;
       }
     }
     if (records.length + page.length > MAX_ANALYSIS_RECORDS) {
@@ -66,6 +68,7 @@ export async function executeQuickBooksAuditAndReport(args: {
     .single();
   if (syncRunError || !syncRunData) throw new Error("Unable to load the reconciliation record for this report.");
   const asOfDate = new Date().toISOString();
+  const graphStats = await persistQuickBooksBillGraph(admin, userId, typedRecords);
   const apRecords = mapQuickBooksBillsToAP(typedRecords);
   const apAnalysis = analyzeAccountsPayable(apRecords, { asOfDate });
   const apSourceById = new Map(typedRecords.map((record) => [record.source_version_id, record]));
@@ -195,6 +198,12 @@ export async function executeQuickBooksAuditAndReport(args: {
       normalized_counts: syncRunData.normalized_counts,
       quarantined_counts: syncRunData.quarantined_counts,
       reconciliation: syncRunData.reconciliation,
+      operational_intelligence_graph: {
+        entities_upserted: graphStats.entitiesUpserted,
+        observations_recorded: graphStats.observationsRecorded,
+        relationships_recorded: graphStats.relationshipsRecorded,
+        vendor_nodes_are_reference_only: true,
+      },
       accounts_payable_controls: {
         ruleset_version: apAnalysis.ruleset_version,
         bill_records_assessed: apAnalysis.records_assessed,
@@ -240,6 +249,10 @@ export async function executeQuickBooksAuditAndReport(args: {
           `Normalized counts by entity: ${JSON.stringify(syncRunData.normalized_counts)}`,
           `Quarantined counts by entity: ${JSON.stringify(syncRunData.quarantined_counts)}`,
           `Reconciliation: ${JSON.stringify(syncRunData.reconciliation)}`,
+          `Operational graph entities upserted: ${graphStats.entitiesUpserted}`,
+          `Operational graph observations recorded: ${graphStats.observationsRecorded}`,
+          `Operational graph relationships recorded: ${graphStats.relationshipsRecorded}`,
+          "QuickBooks vendor nodes are reference-only until a vendor-master source is connected.",
           `AP bills assessed: ${apAnalysis.records_assessed}`,
           `AP control findings: ${apAnalysis.findings.length}`,
           `AP evidence gaps: ${JSON.stringify(apEvidenceGapCounts)}`,
@@ -259,6 +272,15 @@ export async function executeQuickBooksAuditAndReport(args: {
           `Assumptions: ${JSON.stringify(finding.evidence.assumptions || [])}`,
           "",
         ]) : ["No findings were generated by the current deterministic control checks."],
+      },
+      {
+        heading: "Operational intelligence graph coverage",
+        lines: [
+          `Entities upserted: ${graphStats.entitiesUpserted}`,
+          `Versioned observations recorded: ${graphStats.observationsRecorded}`,
+          `Source-backed relationships recorded: ${graphStats.relationshipsRecorded}`,
+          "Bill entities retain immutable source-version observations. Vendor references are explicitly marked as reference-only, not verified vendor master records.",
+        ],
       },
       {
         heading: "Accounts payable evidence coverage",
@@ -303,6 +325,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         source_counts: syncRunData.source_counts,
         quarantined_counts: syncRunData.quarantined_counts,
         accounts_payable_controls: summary.accounts_payable_controls,
+        operational_intelligence_graph: summary.operational_intelligence_graph,
       },
     }, { onConflict: "sync_run_id" });
     if (reportError) throw new Error("Unable to register the executive PDF report.");
