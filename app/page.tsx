@@ -36,7 +36,7 @@ export default function Home() {
           <img src="/runaudit-logo.webp" alt="Run Audit — Secure Workflows. Verified Audit Trails." width="180" height="72" />
         </a>
         <nav aria-label="Main navigation">
-          <a href="/about-us">About Us</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="#workflows">Workflows</a>
+          <a href="/about-us">About Us</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="/proof-of-value">Free sample</a><a href="#workflows">Workflows</a>
           <a href="#governance">Governance</a><a href="#client-stories">Client stories</a><a className="nav-cta" href="/roi-calculator">Explore ROI</a>
         </nav>
       </header>
@@ -45,7 +45,7 @@ export default function Home() {
           <p className="eyebrow">LABOR COST REDUCTION · WORKFORCE EFFICIENCY · BUSINESS AUTOMATION</p>
           <h1>Reduce Labor Costs. Improve Workforce Efficiency.</h1>
           <p className="hero-lede">Identify repetitive manual work, streamline business processes, and prioritize automation opportunities. Run Audit helps leaders improve workforce efficiency and operational oversight with secure workflows and traceable activity.</p>
-          <div className="hero-actions"><a className="button button-primary" href="/roi-calculator">Calculate Your Opportunity</a><a className="button button-secondary" href="/overview">Watch the 75-second overview</a></div>
+          <div className="hero-actions"><a className="button button-primary" href="/roi-calculator">Calculate Your Opportunity</a><a className="button button-secondary" href="/proof-of-value">Try a Free Limited Sample</a><a className="button button-secondary" href="/overview">Watch the 75-second overview</a></div>
           <p className="hero-note">Explore practical ways to reduce manual work and make better use of your workforce.</p>
         </div>
         <div className="hero-panel" aria-label="Workflow audit framework">
