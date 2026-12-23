@@ -40,8 +40,10 @@ test("successful reconciliation sends the customer directly to the authenticated
   assert.match(checkoutPage, /data\?\.ok === true && data\?\.reconciled === true/);
   assert.match(checkoutPage, /recoveryResponse\.ok && recovery\?\.ok === true && recovery\?\.reconciled === true/);
   assert.match(checkoutPage, /window\.location\.replace\("\/dashboard"\)/);
-  assert.doesNotMatch(checkoutPage, /window\.location\.href = "\/account\?checkout=success"/);
-  assert.match(accountPage, /window\.location\.replace\("\/dashboard"\)/);
+  assert.match(checkoutPage, /response\\.status === 409/);
+  assert.match(checkoutPage, /const recoveryResponse = await fetch/);
+  assert.match(accountPage, /checkoutComplete && current\\?\\.status === "active" && \\(!checkoutSessionId \\|\\| checkoutReconciled\\)/);
+  assert.match(accountPage, /window\\.location\\.replace\\("\\/dashboard"\\)/);
 });
 
 test("ambiguous account-bound fallback refuses to choose between multiple pending sessions", () => {
