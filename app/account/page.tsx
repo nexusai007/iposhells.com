@@ -73,7 +73,7 @@ export default function AccountPage() {
         // Session was independently reconciled and the account now has an
         // active subscription. Pending, failed, canceled, or ambiguous checkouts
         // remain on this page with the existing safe guidance.
-        if (checkoutComplete && checkoutSessionId && checkoutReconciled && current?.status === "active") {
+        if (checkoutComplete && current?.status === "active" && (!checkoutSessionId || checkoutReconciled)) {
           window.location.replace("/dashboard");
           return;
         }
