@@ -31,10 +31,10 @@ export async function loadQuickBooksAuditRecords(
         .in("source_record_id", [...new Set(page.map((record) => record.source_record_id))])
         .in("source_fingerprint", [...new Set(page.map((record) => record.source_fingerprint))]);
       if (versionsError) throw new Error("Unable to verify immutable QuickBooks source versions.");
-      const versionByKey = new Map((versions || []).map((version) => [
+      const versionByKey = new Map<string, string>((versions || []).map((version) => [
         [version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
         version.id,
-      ]));
+      ] as const));
       for (const record of page) {
         const versionId = versionByKey.get([record.entity_type, record.source_record_id, record.source_fingerprint].join("|"));
         if (!versionId) throw new Error("A normalized QuickBooks record is missing its immutable source version; analysis was stopped to preserve evidence traceability.");
@@ -200,7 +200,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         control_findings_count: apAnalysis.findings.length,
         evidence_gap_count: apAnalysis.evidence_gaps.length,
         evidence_gaps_by_rule: apEvidenceGapCounts,
-        source_version_provenance_complete: apRecords.every((record) => typedRecords.some((source) => source.id === record.source_id && Boolean(source.source_version_id))),
+        source_version_provenance_complete: apRecords.every((record) => Boolean(apSourceById.get(record.source_id)?.source_version_id)),
         as_of_date: asOfDate,
       },
       limitations: [
