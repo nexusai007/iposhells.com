@@ -73,7 +73,10 @@ export default function AccountPage() {
         // Session was independently reconciled and the account now has an
         // active subscription. Pending, failed, canceled, or ambiguous checkouts
         // remain on this page with the existing safe guidance.
-        if (checkoutComplete && current?.status === "active" && (!checkoutSessionId || checkoutReconciled)) {
+        // The authenticated account's active subscription is the final workspace
+        // entitlement gate. If the signed webhook wins the race with recovery,
+        // do not strand the customer on Account waiting for another manual click.
+        if (checkoutComplete && current?.status === "active") {
           window.location.replace("/dashboard");
           return;
         }
