@@ -67,6 +67,33 @@ Required truth labels include duplicate_invoice, po_amount_mismatch, missing_rec
 9. Tenant isolation: adversarial tests attempt cross-user graph edges, source links, event writes, and privileged API access.
 10. Repeatability: two consecutive reporting periods pass with reproducible results; this is a minimum vertical-slice proof, not long-term persistence proof.
 
+## Customer-specific learning and model governance
+
+RunAudit's learning advantage should first be customer-specific and evidence-grounded:
+- Build a tenant-scoped operational memory from that customer's source versions, findings, accepted/rejected recommendations, interventions, outcomes, and recurrence.
+- Learn customer-specific baselines, seasonality, vendor behavior, workflow bottlenecks, risk tolerances, and objective preferences only from authorized customer data.
+- Store the feature/measurement definitions, model/rule version, input lineage, confidence calibration, and evaluation outcomes used for each recommendation.
+- Separate observed facts, deterministic calculations, statistical signals, and generative hypotheses in both storage and customer-facing explanations.
+- A model may propose a root cause or action, but it cannot promote the proposal to verified fact, financial saving, or completed intervention without independent evidence and required approval.
+- Cross-customer learning is opt-in, contractually authorized, privacy-reviewed, de-identified, and tested against re-identification risk. Never train or tune a shared model on identifiable customer data by default.
+- Support tenant data export, correction, retention, and deletion obligations without silently breaking the provenance chain; retain only what is legally and contractually required.
+- Evaluate drift and calibration per tenant and across permitted cohorts. Monitor false positives, false negatives, abstention rates, evidence coverage, recommendation usefulness, and realized outcomes—not model fluency.
+
+The Intelligence Quality Score is an internal quality-control instrument, not a composite vanity metric. Report its dimensions separately and expose denominators, sample sizes, and uncertainty. A high score must not conceal a critical failure in evidence integrity, tenant isolation, or financial verification; these are hard release gates.
+
+## Evidence confidence contract
+
+Evidence confidence is not a model's subjective confidence alone. Each finding should carry:
+- source authority and source version;
+- completeness and freshness;
+- independent corroboration count;
+- reconciliation status;
+- deterministic rule/calculation version;
+- missing-data and ambiguity flags;
+- reviewer/verification state.
+
+Use explicit states such as observed, corroborated, calculated, inferred, disputed, and unverified. Financial claims can be marked verified only through a documented verification method and authorized review. If source coverage is insufficient, abstain and ask for evidence rather than filling gaps.
+
 ## Explicitly out of scope
 
 - Production database changes, public website changes, pricing/Stripe changes.
