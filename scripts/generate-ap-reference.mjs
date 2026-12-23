@@ -22,6 +22,7 @@ function invoice(monthIndex, slot, overrides = {}) {
     invoice_date: invoiceDate,
     due_date: due,
     vendor_id: vendorId,
+    vendor_status: "active",
     department: DEPARTMENTS[(monthIndex + slot) % DEPARTMENTS.length],
     invoice_number: `INV-${monthIndex + 1}-${slot + 1}`,
     currency: "CAD",
@@ -33,7 +34,7 @@ function invoice(monthIndex, slot, overrides = {}) {
     approval_started_at: `${invoiceDate}T09:00:00Z`,
     approved_at: `${invoiceDate}T15:00:00Z`,
     paid_at: new Date(Date.UTC(2026, monthIndex, invoiceDay + 20)).toISOString().slice(0, 10),
-    evidence: { po_available: true, receipt_available: true, approval_history_available: true, payment_status_available: true },
+    evidence: { po_available: true, receipt_available: true, approval_history_available: true, payment_status_available: true, vendor_master_available: true },
     expected_labels: ["clean"],
     ...overrides,
   };
