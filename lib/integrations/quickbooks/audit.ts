@@ -124,6 +124,7 @@ export async function executeQuickBooksAuditAndReport(args: {
   const { data: existingRun, error: existingError } = await admin.from("audit_runs")
     .select("id")
     .eq("integration_sync_run_id", syncRunId)
+    .eq("user_id", userId)
     .maybeSingle();
   if (existingError) throw new Error("Unable to check for an existing QuickBooks analysis run.");
 
@@ -222,6 +223,7 @@ export async function executeQuickBooksAuditAndReport(args: {
     const { data: existingReport, error: existingReportError } = await admin.from("executive_reports")
       .select("id,storage_path")
       .eq("sync_run_id", syncRunId)
+      .eq("user_id", userId)
       .maybeSingle();
     if (existingReportError) throw new Error("Unable to check for an existing executive report.");
     const reportId = existingReport?.id || syncRunId;
