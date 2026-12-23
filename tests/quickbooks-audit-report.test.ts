@@ -147,11 +147,11 @@ describe("QuickBooks audit and executive report orchestration", () => {
     const result = await executeQuickBooksAuditAndReport({
       admin, userId: "tenant-1", connectionId: "connection-1", syncRunId: "sync-run-3", realmId: "realm-3",
     });
-    assert.equal(result.findingsCount, 2);
+    assert.equal(result.findingsCount, 3);
     const findings = calls.find((call) => call.table === "audit_findings" && call.action === "insert");
     const recommendations = calls.find((call) => call.table === "audit_recommendations" && call.action === "insert");
-    assert.equal((findings?.payload as unknown[]).length, 2);
-    assert.equal((recommendations?.payload as unknown[]).length, 2);
+    assert.equal((findings?.payload as unknown[]).length, 3);
+    assert.equal((recommendations?.payload as unknown[]).length, 3);
     const persistedFindings = findings?.payload as Array<Record<string, unknown>>;
     const apFinding = persistedFindings.find((finding) => finding.category === "accounts_payable_overdue_payment");
     assert.ok(apFinding, "the normalized QuickBooks Bill balance should feed the AP overdue control");
