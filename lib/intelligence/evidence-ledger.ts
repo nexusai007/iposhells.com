@@ -44,7 +44,19 @@ export function validateFinancialEvidence(input: FinancialEvidenceInput): string
   return null;
 }
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function sameEntry(existing: any, input: FinancialEvidenceInput, sourceIds: string[]) {
+  const storedMethodology = existing.methodology || {};
+  const storedSourceIds = Array.isArray(storedMethodology.source_version_ids) ? [...storedMethodology.source_version_ids].sort() : [];
+  const { source_version_ids: _ignored, ...methodologyWithoutSources } = storedMethodology;
   return existing.evidence_kind === input.evidenceKind &&
     existing.amount_minor_units === input.amountMinorUnits &&
     existing.currency === input.currency &&
@@ -53,8 +65,8 @@ function sameEntry(existing: any, input: FinancialEvidenceInput, sourceIds: stri
     existing.verification_status === input.verificationStatus &&
     existing.calculation_version === input.calculationVersion &&
     (existing.confidence ?? null) === (input.confidence ?? null) &&
-    JSON.stringify(existing.methodology || {}) === JSON.stringify(input.methodology || {}) &&
-    JSON.stringify(sourceIds) === JSON.stringify(existing.source_version_ids || sourceIds);
+    stableJson(methodologyWithoutSources) === stableJson(input.methodology || {}) &&
+    JSON.stringify(storedSourceIds) === JSON.stringify(sourceIds);
 }
 
 export async function recordFinancialEvidence(admin: SupabaseClient, input: FinancialEvidenceInput) {
@@ -90,7 +102,7 @@ export async function recordFinancialEvidence(admin: SupabaseClient, input: Fina
     .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,confidence,methodology")
     .eq("user_id", input.userId).eq("idempotency_key", input.idempotencyKey).maybeSingle();
   if (existingError) throw new Error("Unable to check financial evidence idempotency.");
-  if (existing && !sameEntry({ ...existing, source_version_ids: sourceIds }, input, sourceIds)) {
+  if (existing && !sameEntry(existing, input, sourceIds)) {
     throw new AccountabilityError("This idempotency key was already used for different financial evidence.", 409);
   }
 
@@ -110,14 +122,14 @@ export async function recordFinancialEvidence(admin: SupabaseClient, input: Fina
       verification_status: input.verificationStatus,
       calculation_version: input.calculationVersion,
       confidence: input.confidence ?? null,
-      methodology: input.methodology ?? {},
+      methodology: { ...(input.methodology ?? {}), source_version_ids: sourceIds },
       idempotency_key: input.idempotencyKey,
     }).select("id").single();
     if (error?.code === "23505") {
       const { data: raced, error: racedError } = await admin.from("financial_evidence_entries")
         .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,confidence,methodology")
         .eq("user_id", input.userId).eq("idempotency_key", input.idempotencyKey).maybeSingle();
-      if (racedError || !raced || !sameEntry({ ...raced, source_version_ids: sourceIds }, input, sourceIds)) {
+      if (racedError || !raced || !sameEntry(raced, input, sourceIds)) {
         throw new AccountabilityError("A conflicting financial evidence entry already exists.", 409);
       }
       entryId = raced.id;
@@ -157,7 +169,8 @@ export async function recordFinancialEvidence(admin: SupabaseClient, input: Fina
     .eq("user_id", input.userId).eq("recommendation_id", recommendation.id).eq("idempotency_key", eventKey).maybeSingle();
   if (eventLookupError) throw new Error("Unable to check financial evidence event history.");
   if (existingEvent && (existingEvent.event_type !== eventType ||
-      existingEvent.payload?.financial_evidence_entry_id !== entryId)) {
+      existingEvent.payload?.financial_evidence_entry_id !== entryId ||
+      JSON.stringify(existingEvent.payload?.source_version_ids || []) !== JSON.stringify(sourceIds))) {
     throw new AccountabilityError("A conflicting financial evidence event already exists.", 409);
   }
   let eventId = existingEvent?.id as string | undefined;
@@ -166,7 +179,8 @@ export async function recordFinancialEvidence(admin: SupabaseClient, input: Fina
       user_id: input.userId,
       recommendation_id: recommendation.id,
       event_type: eventType,
-      actor_type: "system",
+      actor_type: "customer",
+      actor_ref: input.userId,
       idempotency_key: eventKey,
       payload: eventPayload,
     }).select("id").single();
@@ -174,7 +188,9 @@ export async function recordFinancialEvidence(admin: SupabaseClient, input: Fina
       const { data: raced, error: racedError } = await admin.from("recommendation_events")
         .select("id,event_type,payload").eq("user_id", input.userId)
         .eq("recommendation_id", recommendation.id).eq("idempotency_key", eventKey).maybeSingle();
-      if (racedError || !raced || raced.event_type !== eventType || raced.payload?.financial_evidence_entry_id !== entryId) {
+      if (racedError || !raced || raced.event_type !== eventType ||
+          raced.payload?.financial_evidence_entry_id !== entryId ||
+          JSON.stringify(raced.payload?.source_version_ids || []) !== JSON.stringify(sourceIds)) {
         throw new AccountabilityError("A conflicting financial evidence event already exists.", 409);
       }
       eventId = raced.id;
