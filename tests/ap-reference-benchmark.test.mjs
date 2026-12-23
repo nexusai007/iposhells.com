@@ -11,7 +11,7 @@ describe("synthetic AP reference benchmark", () => {
       benchmark_version: "ap-reference-v1",
       synthetic: true,
       truth_scope: "fixture_ground_truth_not_customer_evidence",
-    })).join("\\n") + "\\n";
+    })).join("\n") + "\n";
     assert.equal(fixture, generated);
   });
 
