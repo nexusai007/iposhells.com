@@ -32,6 +32,15 @@ function fakeAdmin(options: Options = {}) {
         in() { return builder; },
         range: async () => ({ data: options.records ?? [], error: null }),
         then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
+          if (table === "operational_entities" && action === "upsert") {
+            const rows = Array.isArray(payload) ? payload as Array<Record<string, unknown>> : [];
+            const data = rows.map((row, index) => ({
+              id: `graph-entity-${index}`,
+              entity_type: row.entity_type,
+              canonical_key: row.canonical_key,
+            }));
+            return Promise.resolve({ data, error: null }).then(resolve, reject);
+          }
           if (table === "integration_source_record_versions") {
             const rows = options.records ?? [];
             const data = rows.map((rowValue) => {
