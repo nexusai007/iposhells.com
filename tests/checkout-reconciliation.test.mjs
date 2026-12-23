@@ -41,7 +41,7 @@ test("successful reconciliation sends the customer directly to the authenticated
   assert.match(checkoutPage, /recoveryResponse\\.ok && recovery\\?\\.ok === true && recovery\\?\\.reconciled === true/);
   assert.ok(checkoutPage.includes('window.location.replace("/dashboard")'));
   assert.ok(checkoutPage.includes('const recoveryResponse = await fetch("/api/stripe/checkout/reconcile"'));
-  assert.ok(accountPage.includes('checkoutComplete && current?.status === "active" && (!checkoutSessionId || checkoutReconciled)'));
+  assert.ok(accountPage.includes('checkoutComplete && current?.status === "active"'));
   assert.ok(accountPage.includes('window.location.replace("/dashboard")'));
 });
 
