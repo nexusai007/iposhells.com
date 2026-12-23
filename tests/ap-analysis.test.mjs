@@ -54,6 +54,26 @@ describe("Accounts Payable deterministic evidence rules", () => {
     assert.equal(finding?.evidence.days_overdue, 9);
   });
 
+  it("passes two consecutive monthly reporting periods independently", () => {
+    for (const period of ["2026-11", "2026-12"]) {
+      const monthly = fixture.filter((row) => row.period === period);
+      const result = analyzeAccountsPayable(monthly, { asOfDate: "2027-01-31" });
+      assert.equal(result.records_assessed, 12, `record count for ${period}`);
+      assert.equal(result.findings.length, 6, `finding count for ${period}`);
+      assert.equal(result.evidence_gaps.length, 0, `evidence gaps for ${period}`);
+      assert.deepEqual(
+        new Set(result.findings.map((finding) => finding.category)),
+        new Set(["duplicate_invoice", "po_amount_mismatch", "missing_receipt_evidence", "approval_bottleneck", "overdue_payment", "vendor_master_exception"]),
+      );
+    }
+  });
+
+  it("is deterministic across repeated analysis of the same immutable input", () => {
+    const first = analyzeAccountsPayable(fixture, { asOfDate: "2027-01-31" });
+    const second = analyzeAccountsPayable(fixture, { asOfDate: "2027-01-31" });
+    assert.deepEqual(second, first);
+  });
+
   it("abstains on duplicate-document classification when amount evidence is missing", () => {
     const a = { ...fixture[0], source_id: "MISSING-AMOUNT-A", invoice_number: "UNKNOWN-AMOUNT", amount: "" };
     const b = { ...fixture[1], source_id: "MISSING-AMOUNT-B", vendor_id: a.vendor_id, invoice_number: "UNKNOWN-AMOUNT", amount: "100.00" };
