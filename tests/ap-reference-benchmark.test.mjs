@@ -1,8 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildReferenceDataset } from "../scripts/generate-ap-reference.mjs";
 
 describe("synthetic AP reference benchmark", () => {
+  it("keeps the committed JSONL fixture byte-for-byte aligned with the deterministic generator", () => {
+    const fixture = readFileSync(new URL("./fixtures/ap-reference-2026.jsonl", import.meta.url), "utf8");
+    const generated = buildReferenceDataset().map((row) => JSON.stringify({
+      ...row,
+      benchmark_version: "ap-reference-v1",
+      synthetic: true,
+      truth_scope: "fixture_ground_truth_not_customer_evidence",
+    })).join("\\n") + "\\n";
+    assert.equal(fixture, generated);
+  });
+
   it("generates 12 months of deterministic, explicitly synthetic records", () => {
     const a = buildReferenceDataset();
     const b = buildReferenceDataset();
