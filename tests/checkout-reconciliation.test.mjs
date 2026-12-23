@@ -37,8 +37,8 @@ test("reconciliation atomically binds the same checkout and subscription IDs", (
 });
 
 test("successful reconciliation sends the customer directly to the authenticated upload workspace", () => {
-  assert.match(checkoutPage, /data\\?\\.ok === true && data\\?\\.reconciled === true/);
-  assert.match(checkoutPage, /recoveryResponse\\.ok && recovery\\?\\.ok === true && recovery\\?\\.reconciled === true/);
+  assert.ok(checkoutPage.includes("data?.ok === true && data?.reconciled === true"));
+  assert.ok(checkoutPage.includes("recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true"));
   assert.ok(checkoutPage.includes('window.location.replace("/dashboard")'));
   assert.ok(checkoutPage.includes('const recoveryResponse = await fetch("/api/stripe/checkout/reconcile"'));
   assert.ok(accountPage.includes('checkoutComplete && current?.status === "active"'));
