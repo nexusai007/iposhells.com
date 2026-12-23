@@ -68,7 +68,7 @@ export async function executeQuickBooksAuditAndReport(args: {
   const asOfDate = new Date().toISOString();
   const apRecords = mapQuickBooksBillsToAP(typedRecords);
   const apAnalysis = analyzeAccountsPayable(apRecords, { asOfDate });
-  const apSourceById = new Map(typedRecords.map((record) => [record.id, record]));
+  const apSourceById = new Map(typedRecords.map((record) => [record.source_version_id, record]));
   const apControlFindings: QuickBooksFinding[] = apAnalysis.findings
     .filter((finding) => finding.category !== "duplicate_invoice" && finding.category !== "duplicate_document_conflict")
     .map((finding) => {
