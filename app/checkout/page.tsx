@@ -19,14 +19,14 @@ export default function CheckoutPage() {
     const requestedInterval = params.get("interval");
     if (requestedInterval === "month" || requestedInterval === "year") setInterval(requestedInterval);
     if (params.get("checkout") !== "cancelled") {
-      // A customer may return to the plan page after Stripe completed payment
-      // but the webhook did not update the local subscription. Reconcile the
-      // existing Session silently; this never starts another payment.
+      // Recover only the existing account-bound completed Session. Once the
+      // server confirms the paid subscription, take the customer straight to
+      // the authenticated upload workspace rather than detouring through Account.
       void fetch("/api/stripe/checkout/reconcile", { method: "POST" })
         .then(async response => {
           const data = await response.json();
-          if (response.ok && data.reconciled) {
-            window.location.href = "/account?checkout=success";
+          if (response.ok && data?.ok === true && data?.reconciled === true) {
+            window.location.replace("/dashboard");
           }
         })
         .catch(() => null);
@@ -70,8 +70,8 @@ export default function CheckoutPage() {
       if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
         const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
         const recovery = await recoveryResponse.json();
-        if (recoveryResponse.ok && recovery.ok) {
-          window.location.href = "/account?checkout=success";
+        if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
+          window.location.replace("/dashboard");
           return;
         }
         throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
