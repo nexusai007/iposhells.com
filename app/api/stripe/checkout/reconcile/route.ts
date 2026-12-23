@@ -32,9 +32,11 @@ export async function POST(request: Request) {
       const payload = await request.json() as { sessionId?: unknown };
       requestedSessionId = typeof payload.sessionId === "string" ? payload.sessionId : "";
     } catch {
-      return NextResponse.json({ error: "A Stripe Checkout Session reference is required.", code: "SESSION_REQUIRED" }, { status: 400 });
+      // The checkout page's recovery fallback may not have the Stripe return URL.
+      // In that case, resolve only a unique pending Session already bound to this
+      // authenticated user; never search by email or accept a caller-supplied user ID.
     }
-    if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(requestedSessionId)) {
+    if (requestedSessionId && !/^cs_(test|live)_[A-Za-z0-9]+$/.test(requestedSessionId)) {
       return NextResponse.json({ error: "A valid Stripe Checkout Session reference is required.", code: "SESSION_REQUIRED" }, { status: 400 });
     }
 
@@ -46,15 +48,19 @@ export async function POST(request: Request) {
     const mode = getStripeMode(secret, expectedMode);
     const admin = createSupabaseAdminClient();
 
-    const { data: pending, error: pendingError } = await admin.from("pending_checkouts")
+    let pendingQuery = admin.from("pending_checkouts")
       .select("client_reference_id,user_id,package_id,billing_interval,payment_link_id,price_id,stripe_checkout_session_id,stripe_subscription_id,completed_at")
       .eq("user_id", user.id)
-      .eq("stripe_checkout_session_id", requestedSessionId)
       .not("stripe_checkout_session_id", "is", null)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(requestedSessionId ? 1 : 2);
+    if (requestedSessionId) pendingQuery = pendingQuery.eq("stripe_checkout_session_id", requestedSessionId);
+    const { data: pendingRows, error: pendingError } = await pendingQuery;
     if (pendingError) throw pendingError;
+    if (!requestedSessionId && (pendingRows?.length ?? 0) > 1) {
+      return NextResponse.json({ error: "More than one checkout needs reconciliation. Contact support; do not pay again.", code: "AMBIGUOUS_CHECKOUT" }, { status: 409 });
+    }
+    const pending = pendingRows?.[0] ?? null;
     if (!pending || !pending.stripe_checkout_session_id) {
       return NextResponse.json({ error: "No completed checkout was found for this account.", code: "NO_CHECKOUT" }, { status: 404 });
     }
