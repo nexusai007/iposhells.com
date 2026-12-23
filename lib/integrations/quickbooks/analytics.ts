@@ -7,6 +7,7 @@ export type QuickBooksAuditRecord = {
   normalized_data: Record<string, unknown>;
   source_metadata: Record<string, unknown>;
   source_fingerprint: string;
+  source_version_id?: string;
 };
 
 export type QuickBooksFinding = {
@@ -38,6 +39,7 @@ function sourceRef(record: QuickBooksAuditRecord) {
     entity_type: record.entity_type,
     source_record_id: record.source_record_id,
     source_fingerprint: record.source_fingerprint,
+    source_version_id: record.source_version_id ?? null,
   };
 }
 
