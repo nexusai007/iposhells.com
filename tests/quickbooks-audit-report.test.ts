@@ -31,6 +31,25 @@ function fakeAdmin(options: Options = {}) {
         eq() { return builder; },
         in() { return builder; },
         range: async () => ({ data: options.records ?? [], error: null }),
+        then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
+          if (table === "integration_source_record_versions") {
+            const rows = options.records ?? [];
+            const data = rows.map((rowValue) => {
+              const row = rowValue as Record<string, unknown>;
+              return {
+                id: `version-${row.id}`,
+                entity_type: row.entity_type,
+                source_record_id: row.source_record_id,
+                source_fingerprint: row.source_fingerprint,
+              };
+            });
+            return Promise.resolve({ data, error: null }).then(resolve, reject);
+          }
+          const error = table === "audit_findings" && action === "insert"
+            ? options.findingInsertError ?? null
+            : null;
+          return Promise.resolve({ data: null, error }).then(resolve, reject);
+        },
         maybeSingle: async () => {
           if (table === "audit_runs") return { data: options.existingRun ?? null, error: null };
           if (table === "executive_reports") return { data: null, error: null };
@@ -50,12 +69,6 @@ function fakeAdmin(options: Options = {}) {
         update(value: unknown) { action = "update"; payload = value; calls.push({ table, action, payload }); return builder; },
         delete() { action = "delete"; calls.push({ table, action }); return builder; },
         upsert(value: unknown) { action = "upsert"; payload = value; calls.push({ table, action, payload }); return builder; },
-        then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
-          const error = table === "audit_findings" && action === "insert"
-            ? options.findingInsertError ?? null
-            : null;
-          return Promise.resolve({ data: null, error }).then(resolve, reject);
-        },
       };
       return builder;
     },
