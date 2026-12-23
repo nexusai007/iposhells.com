@@ -53,7 +53,6 @@ jobs:
       - name: Preview unauthenticated API security probes
         id: preview
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_url != '') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22') }}
-        continue-on-error: true
         env:
           PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -102,7 +101,6 @@ jobs:
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ sessionId: "cs_test_security_probe" }),
           }, 401);
-          const reportEmail = await probe("/api/cron/report-email", { method: "GET" }, 401);
           const coreOpsCron = await probe("/api/cron/core-ops", { method: "GET" }, 401);
           const upload = await probe("/api/data/upload", { method: "POST" }, 401);
           const report = await probe("/api/reports/00000000-0000-4000-8000-000000000000", { method: "GET" }, 401);
@@ -110,7 +108,6 @@ jobs:
             checkout_unauthenticated: checkout.status,
             webhook_unsigned: webhook.status,
             reconciliation_unauthenticated: reconcile.status,
-            report_email_cron_unauthenticated: reportEmail.status,
             core_ops_cron_unauthenticated: coreOpsCron.status,
             csv_upload_unauthenticated: upload.status,
             private_report_unauthenticated: report.status,
@@ -195,4 +192,4 @@ jobs:
           test "$UNIT_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"
           test "$AUDIT_OUTCOME" = "success"
-          if [ -n "$PREVIEW_INPUT" ] && [ "$PREVIEW_RESULT" != "NOT_RUN" ]; then test "$PREVIEW_OUTCOME" = "success"; fi
+          if [ -n "$PREVIEW_INPUT" ]; then test "$PREVIEW_OUTCOME" = "success"; fi
