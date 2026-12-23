@@ -44,7 +44,7 @@ export function buildReferenceDataset() {
     // A repeated vendor/invoice number: duplicate candidate, not automatic savings.
     const duplicate = invoice(m, 6, { invoice_number: `DUP-${m + 1}`, expected_labels: ["duplicate_invoice"] });
     rows.push(duplicate);
-    rows.push(invoice(m, 7, { invoice_number: `DUP-${m + 1}`, amount: duplicate.amount, expected_labels: ["duplicate_invoice"], duplicate_of: duplicate.source_id }));
+    rows.push(invoice(m, 7, { vendor_id: duplicate.vendor_id, invoice_number: `DUP-${m + 1}`, amount: duplicate.amount, expected_labels: ["duplicate_invoice"], duplicate_of: duplicate.source_id }));
     // Purchase order amount mismatch with both amounts retained for reconciliation.
     rows.push(invoice(m, 8, { po_amount: money(Number(invoice(m, 8).amount) * 0.8).toFixed(2), expected_labels: ["po_amount_mismatch"] }));
     // Receipt missing is only asserted because the fixture explicitly says receipt evidence is available.
