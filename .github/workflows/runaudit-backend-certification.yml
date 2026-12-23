@@ -52,38 +52,64 @@ jobs:
 
       - name: Preview unauthenticated API security probes
         id: preview
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_url != '' }}
-        continue-on-error: true
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview_url != '') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22') }}
         env:
-          PREVIEW_URL: ${{ inputs.preview_url }}
+          PREVIEW_URL: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           node --input-type=module <<'NODE'
           const base = process.env.PREVIEW_URL;
           const parsed = new URL(base);
+          const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+          if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required; refusing to mark skipped Preview security probes as passed.");
           if (parsed.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
-          const checkout = await fetch(new URL("/api/stripe/checkout", parsed), {
+          async function probe(path, init, expected) {
+            let last;
+            for (let attempt = 0; attempt < 12; attempt++) {
+              try {
+                const response = await fetch(new URL(path, parsed), {
+                  ...init,
+                  headers: { ...(init.headers || {}), "x-vercel-protection-bypass": bypass },
+                  redirect: "manual",
+                });
+                if (response.status === expected) return response.status;
+                last = new Error(`${path} expected HTTP ${expected}; received ${response.status}`);
+                if (response.status === 401 || response.status === 400 || response.status === 503) break;
+              } catch (error) {
+                last = error;
+              }
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw last || new Error(`Preview probe failed for ${path}`);
+          }
+          const checkout = await probe("/api/stripe/checkout", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ planId: "enterprise-suite", interval: "month" }),
-            redirect: "manual",
-          });
-          if (checkout.status !== 401) {
-            throw new Error(`Unauthenticated checkout expected HTTP 401; received ${checkout.status}`);
-          }
-          const webhook = await fetch(new URL("/api/stripe/webhook", parsed), {
+          }, 401);
+          const webhook = await probe("/api/stripe/webhook", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: "{}",
-            redirect: "manual",
-          });
-          if (webhook.status !== 400) {
-            throw new Error(`Unsigned webhook expected HTTP 400; received ${webhook.status}`);
-          }
+          }, 400);
+          const reconcile = await probe("/api/stripe/checkout/reconcile", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId: "cs_test_security_probe" }),
+          }, 401);
+          const coreOpsCron = await probe("/api/cron/core-ops", { method: "GET" }, 401);
+          const upload = await probe("/api/data/upload", { method: "POST" }, 401);
+          const report = await probe("/api/reports/00000000-0000-4000-8000-000000000000", { method: "GET" }, 401);
           console.log(JSON.stringify({
             checkout_unauthenticated: checkout.status,
             webhook_unsigned: webhook.status,
+            reconciliation_unauthenticated: reconcile.status,
+            core_ops_cron_unauthenticated: coreOpsCron.status,
+            csv_upload_unauthenticated: upload.status,
+            private_report_unauthenticated: report.status,
             result: "PASS"
           }, null, 2));
+          await import("node:fs").then(({ appendFileSync }) => appendFileSync(process.env.GITHUB_OUTPUT, "result=PASS\n"));
           NODE
 
       - name: Generate machine-readable certification report
@@ -93,7 +119,8 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url || '' }}
+          PREVIEW_RESULT: ${{ steps.preview.outputs.result }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -115,7 +142,7 @@ jobs:
               production_build_and_type_validation: outcome(process.env.BUILD_OUTCOME),
               dependency_security_audit: outcome(process.env.AUDIT_OUTCOME),
               preview_unauthenticated_checkout_and_webhook: process.env.PREVIEW_INPUT
-                ? outcome(process.env.PREVIEW_OUTCOME) : "NOT_RUN"
+                ? (process.env.PREVIEW_RESULT || outcome(process.env.PREVIEW_OUTCOME)) : "NOT_RUN"
             },
             explicitly_not_certified_by_this_workflow: [
               "Live Stripe-to-isolated-Supabase paid subscription lifecycle",
@@ -155,7 +182,8 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
-          PREVIEW_INPUT: ${{ inputs.preview_url }}
+          PREVIEW_RESULT: ${{ steps.preview.outputs.result }}
+          PREVIEW_INPUT: ${{ inputs.preview_url || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/checkout-reconciliation-mainline-2026-12-22' && 'https://iposhells-site-git-fix-checkout-614bd8-richs-projects-bbfddc43.vercel.app') || '' }}
         run: |
           test "$UNIT_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"

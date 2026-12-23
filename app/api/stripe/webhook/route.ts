@@ -186,16 +186,21 @@ export async function POST(request: Request) {
         actionable?: boolean;
         fraud_type?: string;
         created?: number;
+        customer?: string | { id: string } | null;
       };
       const chargeId = event.type === "charge.refunded"
         ? riskObject.id || null
         : stripeObjectId(riskObject.charge);
-      let customerId: string | null = null;
+      let customerId: string | null = stripeObjectId(riskObject.customer);
       let invoiceId: string | null = null;
       let subscriptionId: string | null = null;
       let riskUserId: string | null = null;
 
-      if (chargeId) {
+      // charge.refunded includes the customer on its signed event object. Prefer
+      // that verified payload to avoid an unnecessary Charges API read, which
+      // restricted production keys may not be allowed to perform. Disputes and
+      // other risk events can still fall back to retrieving the related charge.
+      if (!customerId && chargeId) {
         const charge = await stripe.charges.retrieve(chargeId);
         customerId = stripeObjectId(charge.customer);
       }
