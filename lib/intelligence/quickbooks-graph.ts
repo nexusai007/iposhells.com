@@ -1,0 +1,220 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { QuickBooksAuditRecord } from "../integrations/quickbooks/analytics.ts";
+
+type GraphEntityRow = {
+  user_id: string;
+  entity_type: string;
+  provider: string;
+  external_key: string;
+  canonical_key: string;
+  display_label: string;
+  lifecycle_status: "active" | "inactive" | "superseded" | "unknown";
+  source_version_id: string | null;
+  observed_at: string;
+  attributes: Record<string, unknown>;
+};
+type GraphObservationRow = {
+  entity_key: string;
+  source_version_id: string;
+  observation_type: string;
+  lifecycle_status: "active" | "inactive" | "superseded" | "unknown";
+  observed_at: string;
+  attributes: Record<string, unknown>;
+};
+type GraphRelationshipRow = {
+  from_key: string;
+  to_key: string;
+  source_version_id: string;
+  relationship_type: string;
+  valid_from: string;
+  observed_at: string;
+  confidence: number;
+  evidence: Record<string, unknown>;
+};
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+function chunks<T>(values: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < values.length; i += size) result.push(values.slice(i, i + size));
+  return result;
+}
+
+/**
+ * Build a conservative graph from normalized QuickBooks Bills only.
+ * A vendor_ref is represented as a vendor_reference node, never a verified
+ * vendor master. Purchase entities are not interpreted as purchase orders.
+ */
+export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooksAuditRecord[]) {
+  const entities = new Map<string, GraphEntityRow>();
+  const observations: GraphObservationRow[] = [];
+  const relationships: GraphRelationshipRow[] = [];
+
+  for (const record of records.filter((item) => item.entity_type === "Bill")) {
+    if (!record.source_version_id || !record.source_version_created_at) {
+      throw new Error("QuickBooks Bill graph ingestion requires an immutable source version and its observation timestamp.");
+    }
+    const data = record.normalized_data;
+    const documentNumber = str(data.document_number);
+    const transactionDate = str(data.transaction_date);
+    const dueDate = str(data.due_date);
+    const vendorRef = str(data.vendor_ref);
+    const currency = str(data.currency).toUpperCase();
+    const observedAt = record.source_version_created_at;
+    const billKey = `bill:${record.source_record_id}`;
+    const billEntityKey = `bill|${billKey}`;
+    const billAttributes = {
+      document_number: documentNumber || null,
+      transaction_date: transactionDate || null,
+      due_date: dueDate || null,
+      total_amount: data.total_amount ?? null,
+      currency: currency || null,
+      outstanding_balance: data.balance ?? null,
+      vendor_reference: vendorRef || null,
+      source_fingerprint: record.source_fingerprint,
+    };
+
+    entities.set(billEntityKey, {
+      user_id: userId,
+      entity_type: "bill",
+      provider: "quickbooks",
+      external_key: record.source_record_id,
+      canonical_key: billKey,
+      display_label: documentNumber ? `Bill ${documentNumber}` : `Bill ${record.source_record_id}`,
+      lifecycle_status: "active",
+      source_version_id: record.source_version_id,
+      observed_at: observedAt,
+      attributes: billAttributes,
+    });
+    observations.push({
+      entity_key: billEntityKey,
+      source_version_id: record.source_version_id,
+      observation_type: "quickbooks_bill_snapshot",
+      lifecycle_status: "active",
+      observed_at: observedAt,
+      attributes: billAttributes,
+    });
+
+    if (!vendorRef) continue;
+    const vendorKey = `vendor-reference:${vendorRef}`;
+    const vendorEntityKey = `vendor_reference|${vendorKey}`;
+    entities.set(vendorEntityKey, {
+      user_id: userId,
+      entity_type: "vendor_reference",
+      provider: "quickbooks",
+      external_key: vendorRef,
+      canonical_key: vendorKey,
+      display_label: `QuickBooks vendor reference ${vendorRef}`,
+      lifecycle_status: "unknown",
+      source_version_id: null,
+      observed_at: observedAt,
+      attributes: { reference_only: true, source_field: "Bill.vendor_ref" },
+    });
+    observations.push({
+      entity_key: vendorEntityKey,
+      source_version_id: record.source_version_id,
+      observation_type: "quickbooks_vendor_reference_observed",
+      lifecycle_status: "unknown",
+      observed_at: observedAt,
+      attributes: { reference_only: true, source_field: "Bill.vendor_ref", vendor_reference: vendorRef },
+    });
+    relationships.push({
+      from_key: billEntityKey,
+      to_key: vendorEntityKey,
+      source_version_id: record.source_version_id,
+      relationship_type: "bill_vendor_reference_observed",
+      valid_from: observedAt,
+      observed_at: observedAt,
+      confidence: 1,
+      evidence: {
+        provider: "quickbooks",
+        entity_type: "Bill",
+        source_record_id: record.source_record_id,
+        source_fingerprint: record.source_fingerprint,
+        document_number: documentNumber || null,
+        vendor_reference: vendorRef,
+        transaction_date: transactionDate || null,
+        due_date: dueDate || null,
+        total_amount: data.total_amount ?? null,
+        currency: currency || null,
+        outstanding_balance: data.balance ?? null,
+      },
+    });
+  }
+
+  return {
+    entities: [...entities.values()],
+    observations,
+    relationships,
+  };
+}
+
+export async function persistQuickBooksBillGraph(
+  admin: SupabaseClient,
+  userId: string,
+  records: QuickBooksAuditRecord[],
+) {
+  const rows = buildQuickBooksBillGraphRows(userId, records);
+  if (!rows.entities.length) return { entitiesUpserted: 0, observationsRecorded: 0, relationshipsRecorded: 0 };
+
+  const entityIds = new Map<string, string>();
+  for (const batch of chunks(rows.entities, 500)) {
+    const { data, error } = await admin.from("operational_entities")
+      .upsert(batch, { onConflict: "user_id,provider,entity_type,canonical_key" })
+      .select("id,entity_type,canonical_key");
+    if (error || !data) throw new Error("Unable to persist QuickBooks operational graph entities.");
+    for (const entity of data) entityIds.set(`${entity.entity_type}|${entity.canonical_key}`, entity.id);
+  }
+
+  const observationRows = rows.observations.map((observation) => {
+    const entityId = entityIds.get(observation.entity_key);
+    if (!entityId) throw new Error("Operational graph observation references an entity that was not persisted.");
+    return {
+      user_id: userId,
+      entity_id: entityId,
+      source_version_id: observation.source_version_id,
+      observation_type: observation.observation_type,
+      lifecycle_status: observation.lifecycle_status,
+      observed_at: observation.observed_at,
+      attributes: observation.attributes,
+    };
+  });
+  for (const batch of chunks(observationRows, 500)) {
+    const { error } = await admin.from("operational_entity_observations").upsert(batch, {
+      onConflict: "user_id,entity_id,source_version_id",
+      ignoreDuplicates: true,
+    });
+    if (error) throw new Error("Unable to persist immutable QuickBooks entity observations.");
+  }
+
+  const relationshipRows = rows.relationships.map((relationship) => {
+    const fromId = entityIds.get(relationship.from_key);
+    const toId = entityIds.get(relationship.to_key);
+    if (!fromId || !toId) throw new Error("Operational graph relationship references an entity that was not persisted.");
+    return {
+      user_id: userId,
+      from_entity_id: fromId,
+      to_entity_id: toId,
+      relationship_type: relationship.relationship_type,
+      source_version_id: relationship.source_version_id,
+      valid_from: relationship.valid_from,
+      observed_at: relationship.observed_at,
+      confidence: relationship.confidence,
+      evidence: relationship.evidence,
+    };
+  });
+  for (const batch of chunks(relationshipRows, 500)) {
+    const { error } = await admin.from("operational_relationships").upsert(batch, {
+      onConflict: "user_id,from_entity_id,to_entity_id,relationship_type,valid_from",
+      ignoreDuplicates: true,
+    });
+    if (error) throw new Error("Unable to persist versioned QuickBooks operational relationships.");
+  }
+
+  return {
+    entitiesUpserted: rows.entities.length,
+    observationsRecorded: rows.observations.length,
+    relationshipsRecorded: rows.relationships.length,
+  };
+}
