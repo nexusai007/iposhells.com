@@ -10,29 +10,39 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
 
   useEffect(() => {
     setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setBusy(true); setMessage("");
+    e.preventDefault(); setBusy(true); setMessage(""); setConfirmationPending(false);
     try {
       const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email, password, options: { emailRedirectTo: callback }
       });
       if (error) throw error;
-      // Supabase returns a session immediately when email confirmation is disabled.
-      // Continue straight to the requested destination instead of leaving the customer
-      // on a misleading "check your email" message with an already-authenticated session.
-      if (data.session) {
-        window.location.href = next;
-        return;
-      }
-      setMessage("Check your email to confirm your account. You will then continue to secure checkout to pay for your selected plan.");
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Unable to create account.");
+      if (data.session) { window.location.href = next; return; }
+      setConfirmationPending(true);
+      setMessage("If this address is eligible for registration, a confirmation email has been sent. Check your inbox and spam folder.");
+    } catch {
+      setMessage("We couldn't complete registration. Check the details and try again.");
+    } finally { setBusy(false); }
+  }
+
+  async function resend() {
+    setBusy(true); setMessage("");
+    try {
+      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+      const { error } = await createSupabaseBrowserClient().auth.resend({
+        type: "signup", email, options: { emailRedirectTo: callback }
+      });
+      if (error) throw error;
+      setMessage("If this address has an unconfirmed account, a fresh confirmation email has been requested. Check your inbox and spam folder.");
+    } catch {
+      setMessage("We couldn't request another confirmation email just now. Wait a moment and try again.");
     } finally { setBusy(false); }
   }
 
@@ -46,6 +56,7 @@ export default function SignupPage() {
       <button className="button button-primary" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
     </form>
     {message && <p role="status" className="auth-message">{message}</p>}
+    {confirmationPending && <button type="button" className="button button-secondary" disabled={busy} onClick={resend}>{busy ? "Requesting…" : "Resend confirmation email"}</button>}
     <p>Already registered? <a href={`/auth/login?next=${encodeURIComponent(next)}`}>Sign in</a></p>
   </section></main>;
 }
