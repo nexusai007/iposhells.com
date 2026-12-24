@@ -21,8 +21,8 @@ export default function LoginPage() {
       const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({ email, password });
       if (error) throw error;
       window.location.href = next;
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Unable to sign in.");
+    } catch {
+      setMessage("We couldn't sign you in with those details. Check your email and password, or use Forgot password to reset it.");
     } finally { setBusy(false); }
   }
 
@@ -32,6 +32,7 @@ export default function LoginPage() {
     <form onSubmit={submit}>
       <label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <p><a href={`/auth/forgot-password?next=${encodeURIComponent(next)}`}>Forgot password?</a></p>
       <button className="button button-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
     {message && <p role="alert" className="auth-message">{message}</p>}
