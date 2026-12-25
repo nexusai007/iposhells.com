@@ -10,7 +10,8 @@ type Finding = { id: string; severity: string; title: string; description: strin
 type Report = { id: string; created_at: string; metadata: Record<string, unknown> };
 type Asset = { id: string; original_filename: string; status: string; created_at: string; size_bytes: number };
 type Ticket = { id: string; severity: string; title: string; description: string; queue: string; status: string; sla_due_at: string; sla_breached_at: string | null };
-type QB = { configuration: { configured: boolean; environment: string; missing: string[] }; connection: { id: string; display_name: string | null; status: string; last_synced_at: string | null; last_error: string | null } | null };\ntype Improvement = { objectives: Array<{ id: string; title: string; description: string | null; metric_key: string | null; target_value: number | null; unit: string | null; priority: number; status: string }>; interventions: Array<{ id: string; intervention_type: string; status: string; planned_action: string; actual_action: string | null; approval_required: boolean; approved_at: string | null; implemented_at: string | null; verified_at: string | null }>; measurements: Array<{ id: string; measurement_type: string; metric_key: string; period_start: string; period_end: string; numeric_value: number; unit: string; currency: string | null; sample_size: number | null; outcome_state: string; method: string; measured_at: string }>; verifiedFinancialEvidence: Array<{ id: string; evidence_kind: string; amount_minor_units: number; currency: string; period_start: string; period_end: string; confidence: number | null }>; verifiedTotalsMinorUnits: Record<string, number> };
+type QB = { configuration: { configured: boolean; environment: string; missing: string[] }; connection: { id: string; display_name: string | null; status: string; last_synced_at: string | null; last_error: string | null } | null };
+type Improvement = { objectives: Array<{ id: string; title: string; description: string | null; metric_key: string | null; target_value: number | null; unit: string | null; priority: number; status: string }>; interventions: Array<{ id: string; intervention_type: string; status: string; planned_action: string; actual_action: string | null; approval_required: boolean; approved_at: string | null; implemented_at: string | null; verified_at: string | null }>; measurements: Array<{ id: string; measurement_type: string; metric_key: string; period_start: string; period_end: string; numeric_value: number; unit: string; currency: string | null; sample_size: number | null; outcome_state: string; method: string; measured_at: string }>; verifiedFinancialEvidence: Array<{ id: string; evidence_kind: string; amount_minor_units: number; currency: string; period_start: string; period_end: string; confidence: number | null }>; verifiedTotalsMinorUnits: Record<string, number> };
 
 const date = (value: string) => new Date(value).toLocaleString();
 const label = (value: string) => value.replaceAll("_", " ").replaceAll("-", " ");
@@ -23,7 +24,8 @@ export default function WorkspacePage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [qb, setQb] = useState<QB | null>(null);\n  const [improvement, setImprovement] = useState<Improvement | null>(null);
+  const [qb, setQb] = useState<QB | null>(null);
+  const [improvement, setImprovement] = useState<Improvement | null>(null);
   const [busy, setBusy] = useState(false);
   const [ticketBusy, setTicketBusy] = useState("");
   const [notice, setNotice] = useState("");
@@ -47,9 +49,10 @@ export default function WorkspacePage() {
     setRuns((runRows.data || []) as Run[]);
     setReports((reportRows.data || []) as Report[]);
     setAssets((assetRows.data || []) as Asset[]);
-    const [opsResponse, qbResponse] = await Promise.all([
-      sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("ticket-triage-routing") ? fetch("/api/workspace/operations") : Promise.resolve(null),
-      sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("multi-system-sync") ? fetch("/api/integrations/quickbooks/status") : Promise.resolve(null)
+    const [opsResponse, qbResponse, improvementResponse] = await Promise.all([
+      sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("ticket-triage-routing") ? fetch("/api/workspace/operations", { cache: "no-store" }) : Promise.resolve(null),
+      sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("multi-system-sync") ? fetch("/api/integrations/quickbooks/status", { cache: "no-store" }) : Promise.resolve(null),
+      sub.data?.status === "active" ? fetch("/api/workspace/improvement", { cache: "no-store" }) : Promise.resolve(null)
     ]);
     if (opsResponse) {
       const ops = await opsResponse.json();
@@ -61,6 +64,11 @@ export default function WorkspacePage() {
       if (!qbResponse.ok) throw new Error(data.error || "Connector status could not be loaded.");
       setQb(data as QB);
     } else setQb(null);
+    if (improvementResponse) {
+      const data = await improvementResponse.json();
+      if (!improvementResponse.ok) throw new Error(data.error || "Improvement outcomes could not be loaded.");
+      setImprovement(data as Improvement);
+    } else setImprovement(null);
     const latest = (runRows.data || []).find((r) => r.status === "completed");
     if (latest) {
       const result = await db.from("audit_findings").select("id,severity,title,description,category,audit_run_id")
