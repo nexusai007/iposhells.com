@@ -47,12 +47,14 @@ export default function WorkspacePage() {
     setReports((reportRows.data || []) as Report[]);
     setAssets((assetRows.data || []) as Asset[]);
     const [opsResponse, qbResponse] = await Promise.all([
-      fetch("/api/workspace/operations"),
+      sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("ticket-triage-routing") ? fetch("/api/workspace/operations") : Promise.resolve(null),
       sub.data?.status === "active" && (sub.data.workflow_ids || []).includes("multi-system-sync") ? fetch("/api/integrations/quickbooks/status") : Promise.resolve(null)
     ]);
-    const ops = await opsResponse.json();
-    if (!opsResponse.ok) throw new Error(ops.error || "Action centre could not be loaded.");
-    setTickets((ops.tickets || []) as Ticket[]);
+    if (opsResponse) {
+      const ops = await opsResponse.json();
+      if (!opsResponse.ok) throw new Error(ops.error || "Action centre could not be loaded.");
+      setTickets((ops.tickets || []) as Ticket[]);
+    } else setTickets([]);
     if (qbResponse) {
       const data = await qbResponse.json();
       if (!qbResponse.ok) throw new Error(data.error || "Connector status could not be loaded.");
@@ -125,7 +127,7 @@ export default function WorkspacePage() {
       {findings.length ? <ul className="workspace-findings">{findings.map((f) => <li key={f.id}><span>{label(f.severity).toUpperCase()}</span><strong>{f.title}</strong><small>{label(f.category)}</small><p>{f.description}</p></li>)}</ul> : <p>No findings are available yet. Import a source file or connect a verified system to begin.</p>}
     </section>
     <section className="workspace-panel"><p className="eyebrow">02 · FIX</p><h2>Action centre</h2><p>Move findings into accountable work. Status changes are recorded through the existing workspace operations API.</p>
-      {tickets.length ? <ul className="workspace-list">{tickets.map((t) => <li key={t.id}><div><strong>{t.severity.toUpperCase()} · {t.title}</strong><small>{label(t.queue)} · {label(t.status)} · due {date(t.sla_due_at)}{t.sla_breached_at ? " · SLA BREACHED" : ""}</small><p>{t.description}</p></div><div>{t.status === "open" && <button className="button button-secondary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "acknowledged")}>Acknowledge</button>}{["open", "acknowledged"].includes(t.status) && <button className="button button-secondary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "in_progress")}>Start work</button>}{["acknowledged", "in_progress"].includes(t.status) && <button className="button button-primary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "resolved")}>Resolve</button>}</div></li>)}</ul> : <p>No actions are open. New actionable findings will appear here when generated.</p>}
+      {!(plan.workflow_ids || []).includes("ticket-triage-routing") ? <p>Action-centre workflows are not included in this subscription.</p> : tickets.length ? <ul className="workspace-list">{tickets.map((t) => <li key={t.id}><div><strong>{t.severity.toUpperCase()} · {t.title}</strong><small>{label(t.queue)} · {label(t.status)} · due {date(t.sla_due_at)}{t.sla_breached_at ? " · SLA BREACHED" : ""}</small><p>{t.description}</p></div><div>{t.status === "open" && <button className="button button-secondary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "acknowledged")}>Acknowledge</button>}{["open", "acknowledged"].includes(t.status) && <button className="button button-secondary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "in_progress")}>Start work</button>}{["acknowledged", "in_progress"].includes(t.status) && <button className="button button-primary" disabled={ticketBusy === t.id} onClick={() => moveTicket(t.id, "resolved")}>Resolve</button>}</div></li>)}</ul> : <p>No actions are open. New actionable findings will appear here when generated.</p>}
     </section>
     <section className="workspace-panel"><p className="eyebrow">03 · PROVE</p><h2>Evidence, sources & reports</h2><p>Source files and private reports currently available to this workspace.</p>
       <h3>Recent source files</h3>{assets.length ? <ul className="workspace-list">{assets.map((a) => <li key={a.id}><div><strong>{a.original_filename}</strong><small>{label(a.status)} · {date(a.created_at)} · {(a.size_bytes / 1024).toFixed(1)} KB</small></div><a className="button button-secondary" href={"/api/data/normalize?assetId=" + encodeURIComponent(a.id)}>Normalized copy</a></li>)}</ul> : <p>No source files yet.</p>}
