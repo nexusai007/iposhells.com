@@ -33,18 +33,13 @@ export async function GET() {
       throw new Error("Improvement records could not be loaded.");
     }
 
-    const verifiedByCurrency = (evidence.data || []).reduce((acc, row) => {
-      const key = row.currency;
-      acc[key] = (acc[key] || 0) + Number(row.amount_minor_units || 0);
-      return acc;
-    }, {} as Record<string, number>);
+
 
     return NextResponse.json({
       objectives: objectives.data || [],
       interventions: interventions.data || [],
       measurements: measurements.data || [],
       verifiedFinancialEvidence: evidence.data || [],
-      verifiedTotalsMinorUnits: verifiedByCurrency,
       generatedAt: new Date().toISOString()
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
