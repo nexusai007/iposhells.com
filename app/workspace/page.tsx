@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Subscription = { status: string; plan_name: string | null; billing_interval: string; workflow_ids: string[] };
@@ -73,7 +74,7 @@ export default function WorkspacePage() {
     refresh().catch((e) => setError(e instanceof Error ? e.message : "Workspace unavailable.")).finally(() => setLoading(false));
   }, [refresh]);
 
-  async function upload(event: React.FormEvent<HTMLFormElement>) {
+  async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     const form = event.currentTarget;
     const file = (form.elements.namedItem("file") as HTMLInputElement).files?.[0];
@@ -136,6 +137,6 @@ export default function WorkspacePage() {
     </section>
     <section className="workspace-panel"><p className="eyebrow">04 · IMPROVE</p><h2>Continuous improvement</h2><p>RunAudit will track baseline, intervention, follow-up, recurrence and side effects. Only measured outcomes with supporting evidence will be presented as realized improvements.</p><p><strong>Current state:</strong> improvement outcome tracking is not yet certified for this workspace. No savings or business impact is claimed.</p></section>
     <section className="workspace-panel"><p className="eyebrow">CONNECTED SYSTEMS</p><h2>QuickBooks Online</h2>{qb?.connection ? <><p>{qb.connection.display_name || "QuickBooks company"} · {label(qb.connection.status)} · {qb.configuration.environment}</p>{qb.connection.last_synced_at && <p>Last successful sync: {date(qb.connection.last_synced_at)}</p>}{qb.connection.last_error && <p className="auth-message">{qb.connection.last_error}</p>}</> : <p>No QuickBooks company is connected.</p>}{qb?.configuration.configured ? <form action="/api/integrations/quickbooks/connect" method="post"><button className="button button-primary">Connect QuickBooks Sandbox</button></form> : <><p>Connection is unavailable until all provider settings are configured and verified.</p><small>Missing settings: {qb?.configuration.missing.join(", ") || "Not enabled for this subscription or not yet checked."}</small></>}<p className="workspace-disclaimer">A credential check or OAuth callback alone does not certify synchronization. Initial sync, signed webhooks, replay safety and scheduled refresh must pass first.</p></section>
-    <section className="workspace-panel"><p className="eyebrow">DATA INTAKE · CSV FALLBACK</p><h2>Bring your business data</h2><p>CSV remains a supported source path. Files are screened and stored in your private workspace; originals are not overwritten.</p><form className="workspace-upload" onSubmit={upload}><label>Choose a CSV file<input type="file" name="file" accept=".csv,text/csv" required/></label><button className="button button-primary" disabled={busy}>{busy ? "Processing source…" : "Upload and screen CSV"}</button><small>CSV only · 10 MB maximum · 50,000 rows · 250 columns</small></form><p className="workspace-disclaimer">This is deterministic data screening, not a full audit, assurance engagement, compliance certification, or verified savings calculation.</p></section>
+    {(plan.workflow_ids || []).includes("csv-data-screening") ? <section className="workspace-panel"><p className="eyebrow">DATA INTAKE · CSV FALLBACK</p><h2>Bring your business data</h2><p>CSV remains a supported source path. Files are screened and stored in your private workspace; originals are not overwritten.</p><form className="workspace-upload" onSubmit={upload}><label>Choose a CSV file<input type="file" name="file" accept=".csv,text/csv" required/></label><button className="button button-primary" disabled={busy}>{busy ? "Processing source…" : "Upload and screen CSV"}</button><small>CSV only · 10 MB maximum · 50,000 rows · 250 columns</small></form><p className="workspace-disclaimer">This is deterministic data screening, not a full audit, assurance engagement, compliance certification, or verified savings calculation.</p></section>
   </main>;
 }
