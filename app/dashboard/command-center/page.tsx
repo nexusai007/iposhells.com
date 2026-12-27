@@ -9,7 +9,7 @@ type Ticket={id:string;severity:string;title:string;status:string;queue:string;s
 type Subscription={status:string;plan_name:string|null;workflow_ids:string[]};
 type Optimization={status:string;cadence_days:number;last_run_at:string|null;next_run_at:string|null;last_error:string|null};
 const fmt=(v:string|null)=>v?new Date(v).toLocaleString():"Not recorded";
-const money=(minor:string|number,currency:string)=>{try{const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits;return new Intl.NumberFormat("en",{style:"currency",currency}).format(Number(minor)/Math.pow(10,digits));}catch{return String(minor)+" "+currency;}};
+const money=(minor:string|number,currency:string)=>{try{const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits ?? 2;return new Intl.NumberFormat("en",{style:"currency",currency}).format(Number(minor)/Math.pow(10,digits));}catch{return String(minor)+" "+currency;}};
 const card:React.CSSProperties={background:"#fff",border:"1px solid #e3e9f0",borderRadius:18,padding:22,boxShadow:"0 8px 28px rgba(16,26,36,.045)"};
 const quiet:React.CSSProperties={color:"#68778a",fontSize:13};
 const eyebrow:React.CSSProperties={color:"#a77d28",fontSize:11,fontWeight:800,letterSpacing:".15em",textTransform:"uppercase"};
