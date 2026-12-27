@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     if (scheduleError) {
       await admin.from("automation_events").insert({
         user_id: user.id, event_type: "optimization.schedule_failed",
-        payload: { audit_run_id: audit.auditRunId, message: "Initial screening completed; scheduled optimization needs repair." }
+        payload: { audit_run_id: auditResult.auditRunId, message: "Initial screening completed; scheduled optimization needs repair." }
       });
     }
 
