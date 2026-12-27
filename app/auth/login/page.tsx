@@ -35,6 +35,7 @@ export default function LoginPage() {
       <button className="button button-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
     {message && <p role="alert" className="auth-message">{message}</p>}
+    <p><a href="/auth/forgot-password">Forgot your password?</a></p>
     <p>New to Run Audit? <a href={`/auth/signup?next=${encodeURIComponent(next)}`}>Create an account</a></p>
   </section></main>;
 }
