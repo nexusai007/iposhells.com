@@ -159,7 +159,7 @@ export default function DashboardPage() {
     <main className="tool-page workspace-page">
       <header className="tool-header">
         <a className="brand" href="/"><img src="/run-logo.jpg" alt="Run Audit" width="44" height="44" /><span>Run Audit</span></a>
-        <nav><a href="/account">Account</a><a href="/pricing">Packages</a><button onClick={signout}>Sign out</button></nav>
+        <nav><a href="/dashboard/command-center">Command Centre</a><a href="/account">Account</a><a href="/pricing">Packages</a><button onClick={signout}>Sign out</button></nav>
       </header>
 
       <section className="tool-intro">
