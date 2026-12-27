@@ -32,7 +32,7 @@ export async function GET() {
     const results = [entities, relationships, objectives, events, interventions, ledger, measurements, readiness];
     if (results.some((result) => result.error)) {
       console.error("runaudit.workspace.intelligence_read_failed");
-      return NextResponse.json({ error: "Operational intelligence records are not yet available. Verify the TEST schema and workspace permissions." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ error: "Some operational intelligence records are temporarily unavailable. Please try again or contact support." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
 
     return NextResponse.json({
