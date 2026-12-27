@@ -1,14 +1,20 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { safeNext } from "@/lib/auth/safe-next";
 
 export default function ForgotPasswordPage() {
+  const [next, setNext] = useState("/dashboard/command-center");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -16,7 +22,7 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
-      const redirectTo = `${window.location.origin}/auth/reset-password`;
+      const redirectTo = `${window.location.origin}/auth/reset-password?next=${encodeURIComponent(next)}`;
       const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, { redirectTo });
       if (resetError) throw resetError;
       setMessage("If an account exists for that email, a password-reset link has been sent. Check your inbox and spam folder.");
@@ -40,7 +46,7 @@ export default function ForgotPasswordPage() {
         </form>
         {message && <p role="status" className="auth-message">{message}</p>}
         {error && <p role="alert" className="auth-message">{error}</p>}
-        <p><Link href="/auth/login">Back to sign in</Link></p>
+        <p><Link href={`/auth/login?next=${encodeURIComponent(next)}`}>Back to sign in</Link></p>
       </section>
     </main>
   );
