@@ -69,7 +69,7 @@ export default function ResetPasswordPage() {
         {!ready ? <p>Verifying your secure reset link…</p> : message ? <p role="status" className="auth-message">{message}</p> : !error || !error.startsWith("This password-reset") && !error.startsWith("Open the secure") ? (
           <form onSubmit={submit}>
             <label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
-            <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}/></label>
+            <label>Confirm new password<input type="password" required minLength={10} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}/></label>
             <button className="button button-primary" disabled={busy}>{busy ? "Updating…" : "Update password"}</button>
           </form>
         ) : null}
