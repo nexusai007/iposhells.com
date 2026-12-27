@@ -3,9 +3,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { safeNext } from "@/lib/auth/safe-next";
 
 export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
+  const [next, setNext] = useState("/dashboard/command-center");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -16,7 +18,9 @@ export default function ResetPasswordPage() {
     let active = true;
     async function establishRecoverySession() {
       const supabase = createSupabaseBrowserClient();
-      const code = new URLSearchParams(window.location.search).get("code");
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      if (active) setNext(safeNext(params.get("next")));
       if (code) {
         const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeError && active) setError("This password-reset link is invalid or has expired. Request a new one.");
@@ -34,8 +38,8 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
     setMessage("");
-    if (password.length < 8) {
-      setError("Use a password with at least 8 characters.");
+    if (password.length < 10) {
+      setError("Use a password with at least 10 characters.");
       return;
     }
     if (password !== confirmPassword) {
@@ -64,14 +68,14 @@ export default function ResetPasswordPage() {
         <h1>Choose a new password</h1>
         {!ready ? <p>Verifying your secure reset link…</p> : message ? <p role="status" className="auth-message">{message}</p> : !error || !error.startsWith("This password-reset") && !error.startsWith("Open the secure") ? (
           <form onSubmit={submit}>
-            <label>New password<input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
+            <label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
             <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}/></label>
             <button className="button button-primary" disabled={busy}>{busy ? "Updating…" : "Update password"}</button>
           </form>
         ) : null}
         {error && <p role="alert" className="auth-message">{error}</p>}
-        <p><Link href="/auth/forgot-password">Request another reset link</Link></p>
-        <p><Link href="/auth/login">Back to sign in</Link></p>
+        <p><Link href={`/auth/forgot-password?next=${encodeURIComponent(next)}`}>Request another reset link</Link></p>
+        <p><Link href={`/auth/login?next=${encodeURIComponent(next)}`}>Back to sign in</Link></p>
       </section>
     </main>
   );
