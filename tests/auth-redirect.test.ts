@@ -8,9 +8,9 @@ test("safeNext accepts same-origin relative destinations", () => {
 });
 
 test("safeNext rejects external, protocol-relative and backslash redirects", () => {
-  assert.equal(safeNext("https://evil.example"), "/account");
-  assert.equal(safeNext("//evil.example/path"), "/account");
-  assert.equal(safeNext("/\\\\evil.example/path"), "/account");
-  assert.equal(safeNext("/\\evil.example/path"), "/account");
-  assert.equal(safeNext(null), "/account");
+  assert.equal(safeNext("https://evil.example"), "/dashboard/command-center");
+  assert.equal(safeNext("//evil.example/path"), "/dashboard/command-center");
+  assert.equal(safeNext("/\\\\evil.example/path"), "/dashboard/command-center");
+  assert.equal(safeNext("/\\evil.example/path"), "/dashboard/command-center");
+  assert.equal(safeNext(null), "/dashboard/command-center");
 });
