@@ -60,11 +60,19 @@ export default function DashboardPage() {
     setAssets((assetResult.data || []) as Asset[]);
     setOptimization(optimizationResult.data as Optimization | null);
 
-    const operationsResponse = await fetch("/api/workspace/operations");
-    const operationsData = await operationsResponse.json();
-    if (!operationsResponse.ok) throw new Error(operationsData.error || "Operational workflows could not be loaded.");
-    setTickets((operationsData.tickets || []) as OperationalTicket[]);
-    setWorkflowEvents((operationsData.events || []) as WorkflowEvent[]);
+    // Only request Core Ops data when this subscription includes the feature.
+    // A valid Finance-only or Enterprise configuration must not fail because
+    // the customer is not entitled to ticket triage.
+    if (sub.data?.status === "active" && sub.data.workflow_ids?.includes("ticket-triage-routing")) {
+      const operationsResponse = await fetch("/api/workspace/operations");
+      const operationsData = await operationsResponse.json();
+      if (!operationsResponse.ok) throw new Error(operationsData.error || "Operational workflows could not be loaded.");
+      setTickets((operationsData.tickets || []) as OperationalTicket[]);
+      setWorkflowEvents((operationsData.events || []) as WorkflowEvent[]);
+    } else {
+      setTickets([]);
+      setWorkflowEvents([]);
+    }
 
     if (sub.data?.status === "active" && sub.data.workflow_ids?.includes("multi-system-sync")) {
       const integrationResponse = await fetch("/api/integrations/quickbooks/status");
