@@ -32,6 +32,7 @@ export default function LoginPage() {
     <form onSubmit={submit}>
       <label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <p><a href={`/auth/forgot-password?next=${encodeURIComponent(next)}`}>Forgot password?</a></p>
       <button className="button button-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
     {message && <p role="alert" className="auth-message">{message}</p>}
