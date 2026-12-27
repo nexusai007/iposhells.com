@@ -16,6 +16,7 @@ export async function POST(request: Request) {
   let storagePath: string | undefined;
   let assetId: string | undefined;
   let auditCompleted = false;
+  let auditResult: Awaited<ReturnType<typeof executeCsvAudit>> | undefined;
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
     });
     if (storageError) throw new Error("Unable to store the uploaded CSV securely.");
 
-    const audit = await executeCsvAudit({
+    auditResult = await executeCsvAudit({
       admin,
       userId: user.id,
       assetId: asset.id,
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       assetId: asset.id,
-      ...audit,
+      ...auditResult,
       assetFinalizationPending: Boolean(finalizeError),
       optimizationScheduled: !scheduleError,
       nextOptimizationAt: scheduleError ? null : nextOptimizationAt
@@ -107,7 +108,14 @@ export async function POST(request: Request) {
     console.error("Customer CSV upload failed", error instanceof Error ? error.message : "unknown error");
     if (auditCompleted) {
       return NextResponse.json({
-        error: "Your audit report was created, but the source-file status needs reconciliation. Refresh your workspace or contact support."
+        ok: true,
+        ...auditResult,
+        assetId,
+        reportReady: true,
+        assetFinalizationPending: true,
+        optimizationScheduled: false,
+        nextOptimizationAt: null,
+        message: "Your screening report is ready. We are reconciling the source-file status or recurring schedule; refresh your workspace shortly."
       }, { status: 202 });
     }
 
