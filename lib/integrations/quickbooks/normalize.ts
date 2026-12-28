@@ -99,7 +99,6 @@ export function normalizeQuickBooksRecord(
         active: typeof raw.Active === "boolean" ? raw.Active : null,
         is_sub_entity: entity === "Department" ? raw.SubDepartment === true : raw.SubClass === true,
       };
-      if (raw.Active === false) recordStatus = "archived";
     }
   } else if (entity === "Account") {
     const name = stringValue(raw.Name);
