@@ -34,6 +34,19 @@ describe("vendor concentration intelligence", () => {
     assert.equal(result[0].top_vendors[0].active, null);
   });
 
+  it("reports outstanding and overdue balances only when balance and due-date evidence exist", () => {
+    const result = buildVendorConcentration([
+      { entity_type: "Bill", source_record_id: "b1", normalized_data: { vendor_ref: "v1", currency: "CAD", total_amount: 100, balance: 25, due_date: "2026-10-01" } },
+      { entity_type: "Bill", source_record_id: "b2", normalized_data: { vendor_ref: "v2", currency: "CAD", total_amount: 50, balance: 0, due_date: "2026-10-01" } },
+      { entity_type: "Bill", source_record_id: "b3", normalized_data: { vendor_ref: "v3", currency: "CAD", total_amount: 10, balance: null, due_date: "2026-10-01" } },
+    ], "2026-12-01T00:00:00.000Z");
+    assert.equal(result[0].outstanding_balance_minor_units, 2500);
+    assert.equal(result[0].overdue_balance_minor_units, 2500);
+    assert.equal(result[0].bills_with_known_balance, 2);
+    assert.equal(result[0].bills_with_unknown_balance, 1);
+    assert.equal(result[0].top_vendors.find((vendor) => vendor.vendor_reference === "v1")?.overdue_minor_units, 2500);
+  });
+
   it("handles zero-value bills without division errors", () => {
     const result = buildVendorConcentration([
       { entity_type: "Bill", source_record_id: "b1", normalized_data: { vendor_ref: "v1", currency: "JPY", total_amount: 0 } },
