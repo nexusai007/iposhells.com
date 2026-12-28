@@ -30,6 +30,7 @@ export type APSourceRecord = {
     approval_history_available?: boolean;
     payment_status_available?: boolean;
     vendor_master_available?: boolean;
+    vendor_master_source_version_id?: string | null;
   };
 };
 
