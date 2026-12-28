@@ -38,7 +38,7 @@ type StoredTokens = {
   environment: "sandbox" | "production";
 };
 
-const ENTITIES: QuickBooksEntity[] = ["Account", "Invoice", "Bill", "Purchase"];
+const ENTITIES: QuickBooksEntity[] = ["Account", "Invoice", "Bill", "Purchase", "Vendor"];
 const PAGE_SIZE = 200;
 
 function parseStoredTokens(value: string): StoredTokens {
@@ -240,7 +240,7 @@ async function fetchChangedEntities(realmId: string, accessToken: string, lastSy
   const envelopes = body.CDCResponse;
   if (!Array.isArray(envelopes)) throw new Error("QuickBooks returned an invalid change-capture response.");
   const changed: Record<QuickBooksEntity, Record<string, unknown>[]> = {
-    Account: [], Invoice: [], Bill: [], Purchase: [],
+    Account: [], Invoice: [], Bill: [], Purchase: [], Vendor: [],
   };
   let totalChanges = 0;
   for (const envelopeValue of envelopes) {
