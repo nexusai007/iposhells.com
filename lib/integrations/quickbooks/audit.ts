@@ -3,11 +3,16 @@ import { buildQuickBooksFindings, type QuickBooksAuditRecord, type QuickBooksFin
 import { analyzeAccountsPayable } from "../../finance/ap/analyze.ts";
 import { mapQuickBooksBillsToAP } from "../../finance/ap/quickbooks-adapter.ts";
 import { persistQuickBooksBillGraph } from "../../intelligence/quickbooks-graph.ts";
-import { buildAccountConcentration } from "../../intelligence/account-concentration.ts";
+import { buildAccountConcentration, buildAccountConcentrationReviewCandidates } from "../../intelligence/account-concentration.ts";
 import { generateExecutivePdf } from "../../reports/pdf.ts";
 
 const PAGE_SIZE = 1000;
 const MAX_ANALYSIS_RECORDS = 100000;
+
+function formatMinorUnits(value: number, currency: string): string {
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return new Intl.NumberFormat("en", { style: "currency", currency }).format(value / (10 ** digits));
+}
 
 export async function loadQuickBooksAuditRecords(
   admin: SupabaseClient,
@@ -71,6 +76,40 @@ export async function executeQuickBooksAuditAndReport(args: {
   const asOfDate = new Date().toISOString();
   const graphStats = await persistQuickBooksBillGraph(admin, userId, typedRecords);
   const accountConcentration = buildAccountConcentration(typedRecords);
+  const accountReviewCandidates = buildAccountConcentrationReviewCandidates(accountConcentration);
+  const accountReviewFindings: QuickBooksFinding[] = accountReviewCandidates.map((candidate) => {
+    const sourceRefs = candidate.source_refs.map((source) => {
+      const record = typedRecords.find((item) => item.connection_id === source.connection_id && item.entity_type === "Bill" && item.source_record_id === source.source_record_id);
+      if (!record?.source_version_id) throw new Error("Expense category review candidate is missing immutable Bill source-version provenance.");
+      return {
+        provider: "quickbooks", connection_id: record.connection_id, sync_run_id: record.sync_run_id,
+        entity_type: record.entity_type, source_record_row_id: record.id, source_record_id: record.source_record_id,
+        source_version_id: record.source_version_id, source_fingerprint: record.source_fingerprint,
+        line_ids: source.line_ids,
+      };
+    });
+    return {
+      severity: "medium", category: "expense_category_concentration_review",
+      title: "High-concentration expense category merits optimization review",
+      description: candidate.account_name + " represents " + candidate.share_percent + "% of categorized QuickBooks Bill-line spend for " + candidate.company_label + " (" + formatMinorUnits(candidate.amount_minor_units, candidate.currency) + " across " + candidate.bill_count + " bills). This is a quantified review candidate, not a finding of waste or a savings estimate.",
+      evidence: {
+        method: "Account-based Bill-line spend concentration threshold v1 (at least 35% and at least 3 bills)",
+        calculation: formatMinorUnits(candidate.amount_minor_units, candidate.currency) + " / categorized Bill-line spend in " + candidate.currency + " = " + candidate.share_percent + "%",
+        amount_minor_units: candidate.amount_minor_units, currency: candidate.currency,
+        share_percent: candidate.share_percent, bill_count: candidate.bill_count,
+        ruleset_version: "qbo-expense-category-review-v1", confidence: "medium", source_refs: sourceRefs,
+        assumptions: [
+          "Concentration is a prioritization signal, not proof of waste, overspend, or poor value.",
+          "No savings amount is estimated; any opportunity must be validated against contract terms, usage, service levels and an approved baseline.",
+        ],
+      },
+      recommendation: {
+        priority: "medium", title: "Validate high-concentration expense category",
+        description: "Review supplier contracts, utilization, unit pricing, duplicate tools and purchasing controls for this category. Compare against an approved budget and service requirements, assign an owner, and quantify any opportunity only after the baseline and proposed change are verified.",
+        expected_outcome: "Identify evidence-backed procurement or usage improvements without assuming savings or degrading required service.",
+      },
+    };
+  });
   const apRecords = mapQuickBooksBillsToAP(typedRecords);
   const apAnalysis = analyzeAccountsPayable(apRecords, { asOfDate });
   const apSourceById = new Map(typedRecords.map((record) => [record.source_version_id, record]));
@@ -138,7 +177,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         },
       };
     });
-  const findings = [...buildQuickBooksFindings(typedRecords), ...apControlFindings];
+  const findings = [...buildQuickBooksFindings(typedRecords), ...apControlFindings, ...accountReviewFindings];
   const apEvidenceGapCounts = apAnalysis.evidence_gaps.reduce<Record<string, number>>((counts, gap) => {
     counts[gap.rule_id] = (counts[gap.rule_id] || 0) + 1;
     return counts;
@@ -224,6 +263,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         vendor_master_records_included: typedRecords.some((record) => record.entity_type === "Vendor"),
         unmatched_vendor_references_are_reference_only: true,
       },
+      expense_category_review_candidates: accountReviewFindings.length,
       expense_category_intelligence: accountConcentration.map((group) => ({
         currency: group.currency,
         total_categorized_amount_minor_units: group.total_categorized_amount_minor_units,
