@@ -5,6 +5,7 @@ export type AccountAnalyticsSourceRecord = {
   connection_label?: string;
   sync_run_id?: string;
   source_fingerprint?: string;
+  source_version_id?: string;
   normalized_data: Record<string, unknown>;
 };
 
@@ -17,7 +18,7 @@ export type AccountConcentrationRow = {
   bill_count: number;
   amount_minor_units: number;
   share_percent: number;
-  source_refs: Array<{ connection_id: string; source_record_id: string; source_fingerprint: string | null; sync_run_id: string | null; line_ids: string[] }>;
+  source_refs: Array<{ connection_id: string; source_record_id: string; source_fingerprint: string | null; source_version_id: string | null; sync_run_id: string | null; line_ids: string[] }>;
 };
 
 export type AccountConcentrationSummary = {
@@ -123,6 +124,7 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
             connection_id: connectionId,
             source_record_id: record.source_record_id,
             source_fingerprint: text(record.source_fingerprint) || null,
+            source_version_id: text(record.source_version_id) || null,
             sync_run_id: text(record.sync_run_id) || null,
             line_ids: text(line.line_id) ? [text(line.line_id)] : [],
           });
@@ -162,4 +164,47 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
       })),
     };
   }).sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+export type AccountConcentrationReviewCandidate = {
+  currency: string;
+  account_reference: string;
+  company_label: string;
+  account_name: string;
+  account_type: string | null;
+  bill_count: number;
+  amount_minor_units: number;
+  share_percent: number;
+  source_refs: AccountConcentrationRow["source_refs"];
+};
+
+/**
+ * A high concentration is a review candidate, not proof of waste or a savings estimate.
+ * The default threshold requires at least 35% of categorized bill-line spend and three bills.
+ */
+export function buildAccountConcentrationReviewCandidates(
+  summaries: AccountConcentrationSummary[],
+  minimumSharePercent = 35,
+  minimumBillCount = 3,
+): AccountConcentrationReviewCandidate[] {
+  if (!Number.isFinite(minimumSharePercent) || minimumSharePercent <= 0 || minimumSharePercent > 100) {
+    throw new Error("A valid category review concentration threshold is required.");
+  }
+  if (!Number.isInteger(minimumBillCount) || minimumBillCount < 1) {
+    throw new Error("A positive whole-number bill threshold is required.");
+  }
+  return summaries.flatMap((summary) => summary.top_accounts
+    .filter((account) => account.share_percent >= minimumSharePercent && account.bill_count >= minimumBillCount)
+    .map((account) => ({
+      currency: summary.currency,
+      account_reference: account.account_reference,
+      company_label: account.company_label,
+      account_name: account.account_name,
+      account_type: account.account_type,
+      bill_count: account.bill_count,
+      amount_minor_units: account.amount_minor_units,
+      share_percent: account.share_percent,
+      source_refs: account.source_refs,
+    })))
+    .sort((a, b) => b.share_percent - a.share_percent || b.amount_minor_units - a.amount_minor_units);
 }
