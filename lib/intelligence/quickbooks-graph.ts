@@ -42,9 +42,10 @@ function chunks<T>(values: T[], size: number): T[][] {
 }
 
 /**
- * Build a conservative graph from normalized QuickBooks Bills only.
- * A vendor_ref is represented as a vendor_reference node, never a verified
- * vendor master. Purchase entities are not interpreted as purchase orders.
+ * Build a conservative graph from normalized QuickBooks source records.
+ * Vendor, Account, Department and Class masters are versioned and company-scoped.
+ * Unmatched transaction references remain explicitly reference-only.
+ * Purchase entities are not interpreted as purchase orders.
  */
 export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooksAuditRecord[]) {
   const entities = new Map<string, GraphEntityRow>();
