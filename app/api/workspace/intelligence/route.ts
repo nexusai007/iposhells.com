@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentration";
+import { buildEarlyWarnings } from "@/lib/intelligence/early-warning";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,7 +55,7 @@ export async function GET() {
       return NextResponse.json({ error: "Vendor analytics are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
     const connectionResult = workflows.includes("multi-system-sync")
-      ? await admin.from("integration_connections").select("id,display_name")
+      ? await admin.from("integration_connections").select("id,display_name,status,last_synced_at")
           .eq("user_id", user.id).eq("provider", "quickbooks")
       : { data: [], error: null };
     if (connectionResult.error) {
@@ -100,6 +101,7 @@ export async function GET() {
           source_fingerprint: row.source_fingerprint,
           sync_run_id: row.sync_run_id,
           vendor_name: vendorNames.get([row.connection_id, String(data.vendor_ref || "")].join("|")) || ("Vendor " + String(data.vendor_ref || "unknown")),
+          vendor_reference: typeof data.vendor_ref === "string" ? data.vendor_ref : null,
           document_number: data.document_number || null,
           transaction_date: data.transaction_date || null,
           due_date: data.due_date || null,
@@ -112,8 +114,43 @@ export async function GET() {
       });
     }
 
+    const generatedAt = new Date().toISOString();
+    const earlyWarnings = buildEarlyWarnings({
+      bills: sourceTransactions.map((row) => ({
+        id: String(row.id),
+        connection_id: String(row.connection_id),
+        company_label: String(row.company_label),
+        source_record_id: String(row.source_record_id),
+        source_version_id: typeof row.source_version_id === "string" ? row.source_version_id : null,
+        vendor_reference: typeof row.vendor_reference === "string" ? row.vendor_reference : null,
+        vendor_name: String(row.vendor_name),
+        currency: typeof row.currency === "string" ? row.currency : null,
+        due_date: typeof row.due_date === "string" ? row.due_date : null,
+        outstanding_balance: typeof row.outstanding_balance === "number" || typeof row.outstanding_balance === "string" ? row.outstanding_balance : null,
+        observed_at: typeof row.observed_at === "string" ? row.observed_at : null,
+      })),
+      vendorConcentration,
+      connections: (connectionResult.data || []).map((connection) => ({
+        id: connection.id,
+        display_name: connection.display_name,
+        status: connection.status,
+        last_synced_at: connection.last_synced_at,
+      })),
+      asOf: generatedAt,
+    });
+    const linkedVersions = sourceTransactions.filter((row) => typeof row.source_version_id === "string").length;
+    const digitalTwin = {
+      state: sourceTransactions.length ? "source_backed_observations" : "awaiting_verified_source_data",
+      observed_entities: (entities.data || []).length,
+      evidenced_relationships: (relationships.data || []).length,
+      source_transactions: sourceTransactions.length,
+      immutable_source_version_coverage_percent: sourceTransactions.length ? Math.round(linkedVersions / sourceTransactions.length * 100) : null,
+      generated_at: generatedAt,
+      interpretation: "Time-stamped observed state only. Missing source data is unknown; this snapshot is not a complete representation of the organization.",
+    };
+
     return NextResponse.json({
-      generated_at: new Date().toISOString(),
+      generated_at: generatedAt,
       evidence_scope: "tenant-scoped source-backed records",
       graph: { entities: entities.data || [], relationships: relationships.data || [] },
       objectives: objectives.data || [],
@@ -123,6 +160,8 @@ export async function GET() {
       improvement_measurements: measurements.data || [],
       automation_readiness: readiness.data || [],
       vendor_concentration: vendorConcentration,
+      early_warnings: earlyWarnings,
+      digital_twin: digitalTwin,
       source_transactions: sourceTransactions,
       vendor_analytics_coverage: {
         source_records_reviewed: vendorSourceRows.length,
