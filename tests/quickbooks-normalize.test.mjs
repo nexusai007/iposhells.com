@@ -44,7 +44,8 @@ describe("QuickBooks numeric normalization", () => {
     assert.equal(department.normalizedData.name, "Operations");
     assert.equal(department.normalizedData.parent_ref, "dept-1");
     assert.equal(department.normalizedData.is_sub_entity, true);
-    assert.equal(klass.recordStatus, "archived");
+    assert.equal(klass.recordStatus, "normalized");
+    assert.equal(klass.normalizedData.active, false);
     assert.equal(klass.normalizedData.fully_qualified_name, "Services:Field");
   });
 
