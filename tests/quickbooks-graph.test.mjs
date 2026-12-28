@@ -55,6 +55,36 @@ describe("QuickBooks operational graph mapping", () => {
     assert.equal(graph.relationships[0].to_key, "vendor|vendor:VENDOR-7");
   });
 
+  it("links bills to source-backed Department and Class master dimensions", () => {
+    const department = {
+      ...bill, id: "dept-row", entity_type: "Department", source_record_id: "DEPT-1",
+      source_version_id: "55555555-5555-4555-8555-555555555555",
+      normalized_data: { name: "Operations", fully_qualified_name: "Corporate:Operations", active: true },
+    };
+    const klass = {
+      ...bill, id: "class-row", entity_type: "Class", source_record_id: "CLASS-1",
+      source_version_id: "66666666-6666-4666-8666-666666666666",
+      normalized_data: { name: "Field Services", fully_qualified_name: "Services:Field", active: true },
+    };
+    const assignedBill = {
+      ...bill, normalized_data: { ...bill.normalized_data, vendor_ref: "", department_ref: "DEPT-1", class_ref: "CLASS-1" },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [assignedBill, department, klass]);
+    assert.ok(graph.entities.some((entity) => entity.entity_type === "department" && entity.display_label === "Operations"));
+    assert.ok(graph.entities.some((entity) => entity.entity_type === "class" && entity.display_label === "Field Services"));
+    assert.deepEqual(graph.relationships.map((item) => item.relationship_type).sort(), ["bill_class_assignment", "bill_department_assignment"]);
+  });
+
+  it("keeps an unknown Department or Class as a reference-only node", () => {
+    const assignedBill = {
+      ...bill, normalized_data: { ...bill.normalized_data, vendor_ref: "", department_ref: "DEPT-UNKNOWN" },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [assignedBill]);
+    assert.equal(graph.entities.find((entity) => entity.entity_type === "department_reference")?.lifecycle_status, "unknown");
+    assert.equal(graph.relationships[0].relationship_type, "bill_department_assignment");
+    assert.equal(graph.relationships[0].evidence.source_master_linked, false);
+  });
+
   it("does not infer a vendor relationship when the Bill has no vendor reference", () => {
     const graph = buildQuickBooksBillGraphRows("tenant-1", [{
       ...bill,
