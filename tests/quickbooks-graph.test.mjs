@@ -52,7 +52,7 @@ describe("QuickBooks operational graph mapping", () => {
     assert.equal(vendorNode?.display_label, "Northwind Supplies");
     assert.equal(vendorNode?.lifecycle_status, "inactive");
     assert.equal(graph.relationships[0].relationship_type, "bill_vendor_master_link");
-    assert.equal(graph.relationships[0].to_key, "vendor|vendor:VENDOR-7");
+    assert.equal(graph.relationships[0].to_key, "vendor|connection-1:vendor:VENDOR-7");
   });
 
   it("links bills to source-backed Department and Class master dimensions", () => {
@@ -73,6 +73,45 @@ describe("QuickBooks operational graph mapping", () => {
     assert.ok(graph.entities.some((entity) => entity.entity_type === "department" && entity.display_label === "Operations"));
     assert.ok(graph.entities.some((entity) => entity.entity_type === "class" && entity.display_label === "Field Services"));
     assert.deepEqual(graph.relationships.map((item) => item.relationship_type).sort(), ["bill_class_assignment", "bill_department_assignment"]);
+  });
+
+  it("links Bill expense lines to versioned chart-of-accounts masters", () => {
+    const account = {
+      ...bill, id: "account-row", entity_type: "Account", source_record_id: "ACCOUNT-1",
+      source_version_id: "77777777-7777-4777-8777-777777777777",
+      normalized_data: { name: "Software Expense", account_type: "Expense", account_sub_type: "SoftwareSubscriptions", active: true },
+    };
+    const assignedBill = {
+      ...bill,
+      normalized_data: { ...bill.normalized_data, vendor_ref: "", department_ref: "", class_refs: [],
+        account_refs: [{ id: "ACCOUNT-1", name: "Software Expense", line_ids: ["1"], amounts: [125] }] },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [assignedBill, account]);
+    const accountNode = graph.entities.find((entity) => entity.entity_type === "account");
+    assert.equal(accountNode?.display_label, "Software Expense");
+    assert.equal(accountNode?.lifecycle_status, "active");
+    const relationship = graph.relationships.find((item) => item.relationship_type === "bill_account_assignment");
+    assert.equal(relationship?.to_key, "account|connection-1:account:ACCOUNT-1");
+    assert.deepEqual(relationship?.evidence.source_line_ids, ["1"]);
+    assert.deepEqual(relationship?.evidence.source_line_amounts, [125]);
+    assert.equal(relationship?.evidence.source_master_linked, true);
+  });
+
+  it("isolates identical QuickBooks source IDs across different connected companies", () => {
+    const secondVendor = {
+      ...bill, connection_id: "connection-2", id: "vendor-row-second", entity_type: "Vendor",
+      source_record_id: "VENDOR-7", source_version_id: "88888888-8888-4888-8888-888888888888",
+      normalized_data: { display_name: "Different Company Vendor", active: true },
+    };
+    const secondBill = { ...bill, connection_id: "connection-2", id: "bill-row-second", source_record_id: "QB-BILL-1",
+      normalized_data: { ...bill.normalized_data, vendor_ref: "VENDOR-7" } };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [bill, secondBill, secondVendor]);
+    const vendors = graph.entities.filter((entity) => entity.entity_type === "vendor");
+    assert.equal(vendors.length, 1 + 1);
+    assert.notEqual(vendors[0].canonical_key, vendors[1].canonical_key);
+    const links = graph.relationships.filter((item) => item.relationship_type === "bill_vendor_master_link");
+    assert.equal(links.length, 2);
+    assert.notEqual(links[0].to_key, links[1].to_key);
   });
 
   it("links a Bill to every distinct line-level Class", () => {
