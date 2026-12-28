@@ -50,6 +50,50 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
   const entities = new Map<string, GraphEntityRow>();
   const observations: GraphObservationRow[] = [];
   const relationships: GraphRelationshipRow[] = [];
+  const vendorNodeByExternalId = new Map<string, string>();
+
+  // Versioned QuickBooks Vendor master records are authoritative for the
+  // vendor's display label and active/inactive lifecycle. No PII is copied.
+  for (const record of records.filter((item) => item.entity_type === "Vendor")) {
+    if (!record.source_version_id || !record.source_version_created_at) {
+      throw new Error("QuickBooks Vendor graph ingestion requires an immutable source version and its observation timestamp.");
+    }
+    const data = record.normalized_data;
+    const displayName = str(data.display_name);
+    if (!displayName) continue;
+    const active = data.active;
+    const lifecycleStatus = active === true ? "active" : active === false ? "inactive" : "unknown";
+    const canonicalKey = `vendor:${record.source_record_id}`;
+    const entityKey = `vendor|${canonicalKey}`;
+    const attributes = {
+      company_name: str(data.company_name) || null,
+      active: typeof active === "boolean" ? active : null,
+      vendor_1099: typeof data.vendor_1099 === "boolean" ? data.vendor_1099 : null,
+      currency: str(data.currency).toUpperCase() || null,
+      source_fingerprint: record.source_fingerprint,
+    };
+    entities.set(entityKey, {
+      user_id: userId,
+      entity_type: "vendor",
+      provider: "quickbooks",
+      external_key: record.source_record_id,
+      canonical_key: canonicalKey,
+      display_label: displayName,
+      lifecycle_status: lifecycleStatus,
+      source_version_id: record.source_version_id,
+      observed_at: record.source_version_created_at,
+      attributes,
+    });
+    observations.push({
+      entity_key: entityKey,
+      source_version_id: record.source_version_id,
+      observation_type: "quickbooks_vendor_master_snapshot",
+      lifecycle_status: lifecycleStatus,
+      observed_at: record.source_version_created_at,
+      attributes,
+    });
+    vendorNodeByExternalId.set(record.source_record_id, entityKey);
+  }
 
   for (const record of records.filter((item) => item.entity_type === "Bill")) {
     if (!record.source_version_id || !record.source_version_created_at) {
@@ -97,33 +141,36 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
     });
 
     if (!vendorRef) continue;
-    const vendorKey = `vendor-reference:${vendorRef}`;
-    const vendorEntityKey = `vendor_reference|${vendorKey}`;
-    entities.set(vendorEntityKey, {
-      user_id: userId,
-      entity_type: "vendor_reference",
-      provider: "quickbooks",
-      external_key: vendorRef,
-      canonical_key: vendorKey,
-      display_label: `QuickBooks vendor reference ${vendorRef}`,
-      lifecycle_status: "unknown",
-      source_version_id: null,
-      observed_at: observedAt,
-      attributes: { reference_only: true, source_field: "Bill.vendor_ref" },
-    });
-    observations.push({
-      entity_key: vendorEntityKey,
-      source_version_id: record.source_version_id,
-      observation_type: "quickbooks_vendor_reference_observed",
-      lifecycle_status: "unknown",
-      observed_at: observedAt,
-      attributes: { reference_only: true, source_field: "Bill.vendor_ref", vendor_reference: vendorRef },
-    });
+    let vendorEntityKey = vendorNodeByExternalId.get(vendorRef);
+    if (!vendorEntityKey) {
+      const vendorKey = `vendor-reference:${vendorRef}`;
+      vendorEntityKey = `vendor_reference|${vendorKey}`;
+      entities.set(vendorEntityKey, {
+        user_id: userId,
+        entity_type: "vendor_reference",
+        provider: "quickbooks",
+        external_key: vendorRef,
+        canonical_key: vendorKey,
+        display_label: `QuickBooks vendor reference ${vendorRef}`,
+        lifecycle_status: "unknown",
+        source_version_id: null,
+        observed_at: observedAt,
+        attributes: { reference_only: true, source_field: "Bill.vendor_ref" },
+      });
+      observations.push({
+        entity_key: vendorEntityKey,
+        source_version_id: record.source_version_id,
+        observation_type: "quickbooks_vendor_reference_observed",
+        lifecycle_status: "unknown",
+        observed_at: observedAt,
+        attributes: { reference_only: true, source_field: "Bill.vendor_ref", vendor_reference: vendorRef },
+      });
+    }
     relationships.push({
       from_key: billEntityKey,
       to_key: vendorEntityKey,
       source_version_id: record.source_version_id,
-      relationship_type: "bill_vendor_reference_observed",
+      relationship_type: vendorNodeByExternalId.has(vendorRef) ? "bill_vendor_master_link" : "bill_vendor_reference_observed",
       valid_from: observedAt,
       observed_at: observedAt,
       confidence: 1,
