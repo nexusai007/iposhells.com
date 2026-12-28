@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export type QuickBooksEntity = "Account" | "Invoice" | "Bill" | "Purchase" | "Vendor";
+export type QuickBooksEntity = "Account" | "Invoice" | "Bill" | "Purchase" | "Vendor" | "Department" | "Class";
 
 export type NormalizedQuickBooksRecord = {
   sourceRecordId: string;
@@ -86,6 +86,21 @@ export function normalizeQuickBooksRecord(
         currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : null,
       };
     }
+  } else if (entity === "Department" || entity === "Class") {
+    const name = stringValue(raw.Name) || stringValue(raw.FullyQualifiedName);
+    if (!name) quarantineReason = `${entity} name is missing.`;
+    else {
+      normalizedData = {
+        entity_type: entity,
+        source_id: sourceId,
+        name,
+        fully_qualified_name: stringValue(raw.FullyQualifiedName) || name,
+        parent_ref: stringValue(object(raw.ParentRef).value),
+        active: typeof raw.Active === "boolean" ? raw.Active : null,
+        is_sub_entity: entity === "Department" ? raw.SubDepartment === true : raw.SubClass === true,
+      };
+      if (raw.Active === false) recordStatus = "archived";
+    }
   } else if (entity === "Account") {
     const name = stringValue(raw.Name);
     const accountType = stringValue(raw.AccountType);
@@ -122,6 +137,10 @@ export function normalizeQuickBooksRecord(
         account_ref: stringValue(object(raw.AccountRef).value),
         customer_ref: stringValue(object(raw.CustomerRef).value),
         vendor_ref: stringValue(object(raw.VendorRef).value),
+        department_ref: stringValue(object(raw.DepartmentRef).value),
+        department_name: stringValue(object(raw.DepartmentRef).name),
+        class_ref: stringValue(object(raw.ClassRef).value),
+        class_name: stringValue(object(raw.ClassRef).name),
       };
       if (raw.Balance !== undefined && raw.Balance !== null && balance === null) {
         quarantineReason = "Transaction balance is invalid.";
