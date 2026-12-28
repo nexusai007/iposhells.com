@@ -51,6 +51,25 @@ describe("QuickBooks Bill to AP evidence adapter", () => {
     assert.ok(result.evidence_gaps.some((gap) => gap.rule_id === "AP_VENDOR_MASTER_STATUS"));
   });
 
+  it("joins inactive vendor master status and preserves its source version", () => {
+    const vendor = {
+      ...base,
+      id: "row-vendor-7",
+      entity_type: "Vendor",
+      source_record_id: "VENDOR-7",
+      source_version_id: "vendor-version-7",
+      normalized_data: { display_name: "Northwind Supplies", active: false },
+    };
+    const [mapped] = mapQuickBooksBillsToAP([base, vendor]);
+    assert.equal(mapped.vendor_status, "inactive");
+    assert.equal(mapped.evidence?.vendor_master_available, true);
+    assert.equal(mapped.evidence?.vendor_master_source_version_id, "vendor-version-7");
+    const result = analyzeAccountsPayable([mapped], { asOfDate: "2026-11-10" });
+    const finding = result.findings.find((item) => item.rule_id === "AP_INACTIVE_VENDOR");
+    assert.ok(finding);
+    assert.equal(finding?.evidence.vendor_master_source_version_id, "vendor-version-7");
+  });
+
   it("does not call a zero-balance bill overdue when settlement date is absent", () => {
     const [mapped] = mapQuickBooksBillsToAP([{
       ...base,
