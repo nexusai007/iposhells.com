@@ -31,6 +31,23 @@ describe("QuickBooks numeric normalization", () => {
     assert.equal(JSON.stringify(result.normalizedData).includes("private@example.com"), false);
   });
 
+  it("normalizes QuickBooks Department and Class dimensions with hierarchy and lifecycle", () => {
+    const department = normalizeQuickBooksRecord("Department", {
+      Id: "dept-2", Name: "Operations", FullyQualifiedName: "Corporate:Operations",
+      ParentRef: { value: "dept-1" }, Active: true, SubDepartment: true,
+    }, "sandbox-realm");
+    const klass = normalizeQuickBooksRecord("Class", {
+      Id: "class-3", Name: "Field Services", FullyQualifiedName: "Services:Field",
+      ParentRef: { value: "class-1" }, Active: false, SubClass: true,
+    }, "sandbox-realm");
+    assert.equal(department.recordStatus, "normalized");
+    assert.equal(department.normalizedData.name, "Operations");
+    assert.equal(department.normalizedData.parent_ref, "dept-1");
+    assert.equal(department.normalizedData.is_sub_entity, true);
+    assert.equal(klass.recordStatus, "archived");
+    assert.equal(klass.normalizedData.fully_qualified_name, "Services:Field");
+  });
+
   it("quarantines a vendor without a display name", () => {
     const result = normalizeQuickBooksRecord("Vendor", { Id: "vendor-no-name" }, "sandbox-realm");
     assert.equal(result.recordStatus, "quarantined");
