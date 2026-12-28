@@ -7,6 +7,7 @@ import {
 } from "@/lib/integrations/quickbooks/oauth";
 import {
   normalizeQuickBooksRecord,
+  parseQuickBooksNumericValue,
   type QuickBooksEntity,
 } from "@/lib/integrations/quickbooks/normalize";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -445,7 +446,7 @@ export async function handleQuickBooksSyncJob(
         for (let index = 0; index < normalized.length; index += 1) {
           const record = normalized[index];
           const raw = rows[index] || {};
-          const amount = raw.TotalAmt === undefined ? null : Number(raw.TotalAmt);
+          const amount = parseQuickBooksNumericValue(raw.TotalAmt);
           const currency = typeof (raw.CurrencyRef as Record<string, unknown> | undefined)?.value === "string"
             ? String((raw.CurrencyRef as Record<string, unknown>).value).toUpperCase()
             : homeCurrency;
