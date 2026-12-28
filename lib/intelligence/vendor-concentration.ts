@@ -40,7 +40,7 @@ function minorUnits(value: unknown, currency: string): number | null {
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount < 0) return null;
   try {
-    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
     const result = Math.round(amount * (10 ** digits));
     return Number.isSafeInteger(result) ? result : null;
   } catch {
