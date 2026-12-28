@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentration";
 import { buildEarlyWarnings } from "@/lib/intelligence/early-warning";
+import { buildOperationalDigitalTwin } from "@/lib/intelligence/operational-digital-twin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,8 +23,8 @@ export async function GET() {
     }
 
     const [entities, relationships, objectives, events, interventions, ledger, measurements, readiness] = await Promise.all([
-      supabase.from("operational_entities").select("id,entity_type,provider,display_label,lifecycle_status,observed_at").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(100),
-      supabase.from("operational_relationships").select("id,from_entity_id,to_entity_id,relationship_type,confidence,observed_at").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(150),
+      supabase.from("operational_entities").select("id,entity_type,provider,display_label,lifecycle_status,observed_at,source_version_id").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(100),
+      supabase.from("operational_relationships").select("id,from_entity_id,to_entity_id,relationship_type,confidence,observed_at,source_version_id").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(150),
       supabase.from("customer_objectives").select("id,title,description,metric_key,target_value,unit,priority,status,origin,effective_from").eq("user_id", user.id).order("priority", { ascending: true }).limit(50),
       supabase.from("recommendation_events").select("id,recommendation_id,event_type,actor_type,event_at").eq("user_id", user.id).order("event_at", { ascending: false }).limit(100),
       supabase.from("improvement_interventions").select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,disposition,planned_action,actual_action,approval_required,approved_at,implemented_at,verified_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(75),
@@ -138,16 +139,15 @@ export async function GET() {
       })),
       asOf: generatedAt,
     });
-    const linkedVersions = sourceTransactions.filter((row) => typeof row.source_version_id === "string").length;
-    const digitalTwin = {
-      state: sourceTransactions.length ? "source_backed_observations" : "awaiting_verified_source_data",
-      observed_entities: (entities.data || []).length,
-      evidenced_relationships: (relationships.data || []).length,
-      source_transactions: sourceTransactions.length,
-      immutable_source_version_coverage_percent: sourceTransactions.length ? Math.round(linkedVersions / sourceTransactions.length * 100) : null,
-      generated_at: generatedAt,
-      interpretation: "Time-stamped observed state only. Missing source data is unknown; this snapshot is not a complete representation of the organization.",
-    };
+    const digitalTwin = buildOperationalDigitalTwin({
+      entities: (entities.data || []).map((row) => ({ entity_type: row.entity_type, observed_at: row.observed_at, source_version_id: row.source_version_id })),
+      relationships: (relationships.data || []).map((row) => ({ observed_at: row.observed_at, source_version_id: row.source_version_id })),
+      sourceTransactions: sourceTransactions.map((row) => ({
+        observed_at: typeof row.observed_at === "string" ? row.observed_at : null,
+        source_version_id: typeof row.source_version_id === "string" ? row.source_version_id : null,
+      })),
+      generatedAt,
+    });
 
     return NextResponse.json({
       generated_at: generatedAt,
