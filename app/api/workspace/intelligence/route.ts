@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentration";
+import { buildAccountConcentration } from "@/lib/intelligence/account-concentration";
 import { buildEarlyWarnings } from "@/lib/intelligence/early-warning";
 import { buildOperationalDigitalTwin } from "@/lib/intelligence/operational-digital-twin";
 
@@ -47,7 +48,7 @@ export async function GET() {
           .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_fingerprint,source_updated_at")
           .eq("user_id", user.id)
           .eq("record_status", "normalized")
-          .in("entity_type", ["Bill", "Vendor"])
+          .in("entity_type", ["Account", "Bill", "Vendor"])
           .order("source_updated_at", { ascending: false })
           .limit(10001)
       : { data: [], error: null };
@@ -72,6 +73,7 @@ export async function GET() {
       connection_label: connectionLabels.get(row.connection_id) || ("QuickBooks company " + row.connection_id.slice(0, 8)),
     }));
     const vendorConcentration = buildVendorConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; connection_id: string; connection_label: string; normalized_data: Record<string, unknown> }>);
+    const accountConcentration = buildAccountConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; connection_id: string; connection_label: string; sync_run_id: string; source_fingerprint: string; normalized_data: Record<string, unknown> }>);
     const billRows = vendorSourceRows.filter((row) => row.entity_type === "Bill").slice(0, 50);
     let sourceTransactions: Array<Record<string, unknown>> = [];
     if (billRows.length) {
@@ -160,6 +162,7 @@ export async function GET() {
       improvement_measurements: measurements.data || [],
       automation_readiness: readiness.data || [],
       vendor_concentration: vendorConcentration,
+      account_concentration: accountConcentration,
       early_warnings: earlyWarnings,
       digital_twin: digitalTwin,
       source_transactions: sourceTransactions,
