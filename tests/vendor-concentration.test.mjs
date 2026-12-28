@@ -47,6 +47,19 @@ describe("vendor concentration intelligence", () => {
     assert.equal(result[0].top_vendors.find((vendor) => vendor.vendor_reference === "v1")?.overdue_minor_units, 2500);
   });
 
+  it("keeps identical vendor IDs separate across connected QuickBooks companies", () => {
+    const result = buildVendorConcentration([
+      { entity_type: "Bill", source_record_id: "b1", connection_id: "company-1", connection_label: "North Division", normalized_data: { vendor_ref: "7", currency: "CAD", total_amount: 100 } },
+      { entity_type: "Bill", source_record_id: "b2", connection_id: "company-2", connection_label: "South Division", normalized_data: { vendor_ref: "7", currency: "CAD", total_amount: 50 } },
+      { entity_type: "Vendor", source_record_id: "7", connection_id: "company-1", connection_label: "North Division", normalized_data: { display_name: "Northwind", active: true } },
+      { entity_type: "Vendor", source_record_id: "7", connection_id: "company-2", connection_label: "South Division", normalized_data: { display_name: "Contoso", active: false } },
+    ]);
+    assert.equal(result[0].total_bill_amount_minor_units, 15000);
+    assert.equal(result[0].top_vendors.length, 2);
+    assert.deepEqual(result[0].top_vendors.map((vendor) => vendor.display_name).sort(), ["Contoso", "Northwind"]);
+    assert.deepEqual(result[0].top_vendors.map((vendor) => vendor.company_label).sort(), ["North Division", "South Division"]);
+  });
+
   it("handles zero-value bills without division errors", () => {
     const result = buildVendorConcentration([
       { entity_type: "Bill", source_record_id: "b1", normalized_data: { vendor_ref: "v1", currency: "JPY", total_amount: 0 } },
