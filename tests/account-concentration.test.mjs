@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildAccountConcentration } from "../lib/intelligence/account-concentration.ts";
+import { buildAccountConcentration, buildAccountConcentrationReviewCandidates } from "../lib/intelligence/account-concentration.ts";
 
 describe("QuickBooks expense account concentration", () => {
   it("aggregates account-based bill lines by currency and preserves source references", () => {
@@ -35,6 +35,25 @@ describe("QuickBooks expense account concentration", () => {
     assert.equal(usd?.account_count, 2);
     assert.equal(usd?.total_categorized_amount_minor_units, 30000);
     assert.deepEqual(usd?.top_accounts.map((item) => item.account_name).sort(), ["Software One", "Software Two"]);
+  });
+
+  it("creates quantified review candidates only above the documented share and bill thresholds", () => {
+    const bills = ["B1", "B2", "B3"].map((id) => ({
+      entity_type: "Bill", source_record_id: id, connection_id: "c1", sync_run_id: "sync-1",
+      source_fingerprint: "fp-" + id, source_version_id: "version-" + id,
+      normalized_data: { currency: "USD", lines: [
+        { line_id: "a-" + id, detail_type: "AccountBasedExpenseLineDetail", account_ref: "A1", account_name: "Software", amount: 100 },
+        { line_id: "b-" + id, detail_type: "AccountBasedExpenseLineDetail", account_ref: "A2", account_name: "Facilities", amount: 100 },
+      ] },
+    }));
+    const summaries = buildAccountConcentration(bills);
+    const candidates = buildAccountConcentrationReviewCandidates(summaries);
+    assert.equal(candidates.length, 2);
+    assert.equal(candidates[0].share_percent, 50);
+    assert.equal(candidates[0].bill_count, 3);
+    assert.equal(candidates[0].source_refs[0].source_version_id, "version-B1");
+    assert.deepEqual(buildAccountConcentrationReviewCandidates(summaries, 60, 3), []);
+    assert.throws(() => buildAccountConcentrationReviewCandidates(summaries, 35, 0), /positive whole-number/);
   });
 
   it("does not misclassify item-based lines as account-based expense categories", () => {
