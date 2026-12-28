@@ -20,7 +20,7 @@ export async function loadQuickBooksAuditRecords(
       .eq("user_id", userId)
       .eq("connection_id", connectionId)
       .eq("record_status", "normalized")
-      .in("entity_type", ["Bill", "Purchase", "Invoice", "Vendor", "Department", "Class"])
+      .in("entity_type", ["Account", "Bill", "Purchase", "Invoice", "Vendor", "Department", "Class"])
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error("Unable to load normalized QuickBooks records for analysis.");
     const page = (data || []) as QuickBooksAuditRecord[];
