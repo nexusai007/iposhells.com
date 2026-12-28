@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export type QuickBooksEntity = "Account" | "Invoice" | "Bill" | "Purchase";
+export type QuickBooksEntity = "Account" | "Invoice" | "Bill" | "Purchase" | "Vendor";
 
 export type NormalizedQuickBooksRecord = {
   sourceRecordId: string;
@@ -72,6 +72,20 @@ export function normalizeQuickBooksRecord(
     recordStatus = "deleted";
   } else if (!sourceId) {
     quarantineReason = "Source record has no stable QuickBooks ID.";
+  } else if (entity === "Vendor") {
+    const displayName = stringValue(raw.DisplayName) || stringValue(raw.CompanyName);
+    if (!displayName) quarantineReason = "Vendor display name is missing.";
+    else {
+      normalizedData = {
+        entity_type: entity,
+        source_id: sourceId,
+        display_name: displayName,
+        company_name: stringValue(raw.CompanyName),
+        active: typeof raw.Active === "boolean" ? raw.Active : null,
+        vendor_1099: typeof raw.Vendor1099 === "boolean" ? raw.Vendor1099 : null,
+        currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : null,
+      };
+    }
   } else if (entity === "Account") {
     const name = stringValue(raw.Name);
     const accountType = stringValue(raw.AccountType);
