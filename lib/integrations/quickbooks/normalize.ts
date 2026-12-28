@@ -18,6 +18,14 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
+export function parseQuickBooksNumericValue(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && !value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function stringValue(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -46,7 +54,8 @@ export function normalizeQuickBooksRecord(
   const meta = object(raw.MetaData);
   const sourceUpdatedAt = validDate(meta.LastUpdatedTime);
   const sourceId = stringValue(raw.Id);
-  const amount = raw.TotalAmt === undefined ? null : Number(raw.TotalAmt);
+  const amount = parseQuickBooksNumericValue(raw.TotalAmt);
+  const balance = parseQuickBooksNumericValue(raw.Balance);
   const currencyRef = object(raw.CurrencyRef);
   const currency = (stringValue(currencyRef.value) || homeCurrency)?.toUpperCase() || null;
   const txnDate = validDate(raw.TxnDate);
@@ -95,12 +104,12 @@ export function normalizeQuickBooksRecord(
         currency,
         document_number: stringValue(raw.DocNumber),
         due_date: validDate(raw.DueDate),
-        balance: raw.Balance === undefined ? null : Number(raw.Balance),
+        balance,
         account_ref: stringValue(object(raw.AccountRef).value),
         customer_ref: stringValue(object(raw.CustomerRef).value),
         vendor_ref: stringValue(object(raw.VendorRef).value),
       };
-      if (normalizedData.balance !== null && !Number.isFinite(normalizedData.balance)) {
+      if (raw.Balance !== undefined && raw.Balance !== null && balance === null) {
         quarantineReason = "Transaction balance is invalid.";
         normalizedData = {};
       }
