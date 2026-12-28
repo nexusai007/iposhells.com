@@ -20,7 +20,7 @@ export async function loadQuickBooksAuditRecords(
       .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_metadata,source_fingerprint")
       .eq("user_id", userId)
       .eq("connection_id", connectionId)
-      .eq("record_status", "normalized")
+      .in("record_status", ["normalized", "archived"])
       .in("entity_type", ["Account", "Bill", "Purchase", "Invoice", "Vendor", "Department", "Class"])
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error("Unable to load normalized QuickBooks records for analysis.");
