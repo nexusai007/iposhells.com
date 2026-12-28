@@ -65,6 +65,25 @@ describe("QuickBooks numeric normalization", () => {
     ]);
   });
 
+  it("normalizes bill expense lines and their source-backed account references", () => {
+    const result = normalizeQuickBooksRecord("Bill", {
+      Id: "bill-lines", TxnDate: "2026-12-01", TotalAmt: 175,
+      CurrencyRef: { value: "USD" }, Balance: 175,
+      Line: [
+        { Id: "1", LineNum: 1, DetailType: "AccountBasedExpenseLineDetail", Description: "Cloud hosting", Amount: 100,
+          AccountBasedExpenseLineDetail: { AccountRef: { value: "acct-1", name: "Software Expense" }, ClassRef: { value: "class-1", name: "Operations" } } },
+        { Id: "2", LineNum: 2, DetailType: "AccountBasedExpenseLineDetail", Description: "Consulting", Amount: 75,
+          AccountBasedExpenseLineDetail: { AccountRef: { value: "acct-1", name: "Software Expense" }, ClassRef: { value: "class-2", name: "Projects" } } },
+      ],
+    }, "sandbox-realm");
+    assert.equal(result.normalizedData.lines.length, 2);
+    assert.equal(result.normalizedData.lines[0].description, "Cloud hosting");
+    assert.equal(result.normalizedData.lines[0].account_ref, "acct-1");
+    assert.deepEqual(result.normalizedData.account_refs, [
+      { id: "acct-1", name: "Software Expense", line_ids: ["1", "2"], amounts: [100, 75] },
+    ]);
+  });
+
   it("quarantines a vendor without a display name", () => {
     const result = normalizeQuickBooksRecord("Vendor", { Id: "vendor-no-name" }, "sandbox-realm");
     assert.equal(result.recordStatus, "quarantined");
