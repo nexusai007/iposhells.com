@@ -98,6 +98,11 @@ describe("QuickBooks operational graph mapping", () => {
   });
 
   it("isolates identical QuickBooks source IDs across different connected companies", () => {
+    const firstVendor = {
+      ...bill, id: "vendor-row-first", entity_type: "Vendor", source_record_id: "VENDOR-7",
+      source_version_id: "99999999-9999-4999-8999-999999999999",
+      normalized_data: { display_name: "First Company Vendor", active: true },
+    };
     const secondVendor = {
       ...bill, connection_id: "connection-2", id: "vendor-row-second", entity_type: "Vendor",
       source_record_id: "VENDOR-7", source_version_id: "88888888-8888-4888-8888-888888888888",
@@ -105,7 +110,7 @@ describe("QuickBooks operational graph mapping", () => {
     };
     const secondBill = { ...bill, connection_id: "connection-2", id: "bill-row-second", source_record_id: "QB-BILL-1",
       normalized_data: { ...bill.normalized_data, vendor_ref: "VENDOR-7" } };
-    const graph = buildQuickBooksBillGraphRows("tenant-1", [bill, secondBill, secondVendor]);
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [bill, firstVendor, secondBill, secondVendor]);
     const vendors = graph.entities.filter((entity) => entity.entity_type === "vendor");
     assert.equal(vendors.length, 1 + 1);
     assert.notEqual(vendors[0].canonical_key, vendors[1].canonical_key);
