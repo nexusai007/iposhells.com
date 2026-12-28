@@ -47,7 +47,7 @@ export async function GET() {
       ? await admin.from("integration_source_records")
           .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_fingerprint,source_updated_at")
           .eq("user_id", user.id)
-          .eq("record_status", "normalized")
+          .in("record_status", ["normalized", "archived"])
           .in("entity_type", ["Account", "Bill", "Vendor"])
           .order("source_updated_at", { ascending: false })
           .limit(10001)
