@@ -97,6 +97,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         calculation: formatMinorUnits(candidate.amount_minor_units, candidate.currency) + " / categorized Bill-line spend in " + candidate.currency + " = " + candidate.share_percent + "%",
         amount_minor_units: candidate.amount_minor_units, currency: candidate.currency,
         share_percent: candidate.share_percent, bill_count: candidate.bill_count,
+        source_ref_sample_limit: 25, source_refs_are_sampled: true,
         ruleset_version: "qbo-expense-category-review-v1", confidence: "medium", source_refs: sourceRefs,
         assumptions: [
           "Concentration is a prioritization signal, not proof of waste, overspend, or poor value.",
