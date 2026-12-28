@@ -39,8 +39,9 @@ export async function GET() {
 
     // Service-role access is used only after authenticating the customer and
     // explicitly constraining the query to that user's tenant.
+    const admin = createSupabaseAdminClient();
     const sourceResult = workflows.includes("multi-system-sync")
-      ? await createSupabaseAdminClient().from("integration_source_records")
+      ? await admin.from("integration_source_records")
           .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_fingerprint,source_updated_at")
           .eq("user_id", user.id)
           .eq("record_status", "normalized")
@@ -52,13 +53,28 @@ export async function GET() {
       console.error("runaudit.workspace.vendor_analytics_read_failed");
       return NextResponse.json({ error: "Vendor analytics are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
-    const vendorSourceRows = (sourceResult.data || []).slice(0, 10000);
-    const vendorConcentration = buildVendorConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; normalized_data: Record<string, unknown> }>);
+    const connectionResult = workflows.includes("multi-system-sync")
+      ? await admin.from("integration_connections").select("id,display_name")
+          .eq("user_id", user.id).eq("provider", "quickbooks")
+      : { data: [], error: null };
+    if (connectionResult.error) {
+      console.error("runaudit.workspace.connection_labels_read_failed");
+      return NextResponse.json({ error: "Connected company labels are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const connectionLabels = new Map((connectionResult.data || []).map((connection) => [
+      connection.id,
+      connection.display_name || ("QuickBooks company " + connection.id.slice(0, 8)),
+    ]));
+    const vendorSourceRows = (sourceResult.data || []).slice(0, 10000).map((row) => ({
+      ...row,
+      connection_label: connectionLabels.get(row.connection_id) || ("QuickBooks company " + row.connection_id.slice(0, 8)),
+    }));
+    const vendorConcentration = buildVendorConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; connection_id: string; connection_label: string; normalized_data: Record<string, unknown> }>);
     const billRows = vendorSourceRows.filter((row) => row.entity_type === "Bill").slice(0, 50);
     let sourceTransactions: Array<Record<string, unknown>> = [];
     if (billRows.length) {
-      const versionsResult = await createSupabaseAdminClient().from("integration_source_record_versions")
-        .select("id,entity_type,source_record_id,source_fingerprint,created_at")
+      const versionsResult = await admin.from("integration_source_record_versions")
+        .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
         .eq("user_id", user.id)
         .in("source_record_id", [...new Set(billRows.map((row) => row.source_record_id))])
         .in("source_fingerprint", [...new Set(billRows.map((row) => row.source_fingerprint))]);
@@ -67,21 +83,23 @@ export async function GET() {
         return NextResponse.json({ error: "Financial source provenance is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
       const versionByKey = new Map((versionsResult.data || []).map((version) => [
-        [version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
+        [version.connection_id, version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
         version,
       ]));
       const vendorNames = new Map(vendorSourceRows.filter((row) => row.entity_type === "Vendor")
-        .map((row) => [row.source_record_id, String(row.normalized_data?.display_name || "Vendor " + row.source_record_id)]));
+        .map((row) => [[row.connection_id, row.source_record_id].join("|"), String(row.normalized_data?.display_name || "Vendor " + row.source_record_id)]));
       sourceTransactions = billRows.map((row) => {
         const data = row.normalized_data || {};
-        const version = versionByKey.get(["Bill", row.source_record_id, row.source_fingerprint].join("|"));
+        const version = versionByKey.get([row.connection_id, "Bill", row.source_record_id, row.source_fingerprint].join("|"));
         return {
           id: row.id,
+          connection_id: row.connection_id,
+          company_label: row.connection_label,
           source_record_id: row.source_record_id,
           source_version_id: version?.id || null,
           source_fingerprint: row.source_fingerprint,
           sync_run_id: row.sync_run_id,
-          vendor_name: vendorNames.get(String(data.vendor_ref || "")) || ("Vendor " + String(data.vendor_ref || "unknown")),
+          vendor_name: vendorNames.get([row.connection_id, String(data.vendor_ref || "")].join("|")) || ("Vendor " + String(data.vendor_ref || "unknown")),
           document_number: data.document_number || null,
           transaction_date: data.transaction_date || null,
           due_date: data.due_date || null,
