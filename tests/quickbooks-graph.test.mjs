@@ -75,6 +75,21 @@ describe("QuickBooks operational graph mapping", () => {
     assert.deepEqual(graph.relationships.map((item) => item.relationship_type).sort(), ["bill_class_assignment", "bill_department_assignment"]);
   });
 
+  it("links a Bill to every distinct line-level Class", () => {
+    const assignedBill = {
+      ...bill,
+      normalized_data: {
+        ...bill.normalized_data, vendor_ref: "", department_ref: "",
+        class_refs: [{ id: "CLASS-1", name: "Operations" }, { id: "CLASS-2", name: "Field Services" }, { id: "CLASS-1", name: "Operations" }],
+      },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [assignedBill]);
+    assert.equal(graph.relationships.length, 2);
+    assert.deepEqual(graph.relationships.map((item) => item.evidence.source_reference).sort(), ["CLASS-1", "CLASS-2"]);
+    assert.ok(graph.entities.some((entity) => entity.display_label === "Operations"));
+    assert.ok(graph.entities.some((entity) => entity.display_label === "Field Services"));
+  });
+
   it("keeps an unknown Department or Class as a reference-only node", () => {
     const assignedBill = {
       ...bill, normalized_data: { ...bill.normalized_data, vendor_ref: "", department_ref: "DEPT-UNKNOWN" },
