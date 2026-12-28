@@ -104,7 +104,7 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[],
       }
     } else {
       groups.set(key, {
-        currency, vendorReference, connectionId, companyLabel, displayName, active, amountMinorUnits: amount,
+        currency, vendorReference, connectionId, companyLabel, displayName, active, amountMinorUnits: amount, billCount: 1,
         outstandingMinorUnits: outstanding, overdueMinorUnits: overdue, billsWithKnownBalance: balance === null ? 0 : 1,
       });
     }
