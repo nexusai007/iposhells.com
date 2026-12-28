@@ -36,6 +36,25 @@ describe("QuickBooks operational graph mapping", () => {
     assert.equal(graph.relationships[0].source_version_id, bill.source_version_id);
   });
 
+  it("uses a versioned vendor master node and links the bill to it", () => {
+    const vendor = {
+      ...bill,
+      id: "vendor-row-7",
+      entity_type: "Vendor",
+      source_record_id: "VENDOR-7",
+      source_fingerprint: "vendor-fingerprint",
+      source_version_id: "44444444-4444-4444-8444-444444444444",
+      source_version_created_at: "2026-10-03T10:00:00.000Z",
+      normalized_data: { display_name: "Northwind Supplies", company_name: "Northwind Supplies Ltd.", active: false, vendor_1099: false },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [bill, vendor]);
+    const vendorNode = graph.entities.find((entity) => entity.entity_type === "vendor");
+    assert.equal(vendorNode?.display_label, "Northwind Supplies");
+    assert.equal(vendorNode?.lifecycle_status, "inactive");
+    assert.equal(graph.relationships[0].relationship_type, "bill_vendor_master_link");
+    assert.equal(graph.relationships[0].to_key, "vendor|vendor:VENDOR-7");
+  });
+
   it("does not infer a vendor relationship when the Bill has no vendor reference", () => {
     const graph = buildQuickBooksBillGraphRows("tenant-1", [{
       ...bill,
