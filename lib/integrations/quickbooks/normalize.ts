@@ -140,6 +140,25 @@ export function normalizeQuickBooksRecord(
         department_name: stringValue(object(raw.DepartmentRef).name),
         class_ref: stringValue(object(raw.ClassRef).value),
         class_name: stringValue(object(raw.ClassRef).name),
+        class_refs: (() => {
+          const refs = new Map<string, string | null>();
+          const transactionRef = stringValue(object(raw.ClassRef).value);
+          if (transactionRef) refs.set(transactionRef, stringValue(object(raw.ClassRef).name));
+          const lines = Array.isArray(raw.Line) ? raw.Line : [];
+          for (const lineValue of lines) {
+            const line = object(lineValue);
+            const detailType = stringValue(line.DetailType);
+            const detail = object(detailType === "ItemBasedExpenseLineDetail"
+              ? line.ItemBasedExpenseLineDetail
+              : detailType === "AccountBasedExpenseLineDetail"
+                ? line.AccountBasedExpenseLineDetail
+                : {});
+            const classRef = object(detail.ClassRef);
+            const id = stringValue(classRef.value);
+            if (id) refs.set(id, stringValue(classRef.name) || refs.get(id) || null);
+          }
+          return [...refs].map(([id, name]) => ({ id, name }));
+        })(),
       };
       if (raw.Balance !== undefined && raw.Balance !== null && balance === null) {
         quarantineReason = "Transaction balance is invalid.";
