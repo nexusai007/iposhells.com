@@ -30,12 +30,17 @@ function numericValue(value: unknown): number | null {
  * contract. Those controls therefore remain evidence gaps, not negative findings.
  */
 export function mapQuickBooksBillsToAP(records: QuickBooksBillRecord[]): APSourceRecord[] {
+  const vendors = new Map(records.filter((record) => record.entity_type === "Vendor")
+    .map((record) => [record.source_record_id, record]));
   return records
     .filter((record) => record.entity_type === "Bill")
     .map((record) => {
       const data = record.normalized_data;
       const transactionDate = textValue(data.transaction_date);
       const balance = numericValue(data.balance);
+      const vendor = vendors.get(textValue(data.vendor_ref));
+      const vendorActive = vendor?.normalized_data.active;
+      const vendorMasterAvailable = typeof vendorActive === "boolean";
       return {
         source_id: record.source_version_id ?? record.id,
         period: transactionDate.slice(0, 7),
@@ -50,13 +55,14 @@ export function mapQuickBooksBillsToAP(records: QuickBooksBillRecord[]): APSourc
         receipt_required: true,
         approval_required: true,
         paid_at: null,
-        vendor_status: null,
+        vendor_status: vendorMasterAvailable ? (vendorActive ? "active" : "inactive") : null,
         evidence: {
           po_available: false,
           receipt_available: false,
           approval_history_available: false,
           payment_status_available: balance !== null && balance >= 0,
-          vendor_master_available: false,
+          vendor_master_available: vendorMasterAvailable,
+          vendor_master_source_version_id: vendor?.source_version_id ?? null,
         },
       };
     });
