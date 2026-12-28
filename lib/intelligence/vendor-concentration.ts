@@ -1,6 +1,8 @@
 export type VendorAnalyticsSourceRecord = {
   entity_type: string;
   source_record_id: string;
+  connection_id?: string;
+  connection_label?: string;
   normalized_data: Record<string, unknown>;
 };
 
@@ -31,6 +33,8 @@ export type VendorConcentrationSummary = {
 type VendorAggregate = {
   currency: string;
   vendorReference: string;
+  connectionId: string;
+  companyLabel: string;
   displayName: string;
   active: boolean | null;
   amountMinorUnits: number;
@@ -67,7 +71,7 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[],
   const asOf = Date.parse(asOfDate);
   if (!Number.isFinite(asOf)) throw new Error("A valid as-of timestamp is required.");
   const vendorMasters = new Map(records.filter((record) => record.entity_type === "Vendor")
-    .map((record) => [record.source_record_id, record.normalized_data]));
+    .map((record) => [[text(record.connection_id) || "default", record.source_record_id].join("|"), record.normalized_data]));
   const groups = new Map<string, VendorAggregate>();
 
   for (const record of records) {
@@ -82,8 +86,10 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[],
     const dueAt = Date.parse(text(data.due_date));
     const outstanding = balance ?? 0;
     const overdue = balance !== null && balance > 0 && Number.isFinite(dueAt) && dueAt < asOf ? balance : 0;
-    const key = currency + "|" + vendorReference;
-    const master = vendorMasters.get(vendorReference);
+    const connectionId = text(record.connection_id) || "default";
+    const companyLabel = text(record.connection_label) || (connectionId === "default" ? "QuickBooks company" : "QuickBooks company " + connectionId.slice(0, 8));
+    const key = [currency, connectionId, vendorReference].join("|");
+    const master = vendorMasters.get([connectionId, vendorReference].join("|"));
     const displayName = text(master?.display_name) || "Vendor " + vendorReference;
     const active = typeof master?.active === "boolean" ? master.active : null;
     const existing = groups.get(key);
@@ -98,7 +104,7 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[],
       }
     } else {
       groups.set(key, {
-        currency, vendorReference, displayName, active, amountMinorUnits: amount, billCount: 1,
+        currency, vendorReference, connectionId, companyLabel, displayName, active, amountMinorUnits: amount,
         outstandingMinorUnits: outstanding, overdueMinorUnits: overdue, billsWithKnownBalance: balance === null ? 0 : 1,
       });
     }
@@ -126,6 +132,7 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[],
       bills_with_unknown_balance: totalBills - knownBalanceBills,
       top_vendors: ranked.slice(0, 10).map((vendor) => ({
         vendor_reference: vendor.vendorReference,
+        company_label: vendor.companyLabel,
         display_name: vendor.displayName,
         active: vendor.active,
         bill_count: vendor.billCount,
