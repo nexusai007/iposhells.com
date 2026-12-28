@@ -8,6 +8,7 @@ export type VendorAnalyticsSourceRecord = {
 
 export type VendorConcentrationRow = {
   vendor_reference: string;
+  company_label: string;
   display_name: string;
   active: boolean | null;
   bill_count: number;
