@@ -2,11 +2,11 @@
 
 Checkpoint: 2026-12-28. This matrix is evidence-led; a code path or green build does not equal end-to-end certification.
 
-Verified Preview build: `https://iposhells-site-8vstw9yt4-richs-projects-bbfddc43.vercel.app` · deployment `dpl_BSRiuLxCnBRYAhLBoK8yuQS7imkd` · commit `575589f7b267a602c4da59ee54404f4c3edaf5e2`. Vercel reports READY; 127 tests passed, 0 failed; TypeScript and production build completed.
+Verified Preview build: `https://iposhells-site-hxg36ofvl-richs-projects-bbfddc43.vercel.app` · deployment `dpl_3Dpo4rdCjWbgQQHPwyRaLjsqwe1p` · commit `cd4a555e8ab7cb633c2f4c88dc4ee8a7fc9fefc3`. Vercel reports READY. GitHub Actions reports 140 tests passed, production build/type validation passed, dependency audit found 0 vulnerabilities, and deployed Preview unauthenticated security probes passed (checkout rejected with 401; unsigned Intuit webhook rejected with 400).
 
 | Area | Current evidence | Status |
 |---|---|---|
-| Source identity | PR #52 branch `feat/ap-intelligence-vertical-slice-2026-12-23`; exact commit and READY Preview deployment are recorded above; `/workspace` and `/dashboard/command-center` both return HTTP 200 | PASS for Preview identity |
+| Source identity | PR #52 branch `feat/ap-intelligence-vertical-slice-2026-12-23`; exact commit and READY Preview deployment are recorded above; `/workspace` and `/dashboard/command-center` both return HTTP 200; protected workspace APIs return 401 without a session | PASS for Preview identity |
 | Public site and commercial boundary | No changes to LIVE Stripe products, six payment links, prices, tax settings, Production Supabase or public marketing-site design | PASS — unchanged |
 | TEST schema | 5.0 migrations are present in isolated project `bylzhmpcsyexhibfzcmx`; 11 intelligence tables verified; RLS enabled; customer INSERT denied; append-only evidence/event tables deny service-role UPDATE/DELETE | PASS for schema/security posture |
 | Build and Preview | Exact branch commit deployed READY; Command Centre route HTTP 200; protected QuickBooks status endpoint returns 401 without a customer session | PASS for deploy and unauthenticated boundary |
@@ -18,8 +18,8 @@ Verified Preview build: `https://iposhells-site-8vstw9yt4-richs-projects-bbfddc4
 | Predictive Early Warning | Evidence-backed overdue, vendor-concentration and stale-source indicators are implemented with five deterministic tests; historical predictive-model validation is not completed | NOT CERTIFIED |
 | Governed Automation | Readiness rubric and hard authorization gate implemented; no autonomous execution enabled | PARTIAL |
 | Executive workspace | Command Centre and integrated workspace route implemented; role administration and complete executive reporting still require review | PARTIAL |
-| QuickBooks OAuth | Free Intuit Developer sandbox exists; credentials are branch-scoped; no successful OAuth callback/token exchange demonstrated | BLOCKED |
-| QuickBooks initial sync | No verified imported source records or completed sync run in isolated TEST | BLOCKED |
+| QuickBooks OAuth | Free Intuit Developer sandbox company `Sandbox Company US 594a` exists; five OAuth environment entries are scoped to the current Preview branch; callback URL and sandbox environment verified; no successful OAuth callback/token exchange demonstrated | BLOCKED |
+| QuickBooks initial sync | Isolated TEST still has zero QuickBooks connections, zero normalized source records and zero completed sync runs | BLOCKED |
 | QuickBooks webhooks | Endpoint exists; signed delivery, invalid-signature rejection and replay idempotency not demonstrated | BLOCKED |
 | Authentication and email | Signup, confirmation, resend, recovery and fresh-login journey not fully browser/inbox certified on the current Preview | BLOCKED |
 | Stripe TEST lifecycle | Hosted checkout, signed event, reconciliation, entitlement, cancellation and renewal not certified end-to-end on current Preview | BLOCKED |
