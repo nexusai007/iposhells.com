@@ -15,6 +15,28 @@ describe("QuickBooks numeric normalization", () => {
     assert.equal(parseQuickBooksNumericValue("125.75"), 125.75);
   });
 
+  it("normalizes a versioned vendor master without copying contact PII", () => {
+    const result = normalizeQuickBooksRecord("Vendor", {
+      Id: "vendor-7",
+      DisplayName: "Northwind Supplies",
+      CompanyName: "Northwind Supplies Ltd.",
+      Active: false,
+      Vendor1099: true,
+      PrimaryEmailAddr: { Address: "private@example.com" },
+    }, "sandbox-realm");
+    assert.equal(result.recordStatus, "normalized");
+    assert.equal(result.normalizedData.display_name, "Northwind Supplies");
+    assert.equal(result.normalizedData.active, false);
+    assert.equal(result.normalizedData.vendor_1099, true);
+    assert.equal(JSON.stringify(result.normalizedData).includes("private@example.com"), false);
+  });
+
+  it("quarantines a vendor without a display name", () => {
+    const result = normalizeQuickBooksRecord("Vendor", { Id: "vendor-no-name" }, "sandbox-realm");
+    assert.equal(result.recordStatus, "quarantined");
+    assert.match(result.quarantineReason || "", /display name is missing/);
+  });
+
   it("quarantines a bill with a missing total instead of fabricating a zero-value bill", () => {
     const result = normalizeQuickBooksRecord("Bill", {
       Id: "bill-null-total",
