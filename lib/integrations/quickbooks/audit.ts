@@ -20,7 +20,7 @@ export async function loadQuickBooksAuditRecords(
       .eq("user_id", userId)
       .eq("connection_id", connectionId)
       .eq("record_status", "normalized")
-      .in("entity_type", ["Bill", "Purchase", "Invoice"])
+      .in("entity_type", ["Bill", "Purchase", "Invoice", "Vendor"])
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error("Unable to load normalized QuickBooks records for analysis.");
     const page = (data || []) as QuickBooksAuditRecord[];
@@ -89,6 +89,23 @@ export async function executeQuickBooksAuditAndReport(args: {
           source_fingerprint: record.source_fingerprint,
         };
       });
+      const vendorVersionId = finding.evidence.vendor_master_source_version_id;
+      if (typeof vendorVersionId === "string") {
+        const vendor = apSourceById.get(vendorVersionId);
+        if (!vendor || vendor.entity_type !== "Vendor") {
+          throw new Error("AP vendor finding references a vendor master outside the loaded tenant dataset.");
+        }
+        sourceRefs.push({
+          provider: "quickbooks",
+          connection_id: vendor.connection_id,
+          sync_run_id: vendor.sync_run_id,
+          entity_type: vendor.entity_type,
+          source_record_row_id: vendor.id,
+          source_record_id: vendor.source_record_id,
+          source_version_id: vendor.source_version_id,
+          source_fingerprint: vendor.source_fingerprint,
+        });
+      }
       const titleByCategory: Record<string, string> = {
         po_amount_mismatch: "Invoice amount differs from purchase-order evidence",
         missing_receipt_evidence: "Expected receipt evidence is missing",
