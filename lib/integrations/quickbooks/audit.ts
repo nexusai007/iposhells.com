@@ -3,6 +3,7 @@ import { buildQuickBooksFindings, type QuickBooksAuditRecord, type QuickBooksFin
 import { analyzeAccountsPayable } from "../../finance/ap/analyze.ts";
 import { mapQuickBooksBillsToAP } from "../../finance/ap/quickbooks-adapter.ts";
 import { persistQuickBooksBillGraph } from "../../intelligence/quickbooks-graph.ts";
+import { buildAccountConcentration } from "../../intelligence/account-concentration.ts";
 import { generateExecutivePdf } from "../../reports/pdf.ts";
 
 const PAGE_SIZE = 1000;
@@ -69,6 +70,7 @@ export async function executeQuickBooksAuditAndReport(args: {
   if (syncRunError || !syncRunData) throw new Error("Unable to load the reconciliation record for this report.");
   const asOfDate = new Date().toISOString();
   const graphStats = await persistQuickBooksBillGraph(admin, userId, typedRecords);
+  const accountConcentration = buildAccountConcentration(typedRecords);
   const apRecords = mapQuickBooksBillsToAP(typedRecords);
   const apAnalysis = analyzeAccountsPayable(apRecords, { asOfDate });
   const apSourceById = new Map(typedRecords.map((record) => [record.source_version_id, record]));
@@ -222,6 +224,15 @@ export async function executeQuickBooksAuditAndReport(args: {
         vendor_master_records_included: typedRecords.some((record) => record.entity_type === "Vendor"),
         unmatched_vendor_references_are_reference_only: true,
       },
+      expense_category_intelligence: accountConcentration.map((group) => ({
+        currency: group.currency,
+        total_categorized_amount_minor_units: group.total_categorized_amount_minor_units,
+        categorized_line_count: group.categorized_line_count,
+        categorized_bill_count: group.categorized_bill_count,
+        account_count: group.account_count,
+        uncategorized_bill_count: group.uncategorized_bill_count,
+        top_accounts: group.top_accounts.slice(0, 10),
+      })),
       accounts_payable_controls: {
         ruleset_version: apAnalysis.ruleset_version,
         bill_records_assessed: apAnalysis.records_assessed,
@@ -301,6 +312,17 @@ export async function executeQuickBooksAuditAndReport(args: {
         ],
       },
       {
+        heading: "Expense category intelligence",
+        lines: accountConcentration.length ? accountConcentration.flatMap((group) => [
+          group.currency + ": " + group.total_categorized_amount_minor_units + " minor units across " + group.categorized_line_count + " categorized lines, " + group.categorized_bill_count + " bills and " + group.account_count + " accounts.",
+          "Bills with incomplete category coverage: " + group.uncategorized_bill_count + ".",
+          ...group.top_accounts.slice(0, 10).map((account) =>
+            account.account_name + " (" + account.company_label + "): " + account.amount_minor_units + " minor units; " + account.share_percent + "% of categorized amount; " + account.bill_count + " bills; " + account.line_count + " lines."
+          ),
+          "",
+        ]) : ["No account-based Bill expense lines were available for category concentration analysis."],
+      },
+      {
         heading: "Accounts payable evidence coverage",
         lines: [
           `Ruleset: ${apAnalysis.ruleset_version}`,
@@ -344,6 +366,7 @@ export async function executeQuickBooksAuditAndReport(args: {
         quarantined_counts: syncRunData.quarantined_counts,
         accounts_payable_controls: summary.accounts_payable_controls,
         operational_intelligence_graph: summary.operational_intelligence_graph,
+        expense_category_intelligence: summary.expense_category_intelligence,
       },
     }, { onConflict: "sync_run_id" });
     if (reportError) throw new Error("Unable to register the executive PDF report.");
