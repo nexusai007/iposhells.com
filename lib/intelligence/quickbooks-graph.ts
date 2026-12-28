@@ -218,10 +218,17 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
     });
     }
 
-    for (const dimension of [
+    const classRefs = Array.isArray(data.class_refs)
+      ? data.class_refs.map((item) => item && typeof item === "object" ? item as Record<string, unknown> : {})
+      : [];
+    if (!classRefs.length && str(data.class_ref)) {
+      classRefs.push({ id: str(data.class_ref), name: str(data.class_name) });
+    }
+    const dimensions = [
       { entity: "Department", kind: "department", ref: str(data.department_ref), label: str(data.department_name) },
-      { entity: "Class", kind: "class", ref: str(data.class_ref), label: str(data.class_name) },
-    ]) {
+      ...classRefs.map((item) => ({ entity: "Class", kind: "class", ref: str(item.id), label: str(item.name) })),
+    ].filter((item, index, all) => item.ref && all.findIndex((candidate) => candidate.entity === item.entity && candidate.ref === item.ref) === index);
+    for (const dimension of dimensions) {
       if (!dimension.ref) continue;
       let targetKey = dimensionNodeByExternalId.get(dimension.entity + "|" + dimension.ref);
       if (!targetKey) {
