@@ -70,15 +70,12 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
   const accountMasters = new Map(records.filter((record) => record.entity_type === "Account")
     .map((record) => [[text(record.connection_id) || "default", record.source_record_id].join("|"), record.normalized_data]));
   const groups = new Map<string, Aggregate>();
-  const billsWithCategorizedLines = new Set<string>();
-  const billsSeen = new Set<string>();
   const billsWithUncategorizedLines = new Set<string>();
 
   for (const record of records) {
     if (record.entity_type !== "Bill") continue;
     const connectionId = text(record.connection_id) || "default";
     const billKey = connectionId + "|" + record.source_record_id;
-    billsSeen.add(billKey);
     const data = record.normalized_data;
     const currency = text(data.currency).toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) {
@@ -86,10 +83,10 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
       continue;
     }
     const lines = Array.isArray(data.lines) ? data.lines : [];
-    let billHasCategorizedLine = false;
     for (const value of lines) {
       if (!value || typeof value !== "object") continue;
       const line = value as Record<string, unknown>;
+      if (line.detail_type === "ItemBasedExpenseLineDetail") { billsWithUncategorizedLines.add(billKey); continue; }
       if (line.detail_type !== "AccountBasedExpenseLineDetail") continue;
       const accountReference = text(line.account_ref);
       const amount = minorUnits(line.amount, currency);
@@ -97,7 +94,6 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
         billsWithUncategorizedLines.add(billKey);
         continue;
       }
-      billHasCategorizedLine = true;
       const key = [currency, connectionId, accountReference].join("|");
       const master = accountMasters.get([connectionId, accountReference].join("|"));
       const companyLabel = text(record.connection_label) || "QuickBooks company " + connectionId.slice(0, 8);
@@ -134,8 +130,7 @@ export function buildAccountConcentration(records: AccountAnalyticsSourceRecord[
       }
       groups.set(key, aggregate);
     }
-    if (billHasCategorizedLine) billsWithCategorizedLines.add(billKey);
-    else billsWithUncategorizedLines.add(billKey);
+    if (!lines.length) billsWithUncategorizedLines.add(billKey);
   }
 
   const byCurrency = new Map<string, Aggregate[]>();
