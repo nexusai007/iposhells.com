@@ -140,6 +140,53 @@ export function normalizeQuickBooksRecord(
         department_name: stringValue(object(raw.DepartmentRef).name),
         class_ref: stringValue(object(raw.ClassRef).value),
         class_name: stringValue(object(raw.ClassRef).name),
+        lines: (Array.isArray(raw.Line) ? raw.Line : []).map((lineValue) => {
+          const line = object(lineValue);
+          const detailType = stringValue(line.DetailType);
+          const detail = object(detailType === "ItemBasedExpenseLineDetail"
+            ? line.ItemBasedExpenseLineDetail
+            : detailType === "AccountBasedExpenseLineDetail"
+              ? line.AccountBasedExpenseLineDetail
+              : {});
+          const accountRef = object(detail.AccountRef);
+          const itemRef = object(detail.ItemRef);
+          const classRef = object(detail.ClassRef);
+          const customerRef = object(detail.CustomerRef);
+          return {
+            line_id: stringValue(line.Id),
+            line_number: parseQuickBooksNumericValue(line.LineNum),
+            detail_type: detailType,
+            description: stringValue(line.Description),
+            amount: parseQuickBooksNumericValue(line.Amount),
+            account_ref: stringValue(accountRef.value),
+            account_name: stringValue(accountRef.name),
+            item_ref: stringValue(itemRef.value),
+            item_name: stringValue(itemRef.name),
+            class_ref: stringValue(classRef.value),
+            class_name: stringValue(classRef.name),
+            customer_ref: stringValue(customerRef.value),
+            customer_name: stringValue(customerRef.name),
+            billable_status: stringValue(detail.BillableStatus),
+          };
+        }),
+        account_refs: (() => {
+          const refs = new Map<string, { id: string; name: string | null; line_ids: string[]; amounts: number[] }>();
+          const lines = Array.isArray(raw.Line) ? raw.Line : [];
+          for (const lineValue of lines) {
+            const line = object(lineValue);
+            const detailType = stringValue(line.DetailType);
+            const detail = object(detailType === "AccountBasedExpenseLineDetail" ? line.AccountBasedExpenseLineDetail : {});
+            const accountRef = object(detail.AccountRef);
+            const id = stringValue(accountRef.value);
+            if (!id) continue;
+            const existing = refs.get(id) || { id, name: stringValue(accountRef.name), line_ids: [], amounts: [] };
+            if (stringValue(line.Id)) existing.line_ids.push(stringValue(line.Id)!);
+            const lineAmount = parseQuickBooksNumericValue(line.Amount);
+            if (lineAmount !== null) existing.amounts.push(lineAmount);
+            refs.set(id, existing);
+          }
+          return [...refs.values()];
+        })(),
         class_refs: (() => {
           const refs = new Map<string, string | null>();
           const transactionRef = stringValue(object(raw.ClassRef).value);
