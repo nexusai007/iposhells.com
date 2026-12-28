@@ -11,6 +11,9 @@ export type VendorConcentrationRow = {
   bill_count: number;
   amount_minor_units: number;
   share_percent: number;
+  outstanding_minor_units: number;
+  overdue_minor_units: number;
+  bills_with_known_balance: number;
 };
 
 export type VendorConcentrationSummary = {
@@ -18,6 +21,10 @@ export type VendorConcentrationSummary = {
   total_bill_amount_minor_units: number;
   bill_count: number;
   vendor_count: number;
+  outstanding_balance_minor_units: number;
+  overdue_balance_minor_units: number;
+  bills_with_known_balance: number;
+  bills_with_unknown_balance: number;
   top_vendors: VendorConcentrationRow[];
 };
 
@@ -28,6 +35,9 @@ type VendorAggregate = {
   active: boolean | null;
   amountMinorUnits: number;
   billCount: number;
+  outstandingMinorUnits: number;
+  overdueMinorUnits: number;
+  billsWithKnownBalance: number;
 };
 
 function text(value: unknown): string {
@@ -53,7 +63,9 @@ function minorUnits(value: unknown, currency: string): number | null {
  * This is recorded bill volume, not cash paid, realized savings, or a forecast.
  * No currency conversion is performed.
  */
-export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[]): VendorConcentrationSummary[] {
+export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[], asOfDate = new Date().toISOString()): VendorConcentrationSummary[] {
+  const asOf = Date.parse(asOfDate);
+  if (!Number.isFinite(asOf)) throw new Error("A valid as-of timestamp is required.");
   const vendorMasters = new Map(records.filter((record) => record.entity_type === "Vendor")
     .map((record) => [record.source_record_id, record.normalized_data]));
   const groups = new Map<string, VendorAggregate>();
@@ -66,6 +78,10 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[])
     if (!vendorReference || !/^[A-Z]{3}$/.test(currency)) continue;
     const amount = minorUnits(data.total_amount, currency);
     if (amount === null) continue;
+    const balance = minorUnits(data.balance, currency);
+    const dueAt = Date.parse(text(data.due_date));
+    const outstanding = balance ?? 0;
+    const overdue = balance !== null && balance > 0 && Number.isFinite(dueAt) && dueAt < asOf ? balance : 0;
     const key = currency + "|" + vendorReference;
     const master = vendorMasters.get(vendorReference);
     const displayName = text(master?.display_name) || "Vendor " + vendorReference;
@@ -74,9 +90,17 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[])
     if (existing) {
       existing.amountMinorUnits += amount;
       existing.billCount += 1;
-      if (!Number.isSafeInteger(existing.amountMinorUnits)) throw new Error("Vendor amount aggregation exceeded the safe integer range.");
+      existing.outstandingMinorUnits += outstanding;
+      existing.overdueMinorUnits += overdue;
+      if (balance !== null) existing.billsWithKnownBalance += 1;
+      if (![existing.amountMinorUnits, existing.outstandingMinorUnits, existing.overdueMinorUnits].every(Number.isSafeInteger)) {
+        throw new Error("Vendor amount aggregation exceeded the safe integer range.");
+      }
     } else {
-      groups.set(key, { currency, vendorReference, displayName, active, amountMinorUnits: amount, billCount: 1 });
+      groups.set(key, {
+        currency, vendorReference, displayName, active, amountMinorUnits: amount, billCount: 1,
+        outstandingMinorUnits: outstanding, overdueMinorUnits: overdue, billsWithKnownBalance: balance === null ? 0 : 1,
+      });
     }
   }
 
@@ -85,13 +109,21 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[])
 
   return [...byCurrency.entries()].map(([currency, vendors]) => {
     const total = vendors.reduce((sum, vendor) => sum + vendor.amountMinorUnits, 0);
-    if (!Number.isSafeInteger(total)) throw new Error("Vendor concentration total exceeded the safe integer range.");
+    const outstandingTotal = vendors.reduce((sum, vendor) => sum + vendor.outstandingMinorUnits, 0);
+    const overdueTotal = vendors.reduce((sum, vendor) => sum + vendor.overdueMinorUnits, 0);
+    const knownBalanceBills = vendors.reduce((sum, vendor) => sum + vendor.billsWithKnownBalance, 0);
+    const totalBills = vendors.reduce((sum, vendor) => sum + vendor.billCount, 0);
+    if (![total, outstandingTotal, overdueTotal].every(Number.isSafeInteger)) throw new Error("Vendor concentration total exceeded the safe integer range.");
     const ranked = [...vendors].sort((a, b) => b.amountMinorUnits - a.amountMinorUnits || a.vendorReference.localeCompare(b.vendorReference));
     return {
       currency,
       total_bill_amount_minor_units: total,
       bill_count: vendors.reduce((sum, vendor) => sum + vendor.billCount, 0),
       vendor_count: vendors.length,
+      outstanding_balance_minor_units: outstandingTotal,
+      overdue_balance_minor_units: overdueTotal,
+      bills_with_known_balance: knownBalanceBills,
+      bills_with_unknown_balance: totalBills - knownBalanceBills,
       top_vendors: ranked.slice(0, 10).map((vendor) => ({
         vendor_reference: vendor.vendorReference,
         display_name: vendor.displayName,
@@ -99,6 +131,9 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[])
         bill_count: vendor.billCount,
         amount_minor_units: vendor.amountMinorUnits,
         share_percent: total > 0 ? Number((vendor.amountMinorUnits / total * 100).toFixed(2)) : 0,
+        outstanding_minor_units: vendor.outstandingMinorUnits,
+        overdue_minor_units: vendor.overdueMinorUnits,
+        bills_with_known_balance: vendor.billsWithKnownBalance,
       })),
     };
   }).sort((a, b) => a.currency.localeCompare(b.currency));
