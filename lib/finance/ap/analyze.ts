@@ -248,6 +248,7 @@ export function analyzeAccountsPayable(
       addFinding("AP_INACTIVE_VENDOR", "vendor_master_exception", "high", "high", [row.source_id], {
         vendor_id: row.vendor_id,
         vendor_status: row.vendor_status,
+        vendor_master_source_version_id: evidence.vendor_master_source_version_id ?? null,
       }, "The invoice references a vendor whose available master record is marked inactive.");
     }
   }
