@@ -49,6 +49,22 @@ describe("QuickBooks numeric normalization", () => {
     assert.equal(klass.normalizedData.fully_qualified_name, "Services:Field");
   });
 
+  it("extracts distinct Class references from expense line details", () => {
+    const result = normalizeQuickBooksRecord("Bill", {
+      Id: "bill-classes", TxnDate: "2026-12-01", TotalAmt: 175,
+      CurrencyRef: { value: "USD" }, Balance: 175,
+      Line: [
+        { DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { ClassRef: { value: "class-1", name: "Operations" } } },
+        { DetailType: "ItemBasedExpenseLineDetail", ItemBasedExpenseLineDetail: { ClassRef: { value: "class-2", name: "Field Services" } } },
+        { DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { ClassRef: { value: "class-1", name: "Operations" } } },
+      ],
+    }, "sandbox-realm");
+    assert.deepEqual(result.normalizedData.class_refs, [
+      { id: "class-1", name: "Operations" },
+      { id: "class-2", name: "Field Services" },
+    ]);
+  });
+
   it("quarantines a vendor without a display name", () => {
     const result = normalizeQuickBooksRecord("Vendor", { Id: "vendor-no-name" }, "sandbox-realm");
     assert.equal(result.recordStatus, "quarantined");
