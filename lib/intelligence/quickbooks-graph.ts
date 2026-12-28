@@ -118,14 +118,14 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
     entities.set(entityKey, {
       user_id: userId, entity_type: kind, provider: "quickbooks",
       external_key: record.source_record_id, canonical_key: canonicalKey,
-      display_label: name, lifecycle_status,
+      display_label: name, lifecycle_status: lifecycleStatus,
       source_version_id: record.source_version_id,
       observed_at: record.source_version_created_at, attributes,
     });
     observations.push({
       entity_key: entityKey, source_version_id: record.source_version_id,
       observation_type: "quickbooks_" + kind + "_master_snapshot",
-      lifecycle_status, observed_at: record.source_version_created_at, attributes,
+      lifecycle_status: lifecycleStatus, observed_at: record.source_version_created_at, attributes,
     });
     dimensionNodeByExternalId.set(record.entity_type + "|" + record.source_record_id, entityKey);
   }
