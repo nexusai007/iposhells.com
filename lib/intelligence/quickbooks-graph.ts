@@ -51,6 +51,7 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
   const observations: GraphObservationRow[] = [];
   const relationships: GraphRelationshipRow[] = [];
   const vendorNodeByExternalId = new Map<string, string>();
+  const dimensionNodeByExternalId = new Map<string, string>();
 
   // Versioned QuickBooks Vendor master records are authoritative for the
   // vendor's display label and active/inactive lifecycle. No PII is copied.
@@ -93,6 +94,40 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
       attributes,
     });
     vendorNodeByExternalId.set(record.source_record_id, entityKey);
+  }
+
+  // Department and Class master lists provide real organizational dimensions.
+  for (const record of records.filter((item) => item.entity_type === "Department" || item.entity_type === "Class")) {
+    if (!record.source_version_id || !record.source_version_created_at) {
+      throw new Error("QuickBooks " + record.entity_type + " graph ingestion requires immutable source-version provenance.");
+    }
+    const data = record.normalized_data;
+    const name = str(data.name) || str(data.fully_qualified_name);
+    if (!name) continue;
+    const kind = record.entity_type === "Department" ? "department" : "class";
+    const canonicalKey = kind + ":" + record.source_record_id;
+    const entityKey = kind + "|" + canonicalKey;
+    const active = data.active;
+    const lifecycleStatus = active === true ? "active" : active === false ? "inactive" : "unknown";
+    const attributes = {
+      fully_qualified_name: str(data.fully_qualified_name) || name,
+      parent_reference: str(data.parent_ref) || null,
+      is_sub_entity: data.is_sub_entity === true,
+      source_fingerprint: record.source_fingerprint,
+    };
+    entities.set(entityKey, {
+      user_id: userId, entity_type: kind, provider: "quickbooks",
+      external_key: record.source_record_id, canonical_key: canonicalKey,
+      display_label: name, lifecycle_status,
+      source_version_id: record.source_version_id,
+      observed_at: record.source_version_created_at, attributes,
+    });
+    observations.push({
+      entity_key: entityKey, source_version_id: record.source_version_id,
+      observation_type: "quickbooks_" + kind + "_master_snapshot",
+      lifecycle_status, observed_at: record.source_version_created_at, attributes,
+    });
+    dimensionNodeByExternalId.set(record.entity_type + "|" + record.source_record_id, entityKey);
   }
 
   for (const record of records.filter((item) => item.entity_type === "Bill")) {
@@ -140,7 +175,7 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
       attributes: billAttributes,
     });
 
-    if (!vendorRef) continue;
+    if (vendorRef) {
     let vendorEntityKey = vendorNodeByExternalId.get(vendorRef);
     if (!vendorEntityKey) {
       const vendorKey = `vendor-reference:${vendorRef}`;
@@ -171,23 +206,52 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
       to_key: vendorEntityKey,
       source_version_id: record.source_version_id,
       relationship_type: vendorNodeByExternalId.has(vendorRef) ? "bill_vendor_master_link" : "bill_vendor_reference_observed",
-      valid_from: observedAt,
-      observed_at: observedAt,
-      confidence: 1,
+      valid_from: observedAt, observed_at: observedAt, confidence: 1,
       evidence: {
-        provider: "quickbooks",
-        entity_type: "Bill",
-        source_record_id: record.source_record_id,
-        source_fingerprint: record.source_fingerprint,
-        document_number: documentNumber || null,
-        vendor_reference: vendorRef,
-        transaction_date: transactionDate || null,
-        due_date: dueDate || null,
-        total_amount: data.total_amount ?? null,
-        currency: currency || null,
+        provider: "quickbooks", entity_type: "Bill",
+        source_record_id: record.source_record_id, source_fingerprint: record.source_fingerprint,
+        document_number: documentNumber || null, vendor_reference: vendorRef,
+        transaction_date: transactionDate || null, due_date: dueDate || null,
+        total_amount: data.total_amount ?? null, currency: currency || null,
         outstanding_balance: data.balance ?? null,
       },
     });
+    }
+
+    for (const dimension of [
+      { entity: "Department", kind: "department", ref: str(data.department_ref), label: str(data.department_name) },
+      { entity: "Class", kind: "class", ref: str(data.class_ref), label: str(data.class_name) },
+    ]) {
+      if (!dimension.ref) continue;
+      let targetKey = dimensionNodeByExternalId.get(dimension.entity + "|" + dimension.ref);
+      if (!targetKey) {
+        const canonicalKey = dimension.kind + "-reference:" + dimension.ref;
+        targetKey = dimension.kind + "_reference|" + canonicalKey;
+        entities.set(targetKey, {
+          user_id: userId, entity_type: dimension.kind + "_reference", provider: "quickbooks",
+          external_key: dimension.ref, canonical_key: canonicalKey,
+          display_label: dimension.label || ("QuickBooks " + dimension.kind + " reference " + dimension.ref),
+          lifecycle_status: "unknown", source_version_id: null, observed_at: observedAt,
+          attributes: { reference_only: true, source_field: "Bill." + dimension.entity.toLowerCase() + "_ref" },
+        });
+        observations.push({
+          entity_key: targetKey, source_version_id: record.source_version_id,
+          observation_type: "quickbooks_" + dimension.kind + "_reference_observed",
+          lifecycle_status: "unknown", observed_at: observedAt,
+          attributes: { reference_only: true, source_field: "Bill." + dimension.entity.toLowerCase() + "_ref", source_reference: dimension.ref },
+        });
+      }
+      relationships.push({
+        from_key: billEntityKey, to_key: targetKey, source_version_id: record.source_version_id,
+        relationship_type: "bill_" + dimension.kind + "_assignment",
+        valid_from: observedAt, observed_at: observedAt, confidence: 1,
+        evidence: {
+          provider: "quickbooks", entity_type: "Bill", source_record_id: record.source_record_id,
+          source_fingerprint: record.source_fingerprint, source_reference: dimension.ref,
+          source_master_linked: dimensionNodeByExternalId.has(dimension.entity + "|" + dimension.ref),
+        },
+      });
+    }
   }
 
   return {
