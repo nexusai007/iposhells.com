@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentration";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +37,24 @@ export async function GET() {
       return NextResponse.json({ error: "Some operational intelligence records are temporarily unavailable. Please try again or contact support." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
 
+    // Service-role access is used only after authenticating the customer and
+    // explicitly constraining the query to that user's tenant.
+    const sourceResult = workflows.includes("multi-system-sync")
+      ? await createSupabaseAdminClient().from("integration_source_records")
+          .select("entity_type,source_record_id,normalized_data")
+          .eq("user_id", user.id)
+          .eq("record_status", "normalized")
+          .in("entity_type", ["Bill", "Vendor"])
+          .order("source_updated_at", { ascending: false })
+          .limit(10001)
+      : { data: [], error: null };
+    if (sourceResult.error) {
+      console.error("runaudit.workspace.vendor_analytics_read_failed");
+      return NextResponse.json({ error: "Vendor analytics are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const vendorSourceRows = (sourceResult.data || []).slice(0, 10000);
+    const vendorConcentration = buildVendorConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; normalized_data: Record<string, unknown> }>);
+
     return NextResponse.json({
       generated_at: new Date().toISOString(),
       evidence_scope: "tenant-scoped source-backed records",
@@ -44,7 +64,13 @@ export async function GET() {
       interventions: interventions.data || [],
       financial_evidence: ledger.data || [],
       improvement_measurements: measurements.data || [],
-      automation_readiness: readiness.data || []
+      automation_readiness: readiness.data || [],
+      vendor_concentration: vendorConcentration,
+      vendor_analytics_coverage: {
+        source_records_reviewed: vendorSourceRows.length,
+        truncated: (sourceResult.data || []).length > 10000,
+        interpretation: "Recorded QuickBooks Bill document amounts, not confirmed cash disbursements or realized savings; totals remain separated by source currency."
+      }
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     console.error("runaudit.workspace.intelligence_failed");
