@@ -21,6 +21,15 @@ export type VendorConcentrationSummary = {
   top_vendors: VendorConcentrationRow[];
 };
 
+type VendorAggregate = {
+  currency: string;
+  vendorReference: string;
+  displayName: string;
+  active: boolean | null;
+  amountMinorUnits: number;
+  billCount: number;
+};
+
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -47,14 +56,7 @@ function minorUnits(value: unknown, currency: string): number | null {
 export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[]): VendorConcentrationSummary[] {
   const vendorMasters = new Map(records.filter((record) => record.entity_type === "Vendor")
     .map((record) => [record.source_record_id, record.normalized_data]));
-  const groups = new Map<string, {
-    currency: string;
-    vendorReference: string;
-    displayName: string;
-    active: boolean | null;
-    amountMinorUnits: number;
-    billCount: number;
-  }>();
+  const groups = new Map<string, VendorAggregate>();
 
   for (const record of records) {
     if (record.entity_type !== "Bill") continue;
@@ -78,7 +80,7 @@ export function buildVendorConcentration(records: VendorAnalyticsSourceRecord[])
     }
   }
 
-  const byCurrency = new Map<string, typeof groups extends Map<string, infer V> ? V[] : never>();
+  const byCurrency = new Map<string, VendorAggregate[]>();
   for (const item of groups.values()) byCurrency.set(item.currency, [...(byCurrency.get(item.currency) || []), item]);
 
   return [...byCurrency.entries()].map(([currency, vendors]) => {
