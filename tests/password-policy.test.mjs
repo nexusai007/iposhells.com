@@ -13,6 +13,7 @@ describe("customer password policy", () => {
     assert.match(validateCustomerPassword("ALLUPPERCASE9!"), /lowercase/);
     assert.match(validateCustomerPassword("alllowercase9!"), /uppercase/);
     assert.match(validateCustomerPassword("NoNumberHere!"), /number/);
-    assert.match(validateCustomerPassword("NoSymbol1234"), /symbol/);\n    assert.match(validateCustomerPassword("NoSymbol1234 "), /symbol/);
+    assert.match(validateCustomerPassword("NoSymbol1234"), /symbol/);
+    assert.match(validateCustomerPassword("NoSymbol1234 "), /symbol/);
   });
 });
