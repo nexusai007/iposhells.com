@@ -18,7 +18,7 @@ export default function SignupPage() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
-      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+      const callback = `https://runaudit.io/auth/callback?next=${encodeURIComponent(next)}`;
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email, password, options: { emailRedirectTo: callback }
       });
