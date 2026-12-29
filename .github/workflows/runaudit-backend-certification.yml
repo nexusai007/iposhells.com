@@ -40,6 +40,11 @@ jobs:
         continue-on-error: true
         run: npm test
 
+      - name: Focused RunAudit 5.0 suite
+        id: focused
+        continue-on-error: true
+        run: npm run test:5.0
+
       - name: Production build and type validation
         id: build
         continue-on-error: true
@@ -86,6 +91,7 @@ jobs:
         if: always()
         env:
           UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          FOCUSED_OUTCOME: ${{ steps.focused.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
@@ -109,6 +115,7 @@ jobs:
             trigger: process.env.EVENT_NAME,
             checks: {
               unit_and_regression_tests: outcome(process.env.UNIT_OUTCOME),
+              focused_5_0_suite: outcome(process.env.FOCUSED_OUTCOME),
               production_build_and_type_validation: outcome(process.env.BUILD_OUTCOME),
               dependency_security_audit: outcome(process.env.AUDIT_OUTCOME),
               preview_unauthenticated_checkout_and_webhook: process.env.PREVIEW_BLOCKED === "true"
@@ -157,6 +164,7 @@ jobs:
           PREVIEW_BLOCKED: ${{ steps.preview.outputs.blocked || '' }}
         run: |
           test "$UNIT_OUTCOME" = "success"
+          test "$FOCUSED_OUTCOME" = "success"
           test "$BUILD_OUTCOME" = "success"
           test "$AUDIT_OUTCOME" = "success"
           if [ -n "$PREVIEW_INPUT" ] && [ "$PREVIEW_BLOCKED" != "true" ]; then test "$PREVIEW_OUTCOME" = "success"; fi
