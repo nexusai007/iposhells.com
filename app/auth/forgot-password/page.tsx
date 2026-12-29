@@ -6,7 +6,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
 
 export default function ForgotPasswordPage() {
-  const [next, setNext] = useState("/workspace");
+  const [next, setNext] = useState("/dashboard/command-center");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
