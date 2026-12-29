@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildQuickBooksBillGraphRows } from "../lib/intelligence/quickbooks-graph.ts";
+import { attachQuickBooksSourceVersions, buildQuickBooksBillGraphRows } from "../lib/intelligence/quickbooks-graph.ts";
 
 const bill = {
   id: "bill-row-1",
@@ -32,6 +32,7 @@ describe("QuickBooks operational graph mapping", () => {
     const vendor = graph.entities.find((entity) => entity.entity_type === "vendor_reference");
     assert.equal(vendor?.lifecycle_status, "unknown");
     assert.equal(vendor?.attributes.reference_only, true);
+    assert.equal(vendor?.source_version_id, bill.source_version_id);
     assert.equal(graph.relationships[0].relationship_type, "bill_vendor_reference_observed");
     assert.equal(graph.relationships[0].source_version_id, bill.source_version_id);
   });
@@ -152,6 +153,31 @@ describe("QuickBooks operational graph mapping", () => {
     assert.equal(graph.entities.length, 1);
     assert.equal(graph.observations.length, 1);
     assert.equal(graph.relationships.length, 0);
+  });
+
+
+  it("attaches immutable versions by company, entity, record and fingerprint before persistence", () => {
+    const rows = [
+      { ...bill, record_status: "normalized" },
+      { ...bill, connection_id: "connection-2", record_status: "normalized" },
+      { ...bill, record_status: "quarantined", source_record_id: "BAD-1" },
+    ];
+    const versions = [
+      { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", connection_id: "connection-1", entity_type: "Bill", source_record_id: "QB-BILL-1", source_fingerprint: "fingerprint-1", created_at: "2026-10-04T10:00:00.000Z" },
+      { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", connection_id: "connection-2", entity_type: "Bill", source_record_id: "QB-BILL-1", source_fingerprint: "fingerprint-1", created_at: "2026-10-05T10:00:00.000Z" },
+    ];
+    const attached = attachQuickBooksSourceVersions(rows, versions);
+    assert.equal(attached.length, 2);
+    assert.equal(attached[0].source_version_id, versions[0].id);
+    assert.equal(attached[1].source_version_id, versions[1].id);
+    assert.equal(attached[1].source_version_created_at, versions[1].created_at);
+  });
+
+  it("fails closed rather than ingesting a normalized QuickBooks row without an immutable version", () => {
+    assert.throws(
+      () => attachQuickBooksSourceVersions([{ ...bill, record_status: "normalized" }], []),
+      /missing immutable source-version provenance/,
+    );
   });
 
   it("does not treat QuickBooks Purchase entities as Bills or purchase orders", () => {

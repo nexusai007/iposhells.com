@@ -12,6 +12,11 @@ import {
 } from "@/lib/integrations/quickbooks/normalize";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { executeQuickBooksAuditAndReport } from "@/lib/integrations/quickbooks/audit";
+import type { QuickBooksAuditRecord } from "@/lib/integrations/quickbooks/analytics";
+import {
+  attachQuickBooksSourceVersions,
+  persistQuickBooksBillGraph,
+} from "@/lib/intelligence/quickbooks-graph";
 
 type Connection = {
   id: string;
@@ -299,6 +304,49 @@ async function fetchEntityPage(args: {
   return rows as Record<string, unknown>[];
 }
 
+async function persistCurrentQuickBooksOperationalGraph(
+  admin: SupabaseClient,
+  userId: string,
+  connectionId: string,
+) {
+  const entityTypes = ["Account", "Vendor", "Department", "Class", "Bill"];
+  const graphRecords: QuickBooksAuditRecord[] = [];
+  const pageSize = 500;
+  let offset = 0;
+
+  while (true) {
+    const { data: sourceRows, error: sourceError } = await admin.from("integration_source_records")
+      .select("id,connection_id,sync_run_id,entity_type,source_record_id,record_status,normalized_data,source_metadata,source_fingerprint")
+      .eq("user_id", userId)
+      .eq("connection_id", connectionId)
+      .eq("record_status", "normalized")
+      .in("entity_type", entityTypes)
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (sourceError) throw new Error("Unable to load normalized QuickBooks records for the 5.0 operational graph.");
+    const page = sourceRows || [];
+    if (!page.length) break;
+
+    const recordIds = [...new Set(page.map((row) => row.source_record_id))];
+    const fingerprints = [...new Set(page.map((row) => row.source_fingerprint))];
+    const { data: versionRows, error: versionError } = await admin.from("integration_source_record_versions")
+      .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
+      .eq("user_id", userId)
+      .eq("connection_id", connectionId)
+      .in("entity_type", entityTypes)
+      .in("source_record_id", recordIds)
+      .in("source_fingerprint", fingerprints)
+      .limit(pageSize);
+    if (versionError) throw new Error("Unable to load immutable QuickBooks source versions for the 5.0 operational graph.");
+
+    graphRecords.push(...attachQuickBooksSourceVersions(page as any[], (versionRows || []) as any[]));
+    if (page.length < pageSize) break;
+    offset += page.length;
+  }
+
+  return persistQuickBooksBillGraph(admin, userId, graphRecords);
+}
+
 export async function handleQuickBooksSyncJob(
   admin: SupabaseClient,
   job: ClaimedIntegrationJob,
@@ -519,6 +567,17 @@ export async function handleQuickBooksSyncJob(
       };
     }
 
+    // The graph is rebuilt from the current normalized company snapshot after every
+    // initial or incremental sync. This keeps unchanged vendor/dimension masters
+    // available when a changed Bill references them and preserves immutable versions.
+    const graphResult = await persistCurrentQuickBooksOperationalGraph(admin, job.user_id, typedConnection.id);
+    reconciliation.operational_graph = {
+      entities_upserted: graphResult.entitiesUpserted,
+      observations_recorded: graphResult.observationsRecorded,
+      relationships_recorded: graphResult.relationshipsRecorded,
+      source: "normalized QuickBooks records with immutable source-version provenance",
+    };
+
     const completedAt = new Date().toISOString();
     const cursorAfter = { ...cursorBefore, environment: quickBooksEnvironment(), last_synced_at: completedAt };
     const { error: completeError } = await admin.from("integration_sync_runs").update({
@@ -543,7 +602,7 @@ export async function handleQuickBooksSyncJob(
     await admin.from("automation_events").insert({
       user_id: job.user_id,
       event_type: "integration.quickbooks.sync_completed",
-      payload: { connection_id: typedConnection.id, sync_run_id: syncRun.id, sync_mode: syncMode, source_counts: sourceCounts, quarantined_counts: quarantinedCounts },
+      payload: { connection_id: typedConnection.id, sync_run_id: syncRun.id, sync_mode: syncMode, source_counts: sourceCounts, quarantined_counts: quarantinedCounts, operational_graph: reconciliation.operational_graph },
     });
 
     await executeQuickBooksAuditAndReport({

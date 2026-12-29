@@ -1,6 +1,40 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { QuickBooksAuditRecord } from "../integrations/quickbooks/analytics.ts";
 
+export type QuickBooksGraphSourceRecord = QuickBooksAuditRecord & { record_status: string };
+export type QuickBooksGraphSourceVersion = {
+  id: string;
+  connection_id: string;
+  entity_type: string;
+  source_record_id: string;
+  source_fingerprint: string;
+  created_at: string;
+};
+
+/** Attach immutable version IDs to the current normalized source rows before graph ingestion. */
+export function attachQuickBooksSourceVersions(
+  records: QuickBooksGraphSourceRecord[],
+  versions: QuickBooksGraphSourceVersion[],
+): QuickBooksAuditRecord[] {
+  const byKey = new Map(versions.map((version) => [
+    [version.connection_id, version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
+    version,
+  ]));
+  return records.filter((record) => record.record_status === "normalized").map((record) => {
+    const version = byKey.get([
+      record.connection_id, record.entity_type, record.source_record_id, record.source_fingerprint,
+    ].join("|"));
+    if (!version) {
+      throw new Error("A normalized QuickBooks graph source record is missing immutable source-version provenance.");
+    }
+    return {
+      ...record,
+      source_version_id: version.id,
+      source_version_created_at: version.created_at,
+    };
+  });
+}
+
 type GraphEntityRow = {
   user_id: string;
   entity_type: string;
@@ -205,7 +239,7 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
         canonical_key: vendorKey,
         display_label: `QuickBooks vendor reference ${vendorRef}`,
         lifecycle_status: "unknown",
-        source_version_id: null,
+        source_version_id: record.source_version_id,
         observed_at: observedAt,
         attributes: { reference_only: true, source_field: "Bill.vendor_ref" },
       });
