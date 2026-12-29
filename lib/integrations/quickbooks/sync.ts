@@ -309,7 +309,7 @@ async function persistCurrentQuickBooksOperationalGraph(
   userId: string,
   connectionId: string,
 ) {
-  const entityTypes = ["Account", "Vendor", "Department", "Class", "Bill"];
+  const entityTypes = ["Account", "Vendor", "Department", "Class", "Bill", "Invoice"];
   const graphRecords: QuickBooksAuditRecord[] = [];
   const pageSize = 500;
   let offset = 0;
@@ -319,7 +319,7 @@ async function persistCurrentQuickBooksOperationalGraph(
       .select("id,connection_id,sync_run_id,entity_type,source_record_id,record_status,normalized_data,source_metadata,source_fingerprint")
       .eq("user_id", userId)
       .eq("connection_id", connectionId)
-      .eq("record_status", "normalized")
+      .in("record_status", ["normalized", "archived"])
       .in("entity_type", entityTypes)
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);

@@ -114,6 +114,8 @@ export function normalizeQuickBooksRecord(
         account_number: stringValue(raw.AcctNum),
         account_type: accountType,
         account_sub_type: stringValue(raw.AccountSubType),
+        current_balance: parseQuickBooksNumericValue(raw.CurrentBalance),
+        currency,
         active: raw.Active === true,
       };
       if (raw.Active === false) recordStatus = "archived";

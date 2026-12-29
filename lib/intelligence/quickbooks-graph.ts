@@ -20,7 +20,10 @@ export function attachQuickBooksSourceVersions(
     [version.connection_id, version.entity_type, version.source_record_id, version.source_fingerprint].join("|"),
     version,
   ]));
-  return records.filter((record) => record.record_status === "normalized").map((record) => {
+  return records.filter((record) =>
+    record.record_status === "normalized" ||
+    (record.record_status === "archived" && ["Account","Vendor","Department","Class"].includes(record.entity_type))
+  ).map((record) => {
     const version = byKey.get([
       record.connection_id, record.entity_type, record.source_record_id, record.source_fingerprint,
     ].join("|"));
@@ -141,7 +144,7 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
     const entityKey = "account|" + canonicalKey;
     const active = data.active;
     const lifecycleStatus = active === true ? "active" : active === false ? "inactive" : "unknown";
-    const attributes = { account_type: str(data.account_type) || null, account_sub_type: str(data.account_sub_type) || null, account_number: str(data.account_number) || null, source_fingerprint: record.source_fingerprint };
+    const attributes = { account_type: str(data.account_type) || null, account_sub_type: str(data.account_sub_type) || null, account_number: str(data.account_number) || null, current_balance: data.current_balance ?? null, currency: str(data.currency).toUpperCase() || null, source_fingerprint: record.source_fingerprint };
     entities.set(entityKey, { user_id: userId, entity_type: "account", provider: "quickbooks", external_key: record.source_record_id, canonical_key: canonicalKey, display_label: name, lifecycle_status: lifecycleStatus, source_version_id: record.source_version_id, observed_at: record.source_version_created_at, attributes });
     observations.push({ entity_key: entityKey, source_version_id: record.source_version_id, observation_type: "quickbooks_account_master_snapshot", lifecycle_status: lifecycleStatus, observed_at: record.source_version_created_at, attributes });
     dimensionNodeByExternalId.set(record.connection_id + "|Account|" + record.source_record_id, entityKey);
@@ -319,6 +322,76 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
           source_field: dimension.sourceField,
           source_line_ids: dimension.lineIds,
           source_line_amounts: dimension.amounts,
+        },
+      });
+    }
+  }
+
+
+  for (const record of records.filter((item) => item.entity_type === "Invoice")) {
+    if (!record.source_version_id || !record.source_version_created_at) {
+      throw new Error("QuickBooks Invoice graph ingestion requires an immutable source version and its observation timestamp.");
+    }
+    const data = record.normalized_data;
+    const documentNumber = str(data.document_number);
+    const transactionDate = str(data.transaction_date);
+    const dueDate = str(data.due_date);
+    const customerRef = str(data.customer_ref);
+    const currency = str(data.currency).toUpperCase();
+    const observedAt = record.source_version_created_at;
+    const invoiceKey = record.connection_id + ":invoice:" + record.source_record_id;
+    const invoiceEntityKey = "invoice|" + invoiceKey;
+    const invoiceAttributes = {
+      document_number: documentNumber || null,
+      transaction_date: transactionDate || null,
+      due_date: dueDate || null,
+      total_amount: data.total_amount ?? null,
+      currency: currency || null,
+      outstanding_balance: data.balance ?? null,
+      customer_reference: customerRef || null,
+      source_fingerprint: record.source_fingerprint,
+    };
+    entities.set(invoiceEntityKey, {
+      user_id: userId, entity_type: "invoice", provider: "quickbooks",
+      external_key: record.source_record_id, canonical_key: invoiceKey,
+      display_label: documentNumber ? "Invoice " + documentNumber : "Invoice " + record.source_record_id,
+      lifecycle_status: "active", source_version_id: record.source_version_id,
+      observed_at: observedAt, attributes: invoiceAttributes,
+    });
+    observations.push({
+      entity_key: invoiceEntityKey, source_version_id: record.source_version_id,
+      observation_type: "quickbooks_invoice_snapshot", lifecycle_status: "active",
+      observed_at: observedAt, attributes: invoiceAttributes,
+    });
+    if (customerRef) {
+      const customerKey = record.connection_id + ":customer-reference:" + customerRef;
+      const customerEntityKey = "customer_reference|" + customerKey;
+      entities.set(customerEntityKey, {
+        user_id: userId, entity_type: "customer_reference", provider: "quickbooks",
+        external_key: customerRef, canonical_key: customerKey,
+        display_label: "QuickBooks customer reference " + customerRef,
+        lifecycle_status: "unknown", source_version_id: record.source_version_id,
+        observed_at: observedAt,
+        attributes: { reference_only: true, source_field: "Invoice.customer_ref" },
+      });
+      observations.push({
+        entity_key: customerEntityKey, source_version_id: record.source_version_id,
+        observation_type: "quickbooks_customer_reference_observed", lifecycle_status: "unknown",
+        observed_at: observedAt,
+        attributes: { reference_only: true, source_field: "Invoice.customer_ref", customer_reference: customerRef },
+      });
+      relationships.push({
+        from_key: invoiceEntityKey, to_key: customerEntityKey,
+        source_version_id: record.source_version_id,
+        relationship_type: "invoice_customer_reference",
+        valid_from: observedAt, observed_at: observedAt, confidence: 1,
+        evidence: {
+          provider: "quickbooks", entity_type: "Invoice",
+          source_record_id: record.source_record_id, source_fingerprint: record.source_fingerprint,
+          document_number: documentNumber || null, customer_reference: customerRef,
+          transaction_date: transactionDate || null, due_date: dueDate || null,
+          total_amount: data.total_amount ?? null, currency: currency || null,
+          outstanding_balance: data.balance ?? null, reference_only: true,
         },
       });
     }

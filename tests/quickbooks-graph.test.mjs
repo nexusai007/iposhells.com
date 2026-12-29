@@ -180,6 +180,33 @@ describe("QuickBooks operational graph mapping", () => {
     );
   });
 
+
+  it("creates a source-versioned Invoice node and a reference-only Customer relationship", () => {
+    const invoice = {
+      ...bill,
+      id: "invoice-row-1",
+      entity_type: "Invoice",
+      source_record_id: "QB-INVOICE-1",
+      source_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      normalized_data: {
+        document_number: "INV-200",
+        transaction_date: "2026-10-04T00:00:00.000Z",
+        due_date: "2026-10-31T00:00:00.000Z",
+        total_amount: 900,
+        currency: "CAD",
+        balance: 600,
+        customer_ref: "CUSTOMER-9",
+      },
+    };
+    const graph = buildQuickBooksBillGraphRows("tenant-1", [invoice]);
+    assert.ok(graph.entities.some((entity) => entity.entity_type === "invoice" && entity.source_version_id === invoice.source_version_id));
+    const customer = graph.entities.find((entity) => entity.entity_type === "customer_reference");
+    assert.equal(customer?.attributes.reference_only, true);
+    assert.equal(customer?.source_version_id, invoice.source_version_id);
+    assert.equal(graph.relationships[0].relationship_type, "invoice_customer_reference");
+    assert.equal(graph.relationships[0].source_version_id, invoice.source_version_id);
+  });
+
   it("does not treat QuickBooks Purchase entities as Bills or purchase orders", () => {
     const graph = buildQuickBooksBillGraphRows("tenant-1", [{ ...bill, entity_type: "Purchase" }]);
     assert.deepEqual(graph, { entities: [], observations: [], relationships: [] });
