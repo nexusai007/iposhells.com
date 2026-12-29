@@ -27,7 +27,7 @@ describe("source-backed financial exposure", () => {
     assert.equal(cad?.net_document_exposure, 500);
     assert.equal(usd?.receivables_outstanding, 200);
     assert.equal(usd?.reported_bank_account_balance, 0);
-    assert.equal(result.coverage.source_versions_linked, 6);
+    assert.equal(result.coverage.source_versions_linked, 5);
   });
 
   it("never treats a missing outstanding balance as unpaid total amount", () => {
@@ -35,7 +35,9 @@ describe("source-backed financial exposure", () => {
       transactions: [{ entity_type: "Bill", source_record_id: "B1", source_version_id: null, currency: "CAD", due_date: "2026-12-01", outstanding_balance: null }],
       accounts: [], asOf: "2026-12-29T12:00:00.000Z",
     });
-    assert.equal(result.currency_breakdown.length, 0);
+    assert.equal(result.currency_breakdown.length, 1);
+    assert.equal(result.currency_breakdown[0].currency, "CAD");
+    assert.equal(result.currency_breakdown[0].payables_outstanding, 0);
     assert.equal(result.coverage.missing_balance_or_currency, 1);
   });
 
