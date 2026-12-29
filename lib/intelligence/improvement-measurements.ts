@@ -27,6 +27,13 @@ export type ImprovementMeasurementInput = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const date = /^\d{4}-\d{2}-\d{2}$/;
 
+function isCalendarDate(value: string): boolean {
+  if (!date.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
 export function validateImprovementMeasurement(input: ImprovementMeasurementInput): string | null {
   if (!uuid.test(input.userId) || !uuid.test(input.interventionId)) return "Invalid intervention reference.";
   if (!IMPROVEMENT_MEASUREMENT_TYPES.includes(input.measurementType)) return "Invalid measurement type.";

@@ -31,11 +31,15 @@ describe("recommendation accountability lifecycle", () => {
     assert.equal(interventionStatus("verified"), "completed");
   });
 
-  it("requires immutable evidence before a recommendation can be marked verified", () => {
-    assert.match(validateRecommendationDispositionInput({ ...base, disposition: "verified" }) || "", /immutable source-evidence/);
+  it("requires explicit approval and immutable evidence before a recommendation can be marked verified", () => {
+    assert.match(validateRecommendationDispositionInput({
+      ...base, disposition: "verified", approvalConfirmed: true, actualAction: "Completed the controlled change",
+    }) || "", /immutable source-evidence/);
     assert.equal(validateRecommendationDispositionInput({
       ...base,
       disposition: "verified",
+      approvalConfirmed: true,
+      actualAction: "Completed the controlled change",
       sourceVersionIds: ["33333333-3333-4333-8333-333333333333"],
     }), null);
   });
