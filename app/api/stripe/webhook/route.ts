@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
 import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode, isStripeEventModeValid } from "@/lib/stripe-payment-links";
+import { getRiskEventChargeId, getRiskEventCustomerIdFromPayload } from "@/lib/stripe-risk-events";
 
 const INVOICE_EVENTS = new Set(["invoice.paid", "invoice.payment_failed"]);
 
@@ -177,6 +178,7 @@ export async function POST(request: Request) {
       const riskObject = event.data.object as unknown as {
         id?: string;
         charge?: string | { id: string } | null;
+        customer?: string | { id: string } | null;
         amount?: number;
         amount_refunded?: number;
         currency?: string;
@@ -187,15 +189,15 @@ export async function POST(request: Request) {
         fraud_type?: string;
         created?: number;
       };
-      const chargeId = event.type === "charge.refunded"
-        ? riskObject.id || null
-        : stripeObjectId(riskObject.charge);
-      let customerId: string | null = null;
+      const chargeId = getRiskEventChargeId(event.type, riskObject);
+      let customerId: string | null = getRiskEventCustomerIdFromPayload(event.type, riskObject);
       let invoiceId: string | null = null;
       let subscriptionId: string | null = null;
       let riskUserId: string | null = null;
 
-      if (chargeId) {
+      // charge.refunded includes its customer reference in the signed payload;
+      // avoid an additional Stripe read permission for that event type.
+      if (chargeId && !customerId) {
         const charge = await stripe.charges.retrieve(chargeId);
         customerId = stripeObjectId(charge.customer);
       }
