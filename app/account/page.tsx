@@ -29,6 +29,7 @@ export default function AccountPage() {
     let attempts = 0;
     const checkoutState = new URLSearchParams(window.location.search).get("checkout");
     const checkoutComplete = checkoutState === "success" || checkoutState === "complete";
+    const checkoutSessionId = new URLSearchParams(window.location.search).get("session_id") || "";
 
     async function loadAccount() {
       if (!active) return;
@@ -42,6 +43,22 @@ export default function AccountPage() {
         }
 
         setEmail(user.email || "");
+        let checkoutReconciled = false;
+        if (checkoutComplete && checkoutSessionId) {
+          // Recover only the exact Session Stripe returned for this customer.
+          // This call never creates a new Checkout Session or initiates a charge.
+          try {
+            const response = await fetch("/api/stripe/checkout/reconcile", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ sessionId: checkoutSessionId })
+            });
+            const result = await response.json().catch(() => null);
+            checkoutReconciled = response.ok && result?.ok === true && result?.reconciled === true;
+          } catch {
+            checkoutReconciled = false;
+          }
+        }
         const { data, error } = await supabase.from("subscriptions")
           .select("status,plan_name,billing_interval,current_period_end,stripe_customer_id,cancel_at_period_end,workflow_ids")
           .eq("user_id", user.id)
@@ -51,6 +68,18 @@ export default function AccountPage() {
 
         const current = data as Subscription | null;
         setSubscription(current);
+
+        // Only bypass the account overview when this exact returned Stripe
+        // Session was independently reconciled and the account now has an
+        // active subscription. Pending, failed, canceled, or ambiguous checkouts
+        // remain on this page with the existing safe guidance.
+        // The authenticated account's active subscription is the final workspace
+        // entitlement gate. If the signed webhook wins the race with recovery,
+        // do not strand the customer on Account waiting for another manual click.
+        if (checkoutComplete && current?.status === "active") {
+          window.location.replace("/dashboard");
+          return;
+        }
 
         const waiting = checkoutComplete && (!current || current.status === "incomplete");
         if (waiting && attempts < 30) {

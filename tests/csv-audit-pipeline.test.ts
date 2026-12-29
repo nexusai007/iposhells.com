@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { executeCsvAudit } from "../lib/execute-csv-audit.ts";
 
@@ -69,6 +70,8 @@ function fakeAdmin(options: Options = {}) {
   return { admin, calls };
 }
 
+const syntheticCsv = await readFile(new URL("./fixtures/runaudit-synthetic-operations.csv", import.meta.url), "utf8");
+
 const sampleCsv = [
   "id,status,owner",
   "1,open,A",
@@ -105,6 +108,30 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
       (call.payload as { status?: string }).status === "completed"
     );
     assert.ok(completedRun);
+
+    const activity = calls.find((call) => call.table === "automation_events" && call.action === "insert");
+    assert.equal((activity?.payload as { event_type?: string }).event_type, "executive_report.ready");
+    assert.equal((activity?.payload as { user_id?: string }).user_id, "tenant-1");
+    assert.equal(calls.some((call) => call.table === "automation_outbox" && call.action === "insert"), false);
+  });
+
+  it("runs the checked-in synthetic CSV through persistence and private PDF storage", async () => {
+    const { admin, calls } = fakeAdmin();
+    const result = await executeCsvAudit({
+      admin,
+      userId: "synthetic-tenant",
+      assetId: "synthetic-asset",
+      csvText: syntheticCsv,
+    });
+
+    assert.equal(result.rowCount, 6);
+    assert.ok(result.findingsCount >= 3);
+    assert.ok(calls.some((call) => call.table === "storage" && call.action === "upload" &&
+      call.bucket === "executive-reports" && call.body?.toString("ascii").startsWith("%PDF-1.4")));
+    assert.ok(calls.some((call) => call.table === "executive_reports" && call.action === "insert"));
+    assert.ok(calls.some((call) => call.table === "automation_events" && call.action === "insert" &&
+      (call.payload as { event_type?: string }).event_type === "executive_report.ready"));
+    assert.equal(calls.some((call) => call.table === "automation_outbox" && call.action === "insert"), false);
   });
 
   it("marks the audit failed and rolls back findings when private PDF storage fails", async () => {
