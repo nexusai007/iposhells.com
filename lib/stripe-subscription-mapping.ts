@@ -48,13 +48,13 @@ export function resolveRunAuditSubscriptionMapping(
   const metadata = subscription.metadata ?? {};
   const metadataAccount = metadata.supabase_user_id || null;
   const metadataPackage = metadata.plan_id || null;
-  const metadataInterval = metadata.billing_interval === "year"
+  const metadataInterval: "month" | "year" | null = metadata.billing_interval === "year"
     ? "year"
     : metadata.billing_interval === "month"
       ? "month"
       : null;
 
-  const candidate = metadataAccount && metadataPackage && metadataInterval
+  const candidate: StoredRunAuditSubscriptionMapping | null = metadataAccount && metadataPackage && metadataInterval
     ? { accountId: metadataAccount, packageId: metadataPackage, interval: metadataInterval }
     : storedMapping ?? null;
 
