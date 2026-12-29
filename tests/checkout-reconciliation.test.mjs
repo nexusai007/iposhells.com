@@ -36,13 +36,13 @@ test("reconciliation atomically binds the same checkout and subscription IDs", (
   assert.match(reconcile, /onConflict: "user_id"/);
 });
 
-test("successful reconciliation sends the customer directly to the authenticated upload workspace", () => {
+test("successful reconciliation sends the customer directly to the 5.0 executive command centre", () => {
   assert.ok(checkoutPage.includes("data?.ok === true && data?.reconciled === true"));
   assert.ok(checkoutPage.includes("recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true"));
-  assert.ok(checkoutPage.includes('window.location.replace("/workspace")'));
+  assert.ok(checkoutPage.includes('window.location.replace("/dashboard/command-center")'));
   assert.ok(checkoutPage.includes('const recoveryResponse = await fetch("/api/stripe/checkout/reconcile"'));
   assert.ok(accountPage.includes('checkoutComplete && current?.status === "active"'));
-  assert.ok(accountPage.includes('window.location.replace("/workspace")'));
+  assert.ok(accountPage.includes('window.location.replace("/dashboard/command-center")'));
 });
 
 test("ambiguous account-bound fallback refuses to choose between multiple pending sessions", () => {
