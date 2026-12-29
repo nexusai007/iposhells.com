@@ -41,6 +41,9 @@ export async function POST(
         (!Array.isArray(body.source_version_ids) || body.source_version_ids.some((id) => typeof id !== "string"))) {
       return NextResponse.json({ error: "Source evidence references must be an array of IDs." }, { status: 400 });
     }
+    if (body.approval_confirmed !== undefined && typeof body.approval_confirmed !== "boolean") {
+      return NextResponse.json({ error: "Approval confirmation must be a boolean." }, { status: 400 });
+    }
     if (body.actual_resolution_minutes !== undefined && typeof body.actual_resolution_minutes !== "number") {
       return NextResponse.json({ error: "Actual resolution minutes must be a number." }, { status: 400 });
     }
@@ -69,6 +72,7 @@ export async function POST(
       objectiveId: typeof body.objective_id === "string" ? body.objective_id : undefined,
       actualResolutionMinutes: typeof body.actual_resolution_minutes === "number" ? body.actual_resolution_minutes : undefined,
       sourceVersionIds: Array.isArray(body.source_version_ids) ? body.source_version_ids.filter((id): id is string => typeof id === "string") : [],
+      approvalConfirmed: body.approval_confirmed === true,
     });
     return NextResponse.json(result);
   } catch (error) {

@@ -25,6 +25,7 @@ export type RecommendationDispositionInput = {
   objectiveId?: string;
   actualResolutionMinutes?: number;
   sourceVersionIds?: string[];
+  approvalConfirmed?: boolean;
 };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -80,7 +81,16 @@ export function validateRecommendationDispositionInput(
   }
   const ids = input.sourceVersionIds ?? [];
   if (!Array.isArray(ids) || ids.length > 25 || ids.some((id) => !uuidPattern.test(id))) return "Invalid source evidence references.";
+  if (["implemented","verified"].includes(input.disposition) && input.approvalConfirmed !== true) {
+    return "Explicit human approval is required before an intervention can be marked implemented or verified.";
+  }
+  if (["implemented","verified"].includes(input.disposition) && !input.actualAction?.trim()) {
+    return "An actual action description is required before an intervention can be marked implemented or verified.";
+  }
   if (input.disposition === "verified" && ids.length === 0) return "Verification requires at least one immutable source-evidence reference.";
+  if (input.approvalConfirmed === true && !["implemented","verified"].includes(input.disposition)) {
+    return "Approval confirmation is only valid for an implementation or verification decision.";
+  }
   return null;
 }
 
@@ -93,7 +103,8 @@ function sameEvent(existing: any, input: RecommendationDispositionInput, planned
     (payload.ticket_id ?? null) === (input.ticketId ?? null) &&
     (payload.objective_id ?? null) === (input.objectiveId ?? null) &&
     (payload.actual_resolution_minutes ?? null) === (input.actualResolutionMinutes ?? null) &&
-    JSON.stringify(payload.source_version_ids || []) === JSON.stringify(sourceIds);
+    JSON.stringify(payload.source_version_ids || []) === JSON.stringify(sourceIds) &&
+    Boolean(payload.approval_confirmed) === Boolean(input.approvalConfirmed);
 }
 
 export async function recordRecommendationDisposition(
@@ -140,6 +151,7 @@ export async function recordRecommendationDisposition(
     objective_id: input.objectiveId || null,
     actual_resolution_minutes: input.actualResolutionMinutes ?? null,
     source_version_ids: sourceIds,
+    approval_confirmed: input.approvalConfirmed === true,
   };
 
   const { data: existingEvent, error: existingEventError } = await admin.from("recommendation_events")
@@ -185,6 +197,8 @@ export async function recordRecommendationDisposition(
     }
   }
 
+  const approvedAt = input.approvalConfirmed === true ? new Date().toISOString() : null;
+  const implementationAt = ["implemented","verified"].includes(input.disposition) ? approvedAt : null;
   const interventionValues = {
     user_id: input.userId,
     recommendation_id: input.recommendationId,
@@ -195,23 +209,33 @@ export async function recordRecommendationDisposition(
     planned_action: plannedAction,
     actual_action: input.actualAction?.trim() || null,
     actual_resolution_minutes: input.actualResolutionMinutes ?? null,
+    approval_required: true,
+    approved_by_ref: approvedAt ? input.userId : null,
+    approved_at: approvedAt,
+    implemented_at: implementationAt,
+    verified_at: input.disposition === "verified" ? approvedAt : null,
     idempotency_key: interventionKey,
     completed_at: ["rejected","deferred","not_attempted","failed","partial","implemented","verified"].includes(input.disposition)
       ? new Date().toISOString()
       : null,
   };
+  const sameIntervention = (existing: any) =>
+    existing.disposition === input.disposition &&
+    existing.planned_action === plannedAction &&
+    (existing.actual_action ?? null) === (interventionValues.actual_action ?? null) &&
+    (existing.actual_resolution_minutes ?? null) === (interventionValues.actual_resolution_minutes ?? null) &&
+    (existing.ticket_id ?? null) === (interventionValues.ticket_id ?? null) &&
+    (existing.objective_id ?? null) === (interventionValues.objective_id ?? null) &&
+    (existing.approved_by_ref ?? null) === (interventionValues.approved_by_ref ?? null) &&
+    Boolean(existing.approved_at) === Boolean(interventionValues.approved_at) &&
+    Boolean(existing.implemented_at) === Boolean(interventionValues.implemented_at) &&
+    Boolean(existing.verified_at) === Boolean(interventionValues.verified_at);
   const { data: existingIntervention, error: existingInterventionError } = await admin.from("improvement_interventions")
-    .select("id,disposition,planned_action,actual_action,actual_resolution_minutes,ticket_id,objective_id")
+    .select("id,disposition,planned_action,actual_action,actual_resolution_minutes,ticket_id,objective_id,approved_by_ref,approved_at,implemented_at,verified_at")
     .eq("user_id", input.userId).eq("idempotency_key", interventionKey).maybeSingle();
   if (existingInterventionError) throw new Error("Unable to check intervention idempotency.");
-  if (existingIntervention) {
-    const same = existingIntervention.disposition === input.disposition &&
-      existingIntervention.planned_action === plannedAction &&
-      (existingIntervention.actual_action ?? null) === (interventionValues.actual_action ?? null) &&
-      (existingIntervention.actual_resolution_minutes ?? null) === (interventionValues.actual_resolution_minutes ?? null) &&
-      (existingIntervention.ticket_id ?? null) === (interventionValues.ticket_id ?? null) &&
-      (existingIntervention.objective_id ?? null) === (interventionValues.objective_id ?? null);
-    if (!same) throw new AccountabilityError("This idempotency key is already attached to a different intervention.", 409);
+  if (existingIntervention && !sameIntervention(existingIntervention)) {
+    throw new AccountabilityError("This idempotency key is already attached to a different intervention.", 409);
   }
   let interventionId = existingIntervention?.id as string | undefined;
   if (!interventionId) {
@@ -219,10 +243,9 @@ export async function recordRecommendationDisposition(
       .insert(interventionValues).select("id").single();
     if (interventionError?.code === "23505") {
       const { data: racedIntervention, error: racedError } = await admin.from("improvement_interventions")
-        .select("id,disposition,planned_action,actual_action,actual_resolution_minutes,ticket_id,objective_id")
+        .select("id,disposition,planned_action,actual_action,actual_resolution_minutes,ticket_id,objective_id,approved_by_ref,approved_at,implemented_at,verified_at")
         .eq("user_id", input.userId).eq("idempotency_key", interventionKey).maybeSingle();
-      if (racedError || !racedIntervention || racedIntervention.disposition !== input.disposition ||
-          racedIntervention.planned_action !== plannedAction) {
+      if (racedError || !racedIntervention || !sameIntervention(racedIntervention)) {
         throw new AccountabilityError("A conflicting improvement intervention already exists.", 409);
       }
       interventionId = racedIntervention.id;

@@ -22,9 +22,24 @@ describe("improvement effectiveness measurement validation", () => {
     assert.equal(validateImprovementMeasurement(base), null);
   });
 
-  it("requires follow-up or recurrence evidence for a sustained outcome", () => {
+  it("requires a follow-up or recurrence plus immutable source evidence for a sustained outcome", () => {
     assert.match(validateImprovementMeasurement({ ...base, outcomeState: "sustained" }) || "", /follow-up or recurrence/);
-    assert.equal(validateImprovementMeasurement({ ...base, measurementType: "follow_up", outcomeState: "sustained" }), null);
+    assert.match(validateImprovementMeasurement({ ...base, measurementType: "follow_up", outcomeState: "sustained" }) || "", /immutable source-version evidence/);
+    assert.equal(validateImprovementMeasurement({
+      ...base,
+      measurementType: "follow_up",
+      outcomeState: "sustained",
+      sourceVersionIds: ["33333333-3333-4333-8333-333333333333"],
+    }), null);
+    assert.match(validateImprovementMeasurement({
+      ...base,
+      measurementType: "follow_up",
+      outcomeState: "partially_sustained",
+    }) || "", /immutable source-version evidence/);
+  });
+
+  it("rejects impossible calendar dates before they reach the database", () => {
+    assert.match(validateImprovementMeasurement({ ...base, periodStart: "2026-02-30" }) || "", /measurement period/);
   });
 
   it("rejects invalid values, inverted confidence intervals and currencies", () => {

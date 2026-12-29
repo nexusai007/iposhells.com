@@ -29,6 +29,11 @@ describe("financial evidence ledger validation", () => {
     assert.match(validateFinancialEvidence({ ...base, evidenceKind: "realized_savings" }) || "", /Realized savings/);
   });
 
+  it("rejects impossible calendar dates before they reach the database", () => {
+    assert.match(validateFinancialEvidence({ ...base, periodStart: "2026-02-30" }) || "", /reporting period/);
+    assert.match(validateFinancialEvidence({ ...base, periodEnd: "2026-13-01" }) || "", /reporting period/);
+  });
+
   it("rejects floating-point minor units, invalid currencies and inverted periods", () => {
     assert.match(validateFinancialEvidence({ ...base, amountMinorUnits: 12.5 }) || "", /safe integer/);
     assert.match(validateFinancialEvidence({ ...base, currency: "cad" }) || "", /uppercase ISO/);

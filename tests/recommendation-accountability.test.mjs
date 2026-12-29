@@ -40,6 +40,32 @@ describe("recommendation accountability lifecycle", () => {
     }), null);
   });
 
+  it("requires explicit human approval and an actual action before implementation", () => {
+    assert.match(validateRecommendationDispositionInput({
+      ...base, disposition: "implemented", actualAction: "Enabled controlled routing",
+    }) || "", /Explicit human approval/);
+    assert.match(validateRecommendationDispositionInput({
+      ...base, disposition: "implemented", approvalConfirmed: true,
+    }) || "", /actual action description/);
+    assert.equal(validateRecommendationDispositionInput({
+      ...base, disposition: "implemented", approvalConfirmed: true, actualAction: "Enabled controlled routing",
+    }), null);
+  });
+
+  it("requires approval and immutable evidence before verification", () => {
+    assert.match(validateRecommendationDispositionInput({
+      ...base, disposition: "verified", sourceVersionIds: ["33333333-3333-4333-8333-333333333333"],
+      actualAction: "Completed the controlled change",
+    }) || "", /Explicit human approval/);
+    assert.match(validateRecommendationDispositionInput({
+      ...base, disposition: "verified", approvalConfirmed: true, actualAction: "Completed the controlled change",
+    }) || "", /immutable source-evidence/);
+    assert.equal(validateRecommendationDispositionInput({
+      ...base, disposition: "verified", approvalConfirmed: true, actualAction: "Completed the controlled change",
+      sourceVersionIds: ["33333333-3333-4333-8333-333333333333"],
+    }), null);
+  });
+
   it("rejects invalid resolution times, foreign IDs, and oversized idempotency keys", () => {
     assert.match(validateRecommendationDispositionInput({ ...base, actualResolutionMinutes: -1 }) || "", /non-negative integer/);
     assert.match(validateRecommendationDispositionInput({ ...base, ticketId: "not-a-uuid" }) || "", /ticket reference/);

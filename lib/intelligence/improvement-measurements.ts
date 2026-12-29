@@ -31,7 +31,7 @@ export function validateImprovementMeasurement(input: ImprovementMeasurementInpu
   if (!uuid.test(input.userId) || !uuid.test(input.interventionId)) return "Invalid intervention reference.";
   if (!IMPROVEMENT_MEASUREMENT_TYPES.includes(input.measurementType)) return "Invalid measurement type.";
   if (!input.metricKey || input.metricKey.trim().length > 120) return "A metric key is required.";
-  if (!date.test(input.periodStart) || !date.test(input.periodEnd) || input.periodEnd < input.periodStart) return "Invalid measurement period.";
+  if (!isCalendarDate(input.periodStart) || !isCalendarDate(input.periodEnd) || input.periodEnd < input.periodStart) return "Invalid measurement period.";
   if (!Number.isFinite(input.numericValue)) return "Measurement value must be finite.";
   if (!input.unit || input.unit.trim().length > 40) return "A measurement unit is required.";
   if (input.currency !== undefined && !/^[A-Z]{3}$/.test(input.currency)) return "Currency must be a three-letter uppercase ISO code.";
@@ -44,6 +44,9 @@ export function validateImprovementMeasurement(input: ImprovementMeasurementInpu
   if (!Array.isArray(input.sourceVersionIds) || input.sourceVersionIds.length > 25 || input.sourceVersionIds.some((id) => !uuid.test(id))) return "Invalid source-version references.";
   if (input.financialEvidenceEntryId && !uuid.test(input.financialEvidenceEntryId)) return "Invalid financial evidence entry reference.";
   if (input.outcomeState === "sustained" && !["follow_up","recurrence"].includes(input.measurementType)) return "Sustained outcomes require a follow-up or recurrence measurement.";
+  if (["sustained","partially_sustained","reversed"].includes(input.outcomeState) && input.sourceVersionIds.length === 0) {
+    return "Measured outcome claims require immutable source-version evidence.";
+  }
   if (typeof input.idempotencyKey !== "string" || input.idempotencyKey.trim().length < 8 || input.idempotencyKey.length > 140) return "An idempotency key between 8 and 140 characters is required.";
   return null;
 }

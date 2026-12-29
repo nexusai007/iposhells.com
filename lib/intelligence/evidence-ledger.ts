@@ -33,7 +33,7 @@ export function validateFinancialEvidence(input: FinancialEvidenceInput): string
   if (!FINANCIAL_EVIDENCE_KINDS.includes(input.evidenceKind)) return "Invalid financial evidence category.";
   if (!Number.isSafeInteger(input.amountMinorUnits)) return "Amount must be a safe integer in minor currency units.";
   if (!/^[A-Z]{3}$/.test(input.currency)) return "Currency must be a three-letter uppercase ISO code.";
-  if (!date.test(input.periodStart) || !date.test(input.periodEnd) || input.periodEnd < input.periodStart) return "Invalid evidence reporting period.";
+  if (!isCalendarDate(input.periodStart) || !isCalendarDate(input.periodEnd) || input.periodEnd < input.periodStart) return "Invalid evidence reporting period.";
   if (!FINANCIAL_VERIFICATION_STATES.includes(input.verificationStatus)) return "Invalid verification status.";
   if (!input.calculationVersion || input.calculationVersion.trim().length > 100) return "A calculation version is required.";
   if (input.confidence !== undefined && (!Number.isFinite(input.confidence) || input.confidence < 0 || input.confidence > 1)) return "Confidence must be between 0 and 1.";
