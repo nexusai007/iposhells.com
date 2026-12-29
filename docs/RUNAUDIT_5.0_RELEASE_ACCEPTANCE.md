@@ -26,7 +26,7 @@ Queried on 2026-12-29 against RunAudit-Isolated-Test (`bylzhmpcsyexhibfzcmx`), w
 | QuickBooks connections / sync jobs / sync runs | 0 / 0 / 0 |
 | Imported source records / source versions | 0 / 0 |
 
-Interpretation: the TEST environment contains existing authenticated accounts, subscription rows, processed webhook records, completed CSV audits, findings and reports. This does not yet prove a complete application-originated checkout lifecycle. All five completed audit runs are CSV uploads. The 5.0 operational graph, financial evidence ledger and improvement outcomes are not populated by an actual connected provider in TEST.
+Security snapshot: all 34 public tables have row-level security enabled (0 tables without RLS). User-facing SELECT policies bind rows to auth.uid(); server-managed tables with no client policies remain closed to direct client roles. Both Storage buckets (`customer-data` and `executive-reports`) are private, limited to CSV/Excel and PDF respectively, with 10 MB size limits. RLS is not FORCE-enabled, so service-role/owner bypass must remain server-only and secret-protected.\n\nInterpretation: the TEST environment contains existing authenticated accounts, subscription rows, processed webhook records, completed CSV audits, findings and reports. This does not yet prove a complete application-originated checkout lifecycle. All five completed audit runs are CSV uploads. The 5.0 operational graph, financial evidence ledger and improvement outcomes are not populated by an actual connected provider in TEST.
 
 ## Video and public-site inventory
 
