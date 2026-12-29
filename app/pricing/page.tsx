@@ -55,7 +55,7 @@ export default function PricingPage() {
     <main className="tool-page pricing-page">
       <header className="tool-header">
         <a className="brand" href="/"><img src="/run-logo.jpg" alt="Run Audit logo" width="44" height="44"/><span>Run Audit</span></a>
-        <nav><a href="/roi-calculator">ROI calculator</a><a href="/overview">Overview</a></nav>
+        <nav><a href="/roi-calculator">ROI calculator</a><a href="/overview">Overview</a><a href="/auth/login">Customer sign in</a></nav>
       </header>
 
       <section className="tool-intro pricing-intro">
@@ -130,7 +130,7 @@ export default function PricingPage() {
 
       <footer className="site-footer">
         <a className="brand footer-brand" href="/"><img src="/run-logo.jpg" alt="" width="38" height="38"/><span>Run Audit</span></a>
-        <p>Workflow audits and governed automation.</p>
+        <p>Workflow audits and governed automation. <a href="/auth/login">Customer sign in</a></p>
         <small>© {new Date().getFullYear()} Run Audit. All rights reserved.</small>
       </footer>
     </main>
