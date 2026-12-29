@@ -14,7 +14,12 @@ export default function LoginPage() {
   const [linkBusy, setLinkBusy] = useState(false);
 
   useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+    const params = new URLSearchParams(window.location.search);
+    setNext(safeNext(params.get("next")));
+    const callbackError = params.get("error");
+    if (callbackError === "confirmation" || callbackError === "access_denied") {
+      setLinkMessage("That secure sign-in link could not be verified or has expired. Request a fresh sign-in link below. You do not need to reset your password.");
+    }
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
