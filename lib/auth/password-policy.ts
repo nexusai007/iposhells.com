@@ -13,7 +13,7 @@ export function validateCustomerPassword(password: string): string | null {
   if (!/[0-9]/.test(password)) {
     return "Include at least one number.";
   }
-  if (!/[^A-Za-z0-9]/.test(password)) {
+  if (!/[^A-Za-z0-9\\s]/.test(password)) {
     return "Include at least one symbol.";
   }
   return null;
