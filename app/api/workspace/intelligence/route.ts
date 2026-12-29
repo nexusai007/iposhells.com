@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentration";
 import { buildAccountConcentration } from "@/lib/intelligence/account-concentration";
-import { buildEarlyWarnings } from "@/lib/intelligence/early-warning";
+import { buildEarlyWarnings, buildOperationalCsvWarnings } from "@/lib/intelligence/early-warning";
 import { buildOperationalDigitalTwin } from "@/lib/intelligence/operational-digital-twin";
 
 export const runtime = "nodejs";
@@ -64,6 +64,61 @@ export async function GET() {
       console.error("runaudit.workspace.connection_labels_read_failed");
       return NextResponse.json({ error: "Connected company labels are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
+    const csvConnectionResult = workflows.includes("csv-data-screening")
+      ? await admin.from("integration_connections").select("id,display_name,status,last_synced_at")
+          .eq("user_id", user.id).eq("provider", "csv")
+      : { data: [], error: null };
+    if (csvConnectionResult.error) {
+      console.error("runaudit.workspace.csv_connection_read_failed");
+      return NextResponse.json({ error: "Uploaded operational source labels are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const csvConnectionIds = (csvConnectionResult.data || []).map((connection) => connection.id);
+    const csvSourceResult = csvConnectionIds.length
+      ? await admin.from("integration_source_records")
+          .select("id,connection_id,source_record_id,normalized_data,source_fingerprint,source_updated_at")
+          .eq("user_id", user.id)
+          .eq("entity_type", "OperationalRecord")
+          .in("connection_id", csvConnectionIds)
+          .in("record_status", ["normalized", "archived"])
+          .order("source_updated_at", { ascending: false })
+          .limit(1000)
+      : { data: [], error: null };
+    if (csvSourceResult.error) {
+      console.error("runaudit.workspace.csv_operational_records_read_failed");
+      return NextResponse.json({ error: "Uploaded operational records are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const csvSourceRows = csvSourceResult.data || [];
+    const csvVersionResult = csvSourceRows.length
+      ? await admin.from("integration_source_record_versions")
+          .select("id,connection_id,source_record_id,source_fingerprint,created_at")
+          .eq("user_id", user.id)
+          .eq("entity_type", "OperationalRecord")
+          .in("connection_id", csvConnectionIds)
+          .in("source_record_id", [...new Set(csvSourceRows.map((row) => row.source_record_id))])
+          .in("source_fingerprint", [...new Set(csvSourceRows.map((row) => row.source_fingerprint))])
+          .limit(1000)
+      : { data: [], error: null };
+    if (csvVersionResult.error) {
+      console.error("runaudit.workspace.csv_source_version_read_failed");
+      return NextResponse.json({ error: "Uploaded operational source provenance is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const csvVersionByKey = new Map((csvVersionResult.data || []).map((version) => [
+      [version.connection_id, version.source_record_id, version.source_fingerprint].join("|"),
+      version,
+    ]));
+    const operationalCsvRecords = csvSourceRows.map((row) => {
+      const data = row.normalized_data || {};
+      const version = csvVersionByKey.get([row.connection_id, row.source_record_id, row.source_fingerprint].join("|"));
+      return {
+        connection_id: row.connection_id,
+        source_record_id: row.source_record_id,
+        source_version_id: version?.id || null,
+        status: typeof data.status === "string" ? data.status : "unknown",
+        owner: typeof data.owner === "string" ? data.owner : null,
+        source_updated_at: row.source_updated_at || (typeof data.updated_at === "string" ? data.updated_at : null),
+        observed_at: version?.created_at || row.source_updated_at || null,
+      };
+    });
     const connectionLabels = new Map((connectionResult.data || []).map((connection) => [
       connection.id,
       connection.display_name || ("QuickBooks company " + connection.id.slice(0, 8)),
@@ -118,7 +173,7 @@ export async function GET() {
     }
 
     const generatedAt = new Date().toISOString();
-    const earlyWarnings = buildEarlyWarnings({
+    const accountingWarnings = buildEarlyWarnings({
       bills: sourceTransactions.map((row) => ({
         id: String(row.id),
         connection_id: String(row.connection_id),
@@ -141,6 +196,11 @@ export async function GET() {
       })),
       asOf: generatedAt,
     });
+    const operationalWarnings = buildOperationalCsvWarnings({ records: operationalCsvRecords, asOf: generatedAt });
+    const severityRank = { critical: 0, high: 1, medium: 2, low: 3 };
+    const earlyWarnings = [...accountingWarnings, ...operationalWarnings].sort((a, b) =>
+      severityRank[a.severity] - severityRank[b.severity] || a.category.localeCompare(b.category) || a.id.localeCompare(b.id)
+    );
     const digitalTwin = buildOperationalDigitalTwin({
       entities: (entities.data || []).map((row) => ({ entity_type: row.entity_type, observed_at: row.observed_at, source_version_id: row.source_version_id })),
       relationships: (relationships.data || []).map((row) => ({ observed_at: row.observed_at, source_version_id: row.source_version_id })),
@@ -170,6 +230,14 @@ export async function GET() {
         source_records_reviewed: vendorSourceRows.length,
         truncated: (sourceResult.data || []).length > 10000,
         interpretation: "Recorded QuickBooks Bill document amounts, not confirmed cash disbursements or realized savings; totals remain separated by source currency."
+      },
+      operational_csv_coverage: {
+        source_records_reviewed: operationalCsvRecords.length,
+        source_versions_linked: operationalCsvRecords.filter((row) => Boolean(row.source_version_id)).length,
+        unassigned_records: operationalCsvRecords.filter((row) => !row.owner).length,
+        exception_records: operationalCsvRecords.filter((row) => ["failed", "error", "blocked", "overdue", "rejected", "exception"].includes(row.status.toLowerCase())).length,
+        truncated: csvSourceRows.length >= 1000,
+        interpretation: "Operational status and freshness indicators are deterministic review prompts from uploaded CSV fields, not root-cause diagnoses or financial exposure."
       }
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {

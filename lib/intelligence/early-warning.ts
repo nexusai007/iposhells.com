@@ -7,11 +7,11 @@ export type EarlyWarningBill = {
 export type EarlyWarningConnection = { id: string; display_name: string | null; status: string; last_synced_at: string | null };
 type VendorGroup = { currency: string; top_vendors: Array<{ vendor_reference: string; company_label: string; display_name: string; bill_count: number; share_percent: number }> };
 export type EarlyWarning = {
-  id: string; category: "accounts_payable" | "vendor_concentration" | "source_freshness";
+  id: string; category: "accounts_payable" | "vendor_concentration" | "source_freshness" | "operational_exceptions" | "process_freshness";
   severity: "critical" | "high" | "medium" | "low"; title: string; summary: string; trigger: string;
   confidence: "deterministic"; classification: "rule_based_indicator"; review_required: true;
   source_refs: Array<{ connection_id: string; source_record_id?: string; source_version_id: string | null }>;
-  observed_at: string; rule_version: "ap-early-warning-v1";
+  observed_at: string; rule_version: "ap-early-warning-v1" | "csv-operations-early-warning-v1";
 };
 function finiteNumber(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -75,6 +75,107 @@ export function buildEarlyWarnings(input: {
       source_refs: [], observed_at: observedAt, rule_version: "ap-early-warning-v1",
     });
   }
+  const rank = { critical: 0, high: 1, medium: 2, low: 3 };
+  return warnings.sort((a, b) => rank[a.severity] - rank[b.severity] || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+}
+
+export type OperationalCsvWarningRecord = {
+  connection_id: string;
+  source_record_id: string;
+  source_version_id: string | null;
+  status: string;
+  owner: string | null;
+  source_updated_at: string | null;
+  observed_at: string | null;
+};
+
+/**
+ * Deterministic indicators from explicitly mapped operational CSV fields.
+ * These are review prompts, not diagnoses, forecasts, or financial exposure.
+ */
+export function buildOperationalCsvWarnings(input: {
+  records: OperationalCsvWarningRecord[];
+  asOf?: string;
+}): EarlyWarning[] {
+  const asOf = input.asOf ? new Date(input.asOf) : new Date();
+  if (!Number.isFinite(asOf.getTime())) throw new Error("A valid operational-warning reference time is required.");
+  const observedAt = asOf.toISOString();
+  const warnings: EarlyWarning[] = [];
+  const exceptionSeverity: Record<string, "high" | "medium"> = {
+    failed: "high",
+    error: "high",
+    blocked: "high",
+    overdue: "high",
+    rejected: "medium",
+    exception: "medium",
+  };
+  const completedStatuses = new Set(["complete", "completed", "closed", "resolved", "done"]);
+
+  for (const record of input.records) {
+    const status = record.status.trim().toLowerCase();
+    const sourceDate = record.source_updated_at ? new Date(record.source_updated_at) : null;
+    const sourceDateValid = Boolean(sourceDate && Number.isFinite(sourceDate.getTime()));
+    const ageDays = sourceDateValid ? Math.floor((asOf.getTime() - sourceDate!.getTime()) / 86400000) : null;
+    const sourceRefs = [{
+      connection_id: record.connection_id,
+      source_record_id: record.source_record_id,
+      source_version_id: record.source_version_id,
+    }];
+    const observed = record.observed_at && Number.isFinite(Date.parse(record.observed_at))
+      ? record.observed_at
+      : observedAt;
+
+    if (exceptionSeverity[status]) {
+      warnings.push({
+        id: stableId(["csv-operational-status", record.connection_id, record.source_record_id, status]),
+        category: "operational_exceptions",
+        severity: exceptionSeverity[status],
+        title: "Operational record is marked " + status,
+        summary: "Source record " + record.source_record_id + " is marked " + status + ". Confirm its current state and the appropriate corrective action; the status alone does not establish root cause or financial impact.",
+        trigger: "The uploaded source status field contains the value " + status + ".",
+        confidence: "deterministic",
+        classification: "rule_based_indicator",
+        review_required: true,
+        source_refs: sourceRefs,
+        observed_at: observed,
+        rule_version: "csv-operations-early-warning-v1",
+      });
+      if (!record.owner?.trim()) {
+        warnings.push({
+          id: stableId(["csv-operational-unassigned", record.connection_id, record.source_record_id]),
+          category: "operational_exceptions",
+          severity: "medium",
+          title: "Operational exception has no recorded owner",
+          summary: "Source record " + record.source_record_id + " is marked " + status + " but has no owner value. Confirm who is accountable for review.",
+          trigger: "An exception status is present and the mapped owner field is blank.",
+          confidence: "deterministic",
+          classification: "rule_based_indicator",
+          review_required: true,
+          source_refs: sourceRefs,
+          observed_at: observed,
+          rule_version: "csv-operations-early-warning-v1",
+        });
+      }
+    }
+
+    if (ageDays !== null && ageDays > 90 && !completedStatuses.has(status)) {
+      warnings.push({
+        id: stableId(["csv-operational-stale", record.connection_id, record.source_record_id]),
+        category: "process_freshness",
+        severity: ageDays >= 180 ? "high" : "medium",
+        title: "Operational record has an aging source timestamp",
+        summary: "Source record " + record.source_record_id + " is marked " + (status || "unknown") + " and its source timestamp is " + ageDays + " days old. Confirm whether the record remains open and whether a newer export is available.",
+        trigger: "The mapped source updated_at value is more than 90 days before the reference date.",
+        confidence: "deterministic",
+        classification: "rule_based_indicator",
+        review_required: true,
+        source_refs: sourceRefs,
+        observed_at: observed,
+        rule_version: "csv-operations-early-warning-v1",
+      });
+    }
+  }
+
   const rank = { critical: 0, high: 1, medium: 2, low: 3 };
   return warnings.sort((a, b) => rank[a.severity] - rank[b.severity] || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 }
