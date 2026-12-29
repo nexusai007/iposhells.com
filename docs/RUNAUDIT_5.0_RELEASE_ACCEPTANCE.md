@@ -94,7 +94,7 @@ Current isolated TEST database security and data state:
 - All 34 public tables have RLS enabled.
 - Seven RLS-enabled server-managed tables have no customer policies; direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants were verified absent for those tables.
 - `customer-data` and `executive-reports` Storage buckets are private, each with a 10 MB limit; customer data allows CSV MIME types and executive reports allow PDF.
-- Supabase security advisor still warns that leaked-password protection is disabled. This is a project Auth setting, not changed by this PR.
+- Supabase Auth leaked-password checking is a Pro-plan feature. Both RunAudit Supabase projects are in the Free organization, and the user has explicitly ruled out a paid upgrade. Treat this as a documented Free-plan limitation, not a release blocker. The application now enforces a 10+ character password containing uppercase, lowercase, a number and a symbol at signup and password reset. The remaining free-plan dashboard check is to align Auth minimum length and character-type settings with that policy; do not upgrade.
 - The 5.0 graph/evidence/improvement and integration source tables remain empty in isolated TEST: 0 entities, observations, relationships, financial evidence entries, objectives, interventions, measurements, QuickBooks connections, sync jobs/runs, source records or source versions. Existing CSV audit/report records do not constitute provider-backed 5.0 graph data.
 - Isolated TEST has the five 5.0 migrations (`tenant_composite_integrity`, `operational_intelligence_foundation`, `tenant_fk_indexes`, `operational_entity_observations`, `automation_readiness_score`). Production does not yet have these migrations; its current migration history ends at `operational_ticket_audit_run_index`. No production migration was applied.
 
@@ -120,7 +120,7 @@ Latest validation for this application commit:
 - Latest Preview pages `/workspace`, `/dashboard/command-center`, `/auth/login` and `/auth/forgot-password` returned HTTP 200. Protected intelligence API returned HTTP 401 without a session; the new import endpoint is POST-only (GET returns HTTP 405). No Preview runtime error/fatal logs were found in the last 30 minutes.
 - The two previously uploaded synthetic operations CSV assets remain in isolated TEST, but the new importer has not yet been executed through an authenticated session. The TEST graph/source tables therefore still require the signed-in import proof; unit tests are not represented as database end-to-end certification.
 
-Release decision remains **PARTIAL / HOLD**. Required remaining proof includes an authenticated import against isolated TEST, fresh customer signup/login/recovery, two-tenant isolation, Stripe TEST checkout/webhook/subscription lifecycle, private report retrieval, real provider authorization/sync if available without paid access, leaked-password protection, and a full backup/data-restore rehearsal. Production still lacks the 5.0 migrations; none have been applied. Do not merge/promote until these gates pass.
+Release decision remains **PARTIAL / HOLD**. Required remaining proof includes an authenticated import against isolated TEST, fresh customer signup/login/recovery, two-tenant isolation, Stripe TEST checkout/webhook/subscription lifecycle, private report retrieval, real provider authorization/sync if available without paid access, and a full backup/data-restore rehearsal. The Pro-only leaked-password check is documented as unavailable on the user's Free plan; the app-level stronger password policy is implemented without upgrading. Production still lacks the 5.0 migrations; none have been applied. Do not merge/promote until the remaining gates pass.
 
 ## 2026-12-29 — Existing-upload backfill
 
@@ -158,7 +158,7 @@ Additional database security checks:
 ### Remaining external/customer certification gates — release is not yet 100%
 - No authenticated customer session has executed the Preview 5.0 APIs end-to-end. The unauthenticated probes above prove access is denied, not that a real customer session succeeds.
 - QuickBooks sandbox app credentials are present in the Preview branch configuration and `INTUIT_ENVIRONMENT=sandbox`; the Intuit Developer page has sandbox company `9341458988667605`. OAuth consent, token exchange, initial import and signed webhook replay have **not** been executed. No card or paid plan is required or authorized; leave this connector inactive until a genuinely free sandbox authorization is completed.
-- Supabase Auth's leaked-password protection advisory remains enabled as a warning in both isolated TEST and Production. The available Supabase connector can inspect database/project state but cannot change this Auth dashboard setting.
+- Supabase Auth's leaked-password protection advisory remains visible in both isolated TEST and Production because the organization is on the Free plan; Supabase documents this feature as Pro and above. The user has declined a paid upgrade. Signup and password reset now enforce 10+ characters with uppercase, lowercase, digit and symbol; the Free-plan Auth dashboard minimum-length/character settings still need alignment.
 - A fresh authenticated signup/confirmation/recovery walkthrough, authenticated tenant-isolation/API/report ownership checks, and a current full backup/restore rehearsal remain outstanding.
 - Production migration, production deploy, merge and release promotion remain on HOLD. The latest successful backup/restore workflow run is the previous scheduled run; it has not been repeated against this 5.0 release candidate.
 
@@ -184,7 +184,7 @@ Latest 5.0-only certification:
 
 The earlier isolated TEST database graph/evidence/RLS integration proof remains valid; no schema migration was added in this increment. Production still has no 5.0 migrations applied.
 
-Release blockers remain unchanged: no authenticated customer session has exercised the 5.0 API; QuickBooks OAuth/token exchange and provider webhook replay have not run; leaked-password protection remains a Supabase Auth warning; a current full backup/restore rehearsal and production migration/deploy are not complete. Keep merge and Production promotion on HOLD.
+Release blockers remain: no authenticated customer session has exercised the 5.0 API; QuickBooks OAuth/token exchange and provider webhook replay have not run; a current full backup/restore rehearsal and production migration/deploy are not complete. The Pro-only leaked-password check is an accepted Free-plan limitation, with stronger application password rules implemented. Keep merge and Production promotion on HOLD.
 
 ## 2026-12-29 — Objective authoring and complete evidence payload
 
@@ -204,4 +204,4 @@ Latest 5.0-only validation:
 - All four PR workflows passed on the latest application commit.
 - Preview `/workspace` and `/dashboard/command-center` returned HTTP 200. Protected intelligence/improvement/QuickBooks APIs returned 401 without a session; mutation endpoints returned 405 to GET, as expected. No Preview runtime error/fatal logs found in the 30-minute check window.
 
-The authenticated customer-session/API execution, real Intuit sandbox OAuth and webhook replay, Supabase Auth leaked-password setting, current full backup/restore rehearsal and Production migration/deployment remain external release gates. Production remains untouched and the PR remains draft/unmerged.
+The authenticated customer-session/API execution, real Intuit sandbox OAuth and webhook replay, current full backup/restore rehearsal and Production migration/deployment remain external release gates. The Supabase Pro-only leaked-password check is not pursued because the user requires the Free plan; app-level password-strength enforcement is in place. Production remains untouched and the PR remains draft/unmerged.
