@@ -13,32 +13,32 @@ const cases = [
   {
     plan: "core-ops-controls", interval: "month", amount: 249,
     liveLink: "plink_1UjKy5Pe8sXlte1v4QGjKeLE", livePrice: "price_1UixuGPe8sXlte1vGgFkFKAD",
-    testLink: "plink_1UkW07Pe8sXlte1vobTyttOb", testPrice: "price_1UkVzNPe8sXlte1vTLPpd0wW"
+    testLink: "plink_1UqxZoDd0PrmDARoZw34Dapg", testPrice: "price_1UqxZWDd0PrmDARo5Xvubj06"
   },
   {
     plan: "core-ops-controls", interval: "year", amount: 2490,
     liveLink: "plink_1UjKyoPe8sXlte1vVC51usIh", livePrice: "price_1UjIRwPe8sXlte1vyy2oL3lE",
-    testLink: "plink_1UkW09Pe8sXlte1vwSUEdnfW", testPrice: "price_1UkVzPPe8sXlte1vPfmuL6NG"
+    testLink: "plink_1UqxZqDd0PrmDARogilIoGss", testPrice: "price_1UqxZXDd0PrmDARoHAT0LfQa"
   },
   {
     plan: "finance-data-governance", interval: "month", amount: 699,
     liveLink: "plink_1UjKvqPe8sXlte1v1PgNjtxn", livePrice: "price_1UixvmPe8sXlte1vyEGtl46L",
-    testLink: "plink_1UkW0APe8sXlte1vlVXESwWM", testPrice: "price_1UkVzcPe8sXlte1vYaZkY4Ek"
+    testLink: "plink_1UqxZrDd0PrmDARojFADPlKQ", testPrice: "price_1UqxZZDd0PrmDARowa9ZqiEY"
   },
   {
     plan: "finance-data-governance", interval: "year", amount: 6990,
     liveLink: "plink_1UjKxFPe8sXlte1v5IchwasH", livePrice: "price_1UjIT2Pe8sXlte1v3aaf0O2t",
-    testLink: "plink_1UkW0CPe8sXlte1vAHbm6tzz", testPrice: "price_1UkVzePe8sXlte1v6mYSbZ0N"
+    testLink: "plink_1UqxZtDd0PrmDARofo5ehwxR", testPrice: "price_1UqxZaDd0PrmDARoWrhu7g2s"
   },
   {
     plan: "enterprise-suite", interval: "month", amount: 1199,
     liveLink: "plink_1UjJHDPe8sXlte1vMVnGmcGT", livePrice: "price_1Uixx6Pe8sXlte1v7SsGkA6B",
-    testLink: "plink_1UkW0DPe8sXlte1vg1nzrHhN", testPrice: "price_1UkVzfPe8sXlte1vrF9D6XF6"
+    testLink: "plink_1UqxZvDd0PrmDARoPdjQUuaT", testPrice: "price_1UqxZcDd0PrmDARotKaGVAG3"
   },
   {
     plan: "enterprise-suite", interval: "year", amount: 11990,
     liveLink: "plink_1UjKlEPe8sXlte1vqsyFNxmN", livePrice: "price_1UjITuPe8sXlte1vQ2uMSyMR",
-    testLink: "plink_1UkW0FPe8sXlte1vq9qUrLHD", testPrice: "price_1UkVzhPe8sXlte1vuuTdoNqF"
+    testLink: "plink_1UqxZwDd0PrmDARoRDO9dp6F", testPrice: "price_1UqxZdDd0PrmDARoHXAG29Iu"
   }
 ];
 
