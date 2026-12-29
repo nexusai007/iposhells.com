@@ -93,7 +93,27 @@ export default function WorkspacePage() {
       const data = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(data.error || "Upload failed.");
       if (!data.reportId) throw new Error(data.error || "Report creation was not confirmed. Check the workspace before retrying.");
-      setNotice("Source processed. " + Number(data.rowCount).toLocaleString() + " rows reviewed; " + data.findingsCount + " findings recorded.");
+      let intelligenceMessage = "";
+      if (data.assetId) {
+        try {
+          const importResponse = await fetch("/api/integrations/csv/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ assetId: data.assetId }),
+          });
+          const importData = await importResponse.json();
+          if (importResponse.ok && importData.status === "imported") {
+            intelligenceMessage = " 5.0 graph updated with " + importData.sourceRecordsImported + " operational records, " + importData.graphEntitiesUpserted + " entities and " + importData.relationshipsUpserted + " evidence-linked assignments.";
+          } else if (importData.status === "unsupported_schema") {
+            intelligenceMessage = " This file was screened, but its columns are not a supported 5.0 operational feed; no graph data was inferred.";
+          } else {
+            intelligenceMessage = " Classic screening completed; 5.0 import needs review. The screening report remains available.";
+          }
+        } catch {
+          intelligenceMessage = " Classic screening completed; 5.0 import could not be confirmed. The screening report remains available.";
+        }
+      }
+      setNotice("Source processed. " + Number(data.rowCount).toLocaleString() + " rows reviewed; " + data.findingsCount + " findings recorded." + intelligenceMessage);
       form.reset(); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
