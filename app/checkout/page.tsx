@@ -18,6 +18,17 @@ export default function CheckoutPage() {
     if (requestedPlan && PLANS.some(item => item.id === requestedPlan)) setPlanId(requestedPlan);
     const requestedInterval = params.get("interval");
     if (requestedInterval === "month" || requestedInterval === "year") setInterval(requestedInterval);
+    if (params.get("checkout") !== "cancelled") {
+      // Recover only an existing account-bound paid Session; never create another charge.
+      void fetch("/api/stripe/checkout/reconcile", { method: "POST" })
+        .then(async response => {
+          const data = await response.json();
+          if (response.ok && data?.ok === true && data?.reconciled === true) {
+            window.location.replace("/workspace");
+          }
+        })
+        .catch(() => null);
+    }
     if (params.get("checkout") === "cancelled") {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
@@ -26,7 +37,13 @@ export default function CheckoutPage() {
         .then(async response => {
           const data = await response.json();
           if (response.status === 409) {
-            window.location.href = "/account?checkout=success";
+            const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
+            const recovery = await recoveryResponse.json();
+            if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
+              window.location.replace("/workspace");
+              return;
+            }
+            window.location.replace("/account?checkout=success");
             return;
           }
           if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed.");
@@ -53,6 +70,15 @@ export default function CheckoutPage() {
       if (response.status === 401) {
         window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
+      }
+      if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
+        const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
+        const recovery = await recoveryResponse.json();
+        if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
+          window.location.replace("/workspace");
+          return;
+        }
+        throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
       }
       if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
       if (!data.url) throw new Error("Checkout URL was not returned.");
