@@ -24,7 +24,7 @@ export default function CheckoutPage() {
         .then(async response => {
           const data = await response.json();
           if (response.ok && data?.ok === true && data?.reconciled === true) {
-            window.location.replace("/workspace");
+            window.location.replace("/dashboard/command-center");
           }
         })
         .catch(() => null);
@@ -40,7 +40,7 @@ export default function CheckoutPage() {
             const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
             const recovery = await recoveryResponse.json();
             if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
-              window.location.replace("/workspace");
+              window.location.replace("/dashboard/command-center");
               return;
             }
             window.location.replace("/account?checkout=success");
@@ -75,7 +75,7 @@ export default function CheckoutPage() {
         const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
         const recovery = await recoveryResponse.json();
         if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
-          window.location.replace("/workspace");
+          window.location.replace("/dashboard/command-center");
           return;
         }
         throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
