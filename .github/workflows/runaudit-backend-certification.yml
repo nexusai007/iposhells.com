@@ -157,6 +157,7 @@ jobs:
         if: always()
         env:
           UNIT_OUTCOME: ${{ steps.unit.outcome }}
+          FOCUSED_OUTCOME: ${{ steps.focused.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
