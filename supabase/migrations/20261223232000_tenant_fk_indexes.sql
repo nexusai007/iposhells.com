@@ -1,0 +1,36 @@
+-- Cover every tenant-composite foreign key with a leading-column index.
+CREATE INDEX audit_findings_run_tenant_fk_idx ON public.audit_findings (audit_run_id, user_id);
+CREATE INDEX audit_recommendations_run_tenant_fk_idx ON public.audit_recommendations (audit_run_id, user_id);
+CREATE INDEX audit_runs_asset_tenant_fk_idx ON public.audit_runs (data_asset_id, user_id);
+CREATE INDEX audit_runs_sync_tenant_fk_idx ON public.audit_runs (integration_sync_run_id, user_id);
+CREATE INDEX operational_tickets_run_tenant_fk_idx ON public.operational_tickets (audit_run_id, user_id);
+CREATE INDEX operational_tickets_finding_run_tenant_fk_idx ON public.operational_tickets (finding_id, audit_run_id, user_id);
+CREATE INDEX integration_sync_runs_job_tenant_fk_idx ON public.integration_sync_runs (job_id, user_id);
+CREATE INDEX integration_source_records_sync_connection_tenant_fk_idx ON public.integration_source_records (sync_run_id, connection_id, user_id);
+CREATE INDEX integration_source_versions_sync_connection_tenant_fk_idx ON public.integration_source_record_versions (sync_run_id, connection_id, user_id);
+CREATE INDEX executive_reports_audit_tenant_fk_idx ON public.executive_reports (audit_run_id, user_id);
+CREATE INDEX executive_reports_connection_tenant_fk_idx ON public.executive_reports (connection_id, user_id);
+CREATE INDEX executive_reports_sync_connection_tenant_fk_idx ON public.executive_reports (sync_run_id, connection_id, user_id);
+
+CREATE INDEX operational_entities_source_version_tenant_fk_idx ON public.operational_entities (source_version_id, user_id);
+CREATE INDEX operational_relationships_from_entity_tenant_fk_idx ON public.operational_relationships (from_entity_id, user_id);
+CREATE INDEX operational_relationships_to_entity_tenant_fk_idx ON public.operational_relationships (to_entity_id, user_id);
+CREATE INDEX operational_relationships_source_version_tenant_fk_idx ON public.operational_relationships (source_version_id, user_id);
+CREATE INDEX automation_readiness_entity_tenant_fk_idx ON public.automation_readiness_assessments (entity_id, user_id);
+CREATE INDEX automation_readiness_objective_tenant_fk_idx ON public.automation_readiness_assessments (objective_id, user_id);
+CREATE INDEX recommendation_events_recommendation_tenant_fk_idx ON public.recommendation_events (recommendation_id, user_id);
+CREATE INDEX recommendation_event_sources_event_tenant_fk_idx ON public.recommendation_event_sources (recommendation_event_id, user_id);
+CREATE INDEX recommendation_event_sources_version_tenant_fk_idx ON public.recommendation_event_sources (source_version_id, user_id);
+CREATE INDEX improvement_interventions_recommendation_tenant_fk_idx ON public.improvement_interventions (recommendation_id, user_id);
+CREATE INDEX improvement_interventions_ticket_tenant_fk_idx ON public.improvement_interventions (ticket_id, user_id);
+CREATE INDEX improvement_interventions_objective_tenant_fk_idx ON public.improvement_interventions (objective_id, user_id);
+CREATE INDEX financial_evidence_entries_audit_tenant_fk_idx ON public.financial_evidence_entries (audit_run_id, user_id);
+CREATE INDEX financial_evidence_entries_finding_tenant_fk_idx ON public.financial_evidence_entries (finding_id, user_id);
+CREATE INDEX financial_evidence_entries_recommendation_tenant_fk_idx ON public.financial_evidence_entries (recommendation_id, user_id);
+CREATE INDEX financial_evidence_entries_intervention_tenant_fk_idx ON public.financial_evidence_entries (intervention_id, user_id);
+CREATE INDEX financial_evidence_entries_objective_tenant_fk_idx ON public.financial_evidence_entries (objective_id, user_id);
+CREATE INDEX financial_evidence_entries_supersedes_tenant_fk_idx ON public.financial_evidence_entries (supersedes_entry_id, user_id);
+CREATE INDEX improvement_measurements_intervention_tenant_fk_idx ON public.improvement_measurements (intervention_id, user_id);
+CREATE INDEX improvement_measurements_financial_evidence_tenant_fk_idx ON public.improvement_measurements (financial_evidence_entry_id, user_id);
+CREATE INDEX financial_evidence_sources_entry_tenant_fk_idx ON public.financial_evidence_sources (evidence_entry_id, user_id);
+CREATE INDEX financial_evidence_sources_version_tenant_fk_idx ON public.financial_evidence_sources (source_version_id, user_id);

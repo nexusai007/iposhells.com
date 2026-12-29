@@ -31,6 +31,35 @@ function fakeAdmin(options: Options = {}) {
         eq() { return builder; },
         in() { return builder; },
         range: async () => ({ data: options.records ?? [], error: null }),
+        then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
+          if (table === "operational_entities" && action === "upsert") {
+            const rows = Array.isArray(payload) ? payload as Array<Record<string, unknown>> : [];
+            const data = rows.map((row, index) => ({
+              id: `graph-entity-${index}`,
+              entity_type: row.entity_type,
+              canonical_key: row.canonical_key,
+            }));
+            return Promise.resolve({ data, error: null }).then(resolve, reject);
+          }
+          if (table === "integration_source_record_versions") {
+            const rows = options.records ?? [];
+            const data = rows.map((rowValue) => {
+              const row = rowValue as Record<string, unknown>;
+              return {
+                id: `version-${row.id}`,
+                entity_type: row.entity_type,
+                source_record_id: row.source_record_id,
+                source_fingerprint: row.source_fingerprint,
+                created_at: "2026-12-01T00:00:00.000Z",
+              };
+            });
+            return Promise.resolve({ data, error: null }).then(resolve, reject);
+          }
+          const error = table === "audit_findings" && action === "insert"
+            ? options.findingInsertError ?? null
+            : null;
+          return Promise.resolve({ data: null, error }).then(resolve, reject);
+        },
         maybeSingle: async () => {
           if (table === "audit_runs") return { data: options.existingRun ?? null, error: null };
           if (table === "executive_reports") return { data: null, error: null };
@@ -50,12 +79,6 @@ function fakeAdmin(options: Options = {}) {
         update(value: unknown) { action = "update"; payload = value; calls.push({ table, action, payload }); return builder; },
         delete() { action = "delete"; calls.push({ table, action }); return builder; },
         upsert(value: unknown) { action = "upsert"; payload = value; calls.push({ table, action, payload }); return builder; },
-        then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
-          const error = table === "audit_findings" && action === "insert"
-            ? options.findingInsertError ?? null
-            : null;
-          return Promise.resolve({ data: null, error }).then(resolve, reject);
-        },
       };
       return builder;
     },
@@ -122,9 +145,11 @@ describe("QuickBooks audit and executive report orchestration", () => {
     };
     const records = [
       { ...base, id: "bill-1", entity_type: "Bill", source_record_id: "bill-1", source_fingerprint: "fp-1",
-        normalized_data: { vendor_ref: "vendor-1", document_number: "INV-44", total_amount: 250, currency: "USD" } },
+        normalized_data: { vendor_ref: "vendor-1", document_number: "INV-44", total_amount: 250, currency: "USD",
+          transaction_date: "2026-10-01T00:00:00.000Z", due_date: "2000-01-01T00:00:00.000Z", balance: 100 } },
       { ...base, id: "bill-2", entity_type: "Bill", source_record_id: "bill-2", source_fingerprint: "fp-2",
-        normalized_data: { vendor_ref: "vendor-1", document_number: "inv-44", total_amount: 250, currency: "USD" } },
+        normalized_data: { vendor_ref: "vendor-1", document_number: "inv-44", total_amount: 250, currency: "USD",
+          transaction_date: "2026-10-02T00:00:00.000Z", due_date: "2000-01-01T00:00:00.000Z", balance: 0 } },
       { ...base, id: "invoice-1", entity_type: "Invoice", source_record_id: "invoice-1", source_fingerprint: "fp-3",
         normalized_data: { due_date: "2000-01-01", balance: 100, currency: "USD" } },
     ];
@@ -132,11 +157,16 @@ describe("QuickBooks audit and executive report orchestration", () => {
     const result = await executeQuickBooksAuditAndReport({
       admin, userId: "tenant-1", connectionId: "connection-1", syncRunId: "sync-run-3", realmId: "realm-3",
     });
-    assert.equal(result.findingsCount, 2);
+    assert.equal(result.findingsCount, 3);
     const findings = calls.find((call) => call.table === "audit_findings" && call.action === "insert");
     const recommendations = calls.find((call) => call.table === "audit_recommendations" && call.action === "insert");
-    assert.equal((findings?.payload as unknown[]).length, 2);
-    assert.equal((recommendations?.payload as unknown[]).length, 2);
+    assert.equal((findings?.payload as unknown[]).length, 3);
+    assert.equal((recommendations?.payload as unknown[]).length, 3);
+    const persistedFindings = findings?.payload as Array<Record<string, unknown>>;
+    const apFinding = persistedFindings.find((finding) => finding.category === "accounts_payable_overdue_payment");
+    assert.ok(apFinding, "the normalized QuickBooks Bill balance should feed the AP overdue control");
+    const evidence = apFinding.evidence as { source_refs?: Array<{ source_version_id?: string }> };
+    assert.equal(evidence.source_refs?.[0]?.source_version_id, "version-bill-1");
   });
 
   it("marks the audit failed when the executive PDF cannot be stored", async () => {

@@ -29,6 +29,7 @@ export default function AccountPage() {
     let attempts = 0;
     const checkoutState = new URLSearchParams(window.location.search).get("checkout");
     const checkoutComplete = checkoutState === "success" || checkoutState === "complete";
+    const checkoutSessionId = new URLSearchParams(window.location.search).get("session_id") || "";
 
     async function loadAccount() {
       if (!active) return;
@@ -42,6 +43,19 @@ export default function AccountPage() {
         }
 
         setEmail(user.email || "");
+        if (checkoutComplete && checkoutSessionId) {
+          // Reconcile only the exact Stripe Session returned to this authenticated account.
+          // The server independently verifies paid status, package, amount and subscription.
+          try {
+            await fetch("/api/stripe/checkout/reconcile", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ sessionId: checkoutSessionId })
+            });
+          } catch {
+            // The existing signed-webhook polling path remains active below.
+          }
+        }
         const { data, error } = await supabase.from("subscriptions")
           .select("status,plan_name,billing_interval,current_period_end,stripe_customer_id,cancel_at_period_end,workflow_ids")
           .eq("user_id", user.id)
@@ -51,6 +65,12 @@ export default function AccountPage() {
 
         const current = data as Subscription | null;
         setSubscription(current);
+        // If the signed webhook or verified recovery has activated the subscription,
+        // take the customer directly to the 5.0 workspace.
+        if (checkoutComplete && current?.status === "active") {
+          window.location.replace("/workspace");
+          return;
+        }
 
         const waiting = checkoutComplete && (!current || current.status === "incomplete");
         if (waiting && attempts < 30) {
@@ -114,7 +134,7 @@ export default function AccountPage() {
         <p>Your subscription is active. Keep this account page as your billing and package reference. Use Manage billing for invoices, payment methods, or subscription changes.</p>
       </>}
       {subscription.stripe_customer_id && <button className="button button-primary" disabled={busy} onClick={portal}>{busy ? "Opening portal…" : "Manage billing"}</button>}
-      {subscription.status === "active" && <a className="button button-secondary" href="/dashboard">Open audit workspace</a>}
+      {subscription.status === "active" && <a className="button button-secondary" href="/dashboard/command-center">Open Executive Command Centre</a>}
     </> : <>
       <p>No paid subscription is linked to this account yet.</p>
       <a className="button button-primary" href="/pricing">Compare plans</a>
