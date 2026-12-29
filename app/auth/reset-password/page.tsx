@@ -7,7 +7,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 
 export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
-  const [next, setNext] = useState("/dashboard/command-center");
+  const [next, setNext] = useState("/workspace");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
