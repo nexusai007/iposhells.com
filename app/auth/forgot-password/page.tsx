@@ -13,7 +13,7 @@ export default function ForgotPasswordPage() {
     setBusy(true);
     setMessage("");
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`;
+      const redirectTo = "https://runaudit.io/auth/callback?next=%2Fauth%2Freset-password";
       const { error } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (error) throw error;
       setMessage("If an account exists for that email address, a password-reset link has been sent. Check your inbox and spam folder.");
