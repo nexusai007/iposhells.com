@@ -13,7 +13,11 @@ export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+    const params = new URLSearchParams(window.location.search);
+    setNext(safeNext(params.get("next")));
+    if (params.get("error") === "reset_link_invalid") {
+      setError("That reset link could not be verified or has expired. Request a new reset link below; it will return to this password-change flow.");
+    }
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -22,9 +26,6 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
-      // Exchange the PKCE recovery code on the server callback so Supabase
-      // session cookies are established before showing the password form.
-      // Keep the callback on this deployment's configured canonical origin.
       const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const callbackUrl = new URL("/auth/callback", baseUrl);
       callbackUrl.searchParams.set("next", "/auth/reset-password");
