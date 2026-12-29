@@ -360,6 +360,19 @@ export async function GET() {
     return NextResponse.json({
       generated_at: generatedAt,
       evidence_scope: "tenant-scoped source-backed records",
+      coverage: {
+        graph_entities_truncated: (entities.data || []).length >= 100,
+        graph_relationships_truncated: (relationships.data || []).length >= 150,
+        graph_observations_truncated: (observations.data || []).length > 250,
+        objectives_truncated: (objectives.data || []).length >= 50,
+        recommendation_events_truncated: (events.data || []).length >= 100,
+        interventions_truncated: (interventions.data || []).length >= 75,
+        financial_evidence_truncated: (ledger.data || []).length >= 100,
+        improvement_measurements_truncated: (measurements.data || []).length >= 100,
+        automation_readiness_truncated: (readiness.data || []).length >= 50,
+        financial_evidence_source_links_truncated: ledgerSourcesTruncated,
+        recommendation_event_source_links_truncated: eventSourcesTruncated,
+      },
       graph: {
         entities: entities.data || [],
         relationships: relationships.data || [],
