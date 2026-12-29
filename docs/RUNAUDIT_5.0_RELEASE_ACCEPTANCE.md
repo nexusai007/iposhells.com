@@ -127,3 +127,39 @@ Release decision remains **PARTIAL / HOLD**. Required remaining proof includes a
 Application commit `7287fdf3f3b8694daa6ac853a86a88711261ad5b` adds a tenant-authenticated, idempotent backfill path. On opening the signed-in workspace, RunAudit checks the latest ready CSV asset and imports it into the 5.0 operational graph if that asset has not already been imported. It does not require the customer to re-upload an existing file. Repeated page visits skip the same asset by its source-asset cursor. The normal upload flow also imports newly uploaded supported operational CSVs.
 
 The latest application commit has a READY Preview deployment (`dpl_9TaB6KNBx221gapJ6wLBzJKW8X1i`). All four PR workflows passed on that commit; backend certification reports **168/168 tests passed**, 0 vulnerabilities, and successful TypeScript/build validation. Preview route smoke tests and runtime error-log checks passed. The signed-in backfill has not yet executed against the two existing TEST assets; this remains the immediate manual acceptance check.
+
+## 2026-12-29 — 5.0-only backend certification checkpoint
+
+Latest application commit: `c05d9ce975f607ec21a1d32ec4ca663616570dea`. READY Preview deployment: `dpl_ASp3hR7GNEQ5fykGoSqopukgUan7` at https://iposhells-site-f81ag56m5-richs-projects-bbfddc43.vercel.app.
+
+### 5.0-only scope and automated certification
+- The default `npm test` and Vercel build now run the focused **RunAudit 5.0 backend suite only**. The complete historical suite remains available separately as `npm run test:all`; it is not part of this 5.0 certification run.
+- The focused suite includes Operational Intelligence Graph, Financial Evidence Ledger, Improvement Effectiveness, Digital Twin, deterministic early warnings, automation readiness/governance, QuickBooks normalization/analytics/AP mapping/audit pagination/webhooks/scheduling and the integration worker.
+- Latest 5.0-only CI: **140 tests passed, 0 failed**; TypeScript and production build passed; dependency audit found **0 vulnerabilities**. All four PR workflows passed: backend certification, production CI, production integration validation and Vercel build.
+- The 5.0 QuickBooks graph mapper is now wired into the actual QuickBooks sync worker. After initial and incremental syncs, the worker rebuilds the graph from the current normalized Account, Vendor, Department, Class and Bill snapshot; attaches immutable source versions; upserts graph entities, observations and relationships in bounded pages; and records graph counts in sync reconciliation. This avoids losing master-data links when an incremental Bill refers to an unchanged Vendor or dimension.
+- Reference-only Vendor/Department/Class/Account nodes retain the Bill source-version pointer that proves where the reference was observed; they are not misrepresented as authoritative master records.
+- Financial evidence and measurement APIs now reject impossible calendar dates. Sustained/partially sustained/reversed improvement outcomes require immutable source-version evidence. Marking an intervention implemented or verified now requires explicit human approval and an actual-action description; verified dispositions require immutable evidence and record implementation/verification timestamps. Idempotent replays compare the approval decision and complete intervention identity.
+
+### Isolated TEST database integration proof
+A disposable synthetic certification fixture was inserted and removed within the isolated TEST project. It exercised the 5.0 source-version/graph/evidence/intervention pipeline, including three graph entities, two relationships, three immutable observations, a recommendation event, automatic finding-to-ticket creation, an approved intervention, a verified ledger entry with source link, a sustained follow-up measurement, and an automation-readiness assessment with the human-authorization gate closed. All assertions passed and fixture rows were cleaned up.
+
+Additional database security checks:
+- Composite tenant FK probe blocked a cross-tenant relationship.
+- Authenticated RLS probe: owning tenant could see its synthetic row; a different tenant saw zero rows.
+- 5.0 graph/evidence tables have RLS enabled, no direct anon SELECT, authenticated SELECT scoped to `auth.uid()`, no direct authenticated INSERT, and append-only source evidence/observation tables deny service-role UPDATE/DELETE.
+- All 5.0 migrations are applied to the isolated TEST project. Production read-only preflight found **zero mismatches** across 12 existing tenant-linked relationships. No 5.0 migration has been applied to Production.
+
+### Latest Preview checks
+- `/workspace` and `/dashboard/command-center`: HTTP 200.
+- Protected intelligence and improvement APIs: HTTP 401 without a signed-in session (expected).
+- QuickBooks status: HTTP 401 without a signed-in session (expected); connect and mutation routes are method-restricted.
+- No Preview error/fatal runtime logs found in the 30-minute check window.
+
+### Remaining external/customer certification gates — release is not yet 100%
+- No authenticated customer session has executed the Preview 5.0 APIs end-to-end. The unauthenticated probes above prove access is denied, not that a real customer session succeeds.
+- QuickBooks sandbox app credentials are present in the Preview branch configuration and `INTUIT_ENVIRONMENT=sandbox`; the Intuit Developer page has sandbox company `9341458988667605`. OAuth consent, token exchange, initial import and signed webhook replay have **not** been executed. No card or paid plan is required or authorized; leave this connector inactive until a genuinely free sandbox authorization is completed.
+- Supabase Auth's leaked-password protection advisory remains enabled as a warning in both isolated TEST and Production. The available Supabase connector can inspect database/project state but cannot change this Auth dashboard setting.
+- A fresh authenticated signup/confirmation/recovery walkthrough, authenticated tenant-isolation/API/report ownership checks, and a current full backup/restore rehearsal remain outstanding.
+- Production migration, production deploy, merge and release promotion remain on HOLD. The latest successful backup/restore workflow run is the previous scheduled run; it has not been repeated against this 5.0 release candidate.
+
+**Status: 5.0 backend code and isolated schema/integrity checks substantially certified; real authenticated/provider end-to-end and production release gates remain PARTIAL/HOLD.**
