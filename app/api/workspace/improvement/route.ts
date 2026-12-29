@@ -12,22 +12,25 @@ export async function GET() {
     if (authError || !user) return NextResponse.json({ error: "Sign in to view improvement outcomes." }, { status: 401 });
 
     const { data: subscription, error: subscriptionError } = await supabase.from("subscriptions")
-      .select("status").eq("user_id", user.id).maybeSingle();
+      .select("status,workflow_ids").eq("user_id", user.id).maybeSingle();
     if (subscriptionError) throw subscriptionError;
-    if (subscription?.status !== "active") return NextResponse.json({ error: "An active subscription is required." }, { status: 403 });
+    const workflows = subscription?.workflow_ids || [];
+    if (subscription?.status !== "active" || (!workflows.includes("ticket-triage-routing") && !workflows.includes("multi-system-sync"))) {
+      return NextResponse.json({ error: "An active subscription with eligible operational workflows is required." }, { status: 403 });
+    }
 
     const [objectives, interventions, measurements, evidence] = await Promise.all([
       supabase.from("customer_objectives")
         .select("id,objective_key,objective_version,title,description,metric_key,target_value,unit,priority,hard_constraints,status,origin,effective_from,effective_to,created_at,updated_at")
-        .eq("user_id", user.id).order("priority", { ascending: true }).limit(50),
+        .eq("user_id", user.id).is("effective_to", null).order("priority", { ascending: true }).limit(50),
       supabase.from("improvement_interventions")
-        .select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,planned_action,actual_action,approval_required,approved_at,started_at,implemented_at,completed_at,verified_at,created_at")
+        .select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,disposition,planned_action,actual_action,actual_resolution_minutes,approval_required,approved_by_ref,approved_at,started_at,implemented_at,completed_at,verified_at,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
       supabase.from("improvement_measurements")
-        .select("id,intervention_id,measurement_type,metric_key,period_start,period_end,numeric_value,unit,currency,sample_size,outcome_state,method,measured_at")
+        .select("id,intervention_id,financial_evidence_entry_id,measurement_type,metric_key,period_start,period_end,numeric_value,unit,currency,sample_size,confidence_low,confidence_high,outcome_state,method,evidence_refs,measured_at")
         .eq("user_id", user.id).order("measured_at", { ascending: false }).limit(100),
       supabase.from("financial_evidence_entries")
-        .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,confidence,created_at")
+        .select("id,intervention_id,objective_id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,confidence,methodology,created_at")
         .eq("user_id", user.id).eq("verification_status", "verified")
         .order("created_at", { ascending: false }).limit(100)
     ]);
@@ -71,6 +74,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A JSON object is required." }, { status: 400 });
     }
     const body = parsed as Record<string, unknown>;
+    if (typeof body.objective_key !== "string" || typeof body.title !== "string") {
+      return NextResponse.json({ error: "Objective key and title must be text." }, { status: 400 });
+    }
+    if (body.description !== undefined && body.description !== null && typeof body.description !== "string") {
+      return NextResponse.json({ error: "Objective description must be text." }, { status: 400 });
+    }
+    if (body.metric_key !== undefined && body.metric_key !== null && typeof body.metric_key !== "string") {
+      return NextResponse.json({ error: "Metric key must be text." }, { status: 400 });
+    }
+    if (body.target_value !== undefined && body.target_value !== null && typeof body.target_value !== "number") {
+      return NextResponse.json({ error: "Objective target must be numeric." }, { status: 400 });
+    }
+    if (body.unit !== undefined && body.unit !== null && typeof body.unit !== "string") {
+      return NextResponse.json({ error: "Objective unit must be text." }, { status: 400 });
+    }
+    if (body.priority !== undefined && typeof body.priority !== "number") {
+      return NextResponse.json({ error: "Objective priority must be numeric." }, { status: 400 });
+    }
     if (body.hard_constraints !== undefined &&
         (!body.hard_constraints || typeof body.hard_constraints !== "object" || Array.isArray(body.hard_constraints))) {
       return NextResponse.json({ error: "Hard constraints must be a JSON object." }, { status: 400 });
