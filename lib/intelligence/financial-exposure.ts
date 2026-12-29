@@ -1,5 +1,6 @@
 export type FinancialExposureTransaction = {
   entity_type: "Bill" | "Invoice";
+  company_label?: string;
   source_record_id: string;
   source_version_id: string | null;
   currency: string | null;
@@ -7,6 +8,7 @@ export type FinancialExposureTransaction = {
   outstanding_balance: number | string | null;
 };
 export type FinancialExposureAccount = {
+  company_label?: string;
   source_record_id: string;
   source_version_id: string | null;
   account_type: string | null;
@@ -32,18 +34,19 @@ export function buildFinancialExposure(input: {
   const asOf = input.asOf ? new Date(input.asOf) : new Date();
   if (!Number.isFinite(asOf.getTime())) throw new Error("A valid financial-exposure reference time is required.");
   const buckets = new Map<string, {
-    currency: string; receivables_outstanding: number; receivables_overdue: number;
+    company_label: string; currency: string; receivables_outstanding: number; receivables_overdue: number;
     payables_outstanding: number; payables_overdue: number; reported_bank_account_balance: number;
     invoice_count: number; overdue_invoice_count: number; bill_count: number; overdue_bill_count: number;
     bank_account_count: number;
   }>();
-  const getBucket = (currency: string) => {
-    let bucket = buckets.get(currency);
+  const getBucket = (companyLabel: string, currency: string) => {
+    const key = companyLabel + "|" + currency;
+    let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { currency, receivables_outstanding: 0, receivables_overdue: 0, payables_outstanding: 0,
+      bucket = { company_label: companyLabel, currency, receivables_outstanding: 0, receivables_overdue: 0, payables_outstanding: 0,
         payables_overdue: 0, reported_bank_account_balance: 0, invoice_count: 0, overdue_invoice_count: 0,
         bill_count: 0, overdue_bill_count: 0, bank_account_count: 0 };
-      buckets.set(currency, bucket);
+      buckets.set(key, bucket);
     }
     return bucket;
   };
@@ -60,7 +63,7 @@ export function buildFinancialExposure(input: {
     if (transaction.source_version_id) sourceVersionsLinked += 1;
     const currency = typeof transaction.currency === "string" ? transaction.currency.toUpperCase() : "";
     if (!/^[A-Z]{3}$/.test(currency)) { unknownCurrencyCount += 1; continue; }
-    const bucket = getBucket(currency);
+    const bucket = getBucket(transaction.company_label?.trim() || "Unknown company", currency);
     if (isInvoice) bucket.invoice_count += 1; else bucket.bill_count += 1;
     const balance = numeric(transaction.outstanding_balance);
     if (balance === null) { unknownBalanceCount += 1; continue; }
@@ -86,7 +89,7 @@ export function buildFinancialExposure(input: {
     const balance = numeric(account.current_balance);
     if (!/^[A-Z]{3}$/.test(currency)) { unknownCurrencyCount += 1; continue; }
     if (balance === null) { unknownBalanceCount += 1; continue; }
-    const bucket = getBucket(currency);
+    const bucket = getBucket(account.company_label?.trim() || "Unknown company", currency);
     bucket.reported_bank_account_balance += balance;
     bucket.bank_account_count += 1;
   }
@@ -99,7 +102,7 @@ export function buildFinancialExposure(input: {
     payables_overdue: rounded(bucket.payables_overdue),
     reported_bank_account_balance: rounded(bucket.reported_bank_account_balance),
     net_document_exposure: rounded(bucket.receivables_outstanding - bucket.payables_outstanding),
-  })).sort((a, b) => a.currency.localeCompare(b.currency));
+  })).sort((a, b) => a.company_label.localeCompare(b.company_label) || a.currency.localeCompare(b.currency));
 
   return {
     as_of: asOf.toISOString(),

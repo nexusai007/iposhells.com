@@ -265,6 +265,7 @@ export async function GET() {
         const data = row.normalized_data || {};
         const version = versionByKey.get([row.connection_id, "Account", row.source_record_id, row.source_fingerprint].join("|"));
         return {
+          company_label: row.connection_label,
           source_record_id: row.source_record_id,
           source_version_id: version?.id || null,
           account_type: typeof data.account_type === "string" ? data.account_type : null,
@@ -278,6 +279,7 @@ export async function GET() {
     const financialExposure = buildFinancialExposure({
       transactions: sourceTransactions.map((row) => ({
         entity_type: row.entity_type as "Bill" | "Invoice",
+        company_label: String(row.company_label),
         source_record_id: String(row.source_record_id),
         source_version_id: typeof row.source_version_id === "string" ? row.source_version_id : null,
         currency: typeof row.currency === "string" ? row.currency : null,
