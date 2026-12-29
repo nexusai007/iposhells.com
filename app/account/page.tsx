@@ -134,7 +134,7 @@ export default function AccountPage() {
         <p>Your subscription is active. Keep this account page as your billing and package reference. Use Manage billing for invoices, payment methods, or subscription changes.</p>
       </>}
       {subscription.stripe_customer_id && <button className="button button-primary" disabled={busy} onClick={portal}>{busy ? "Opening portal…" : "Manage billing"}</button>}
-      {subscription.status === "active" && <a className="button button-secondary" href="/dashboard/command-center">Open Executive Command Centre</a>}
+      {subscription.status === "active" && <a className="button button-secondary" href="/workspace">Open 5.0 workspace and upload</a>}
     </> : <>
       <p>No paid subscription is linked to this account yet.</p>
       <a className="button button-primary" href="/pricing">Compare plans</a>
