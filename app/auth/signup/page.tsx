@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
+import { validateCustomerPassword } from "@/lib/auth/password-policy";
 
 export default function SignupPage() {
   const [next, setNext] = useState("/workspace");
@@ -23,6 +24,8 @@ export default function SignupPage() {
     setMessage("");
     setConfirmationPending(false);
     setExistingAccount(false);
+    const passwordError = validateCustomerPassword(password);
+    if (passwordError) { setMessage(passwordError); setBusy(false); return; }
     try {
       const callback = `https://runaudit.io/auth/callback?next=${encodeURIComponent(next)}`;
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
@@ -89,7 +92,7 @@ export default function SignupPage() {
           <label>
             Password
             <input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <small>Use at least 10 characters.</small>
+            <small>Use at least 10 characters, including uppercase and lowercase letters, a number and a symbol.</small>
           </label>
           <button className="button button-primary" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
         </form>
