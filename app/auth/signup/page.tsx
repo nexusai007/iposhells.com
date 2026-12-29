@@ -13,7 +13,7 @@ function confirmationRedirect(next: string): string {
 }
 
 export default function SignupPage() {
-  const [next, setNext] = useState("/workspace");
+  const [next, setNext] = useState("/dashboard/command-center");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
