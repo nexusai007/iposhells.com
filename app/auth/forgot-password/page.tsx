@@ -22,11 +22,17 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
+      // Exchange the PKCE recovery code on the server callback so Supabase
+      // session cookies are established before showing the password form.
+      // Keep the callback on this deployment's configured canonical origin.
       const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-      const redirectTo = new URL("/auth/reset-password", baseUrl).toString();
-      const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, { redirectTo });
+      const callbackUrl = new URL("/auth/callback", baseUrl);
+      callbackUrl.searchParams.set("next", "/auth/reset-password");
+      const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
+        redirectTo: callbackUrl.toString(),
+      });
       if (resetError) throw resetError;
-      setMessage("If an account exists for that email, a password-reset link has been sent. Check your inbox and spam folder.");
+      setMessage("If an account exists for that email, a secure reset link has been sent. Open it to reach the password-change page. Check your inbox and spam folder.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to request a password reset. Please try again.");
     } finally {
