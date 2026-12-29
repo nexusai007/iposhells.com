@@ -4,6 +4,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPlan } from "@/lib/catalog";
 import { getChoiceByPaymentLink, getPaymentChoice, getStripeMode, isStripeEventModeValid } from "@/lib/stripe-payment-links";
 import { getRiskEventChargeId, getRiskEventCustomerIdFromPayload } from "@/lib/stripe-risk-events";
+import { resolveRunAuditSubscriptionMapping } from "@/lib/stripe-subscription-mapping";
+import type { StripeMode } from "@/lib/stripe-payment-links";
 
 const INVOICE_EVENTS = new Set(["invoice.paid", "invoice.payment_failed"]);
 
@@ -56,30 +58,31 @@ function invoiceSubscriptionId(invoice: Stripe.Invoice) {
 
 async function resolveRunAuditSubscription(
   admin: ReturnType<typeof createSupabaseAdminClient>,
-  subscription: Stripe.Subscription
+  subscription: Stripe.Subscription,
+  mode: StripeMode
 ): Promise<{ accountId: string; packageId: string; interval: "month" | "year" } | null> {
-  const metadataAccount = subscription.metadata.supabase_user_id || null;
-  const metadataPackage = subscription.metadata.plan_id || null;
-  const metadataInterval = subscription.metadata.billing_interval === "year" ? "year" :
-    subscription.metadata.billing_interval === "month" ? "month" : null;
+  const metadataMapping = resolveRunAuditSubscriptionMapping(subscription, mode);
+  if (metadataMapping) return metadataMapping;
 
-  if (metadataAccount && metadataPackage && getPlan(metadataPackage) && metadataInterval) {
-    return { accountId: metadataAccount, packageId: metadataPackage, interval: metadataInterval };
-  }
-
-  // Stripe also delivers account-wide events for unrelated products. Resolve an
-  // existing Run Audit subscription through the database's verified Stripe ID
-  // mapping; unrelated subscriptions must be acknowledged, not retried forever.
+  // Stripe also delivers account-wide events for unrelated products. Resolve a
+  // legacy Run Audit subscription through its verified Stripe ID mapping, but
+  // still validate the actual Stripe price, currency, interval and no-trial rule.
   const { data: mapping, error } = await admin.from("subscriptions")
     .select("user_id,package_id,billing_interval")
     .eq("stripe_subscription_id", subscription.id)
     .maybeSingle();
   if (error) throw error;
-  if (!mapping || !mapping.user_id || !mapping.package_id || !getPlan(mapping.package_id)) return null;
+  if (!mapping || !mapping.user_id || !mapping.package_id) return null;
+
   const interval = mapping.billing_interval === "year" ? "year" :
     mapping.billing_interval === "month" ? "month" : null;
   if (!interval) return null;
-  return { accountId: mapping.user_id, packageId: mapping.package_id, interval };
+
+  return resolveRunAuditSubscriptionMapping(subscription, mode, {
+    accountId: mapping.user_id,
+    packageId: mapping.package_id,
+    interval
+  });
 }
 
 export async function POST(request: Request) {
@@ -170,7 +173,7 @@ export async function POST(request: Request) {
       }
 
       subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      const mapping = await resolveRunAuditSubscription(admin, subscription);
+      const mapping = await resolveRunAuditSubscription(admin, subscription, mode);
       if (!mapping) {
         await setEventState(admin, event.id, "processed");
         return NextResponse.json({ received: true, ignored: true, reason: "not_a_run_audit_subscription" });
