@@ -185,3 +185,23 @@ Latest 5.0-only certification:
 The earlier isolated TEST database graph/evidence/RLS integration proof remains valid; no schema migration was added in this increment. Production still has no 5.0 migrations applied.
 
 Release blockers remain unchanged: no authenticated customer session has exercised the 5.0 API; QuickBooks OAuth/token exchange and provider webhook replay have not run; leaked-password protection remains a Supabase Auth warning; a current full backup/restore rehearsal and production migration/deploy are not complete. Keep merge and Production promotion on HOLD.
+
+## 2026-12-29 — Objective authoring and complete evidence payload
+
+Latest application commit: `08f2ac44bf0555563d302b7094e4c262b252ff53`. READY Preview: `dpl_BdAq9K1rQa2C8WiFNpK7WTvJ5tSJ` at https://iposhells-site-nojclh2gt-richs-projects-bbfddc43.vercel.app.
+
+Additional backend work:
+- Added authenticated `POST /api/workspace/improvement` for customer-stated objectives. It validates objective keys, title/description bounds, all-or-none metric/target/unit fields, priority, units and hard constraints; uses the service role only after auth/entitlement checks; and handles same-key create retries idempotently. Objective writes are tenant-bound.
+- Objective GET/intelligence payloads now expose objective key/version, hard constraints and effective period, and return only current objective versions.
+- Executive Intelligence API now returns graph observations and their source-version details; Financial Evidence Ledger entries include linked source versions and contribution roles; recommendation events include source links; improvement measurements and automation-readiness assessments include resolved source-version evidence.
+- API coverage flags now identify when bounded graph, event, ledger, intervention, measurement or evidence-source result sets are truncated instead of silently implying a complete snapshot.
+- Isolated TEST objective insertion passed. RLS probe returned one row to the owning tenant and zero to a second tenant; anon SELECT and authenticated INSERT are denied while authenticated own-tenant SELECT and service-role INSERT are granted. The synthetic objective row was deleted after verification.
+
+Latest 5.0-only validation:
+- **154 tests passed, 0 failed**.
+- TypeScript and production build passed.
+- Dependency audit: **0 vulnerabilities**.
+- All four PR workflows passed on the latest application commit.
+- Preview `/workspace` and `/dashboard/command-center` returned HTTP 200. Protected intelligence/improvement/QuickBooks APIs returned 401 without a session; mutation endpoints returned 405 to GET, as expected. No Preview runtime error/fatal logs found in the 30-minute check window.
+
+The authenticated customer-session/API execution, real Intuit sandbox OAuth and webhook replay, Supabase Auth leaked-password setting, current full backup/restore rehearsal and Production migration/deployment remain external release gates. Production remains untouched and the PR remains draft/unmerged.
