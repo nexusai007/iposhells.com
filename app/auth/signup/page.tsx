@@ -24,7 +24,7 @@ export default function SignupPage() {
     setConfirmationPending(false);
     setExistingAccount(false);
     try {
-      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+      const callback = `https://runaudit.io/auth/callback?next=${encodeURIComponent(next)}`;
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email,
         password,
