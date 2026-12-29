@@ -222,3 +222,16 @@ Verification performed against PR #52 on 2026-12-29 after application commit `08
 - Outstanding external proof remains: a fresh authenticated paid TEST account/session; successful 5.0 CSV upload/import and private PDF retrieval; two-customer isolation; Stripe TEST checkout/webhook reconciliation and cancellation/renewal/downgrade lifecycle; Intuit sandbox OAuth consent/token exchange and provider import; signed Intuit webhook replay; and a current backup/restore rehearsal. The connected local browser is in Chat/read-only mode for this task, so no form submission, navigation, or interactive consent was performed.
 
 **Release decision remains PARTIAL / HOLD.** Keep PR #52 draft/unmerged and Production Supabase, LIVE Stripe products/payment links/prices/tax settings, and `runaudit.io` production deployment unchanged until every required gate has evidence.
+
+
+## 2026-12-29 — Full regression gate and latest backup evidence
+
+Latest verified application/CI branch commit: `824b6732ff05bd93dc7108f1dfaadbdab31193cc`. Latest READY Preview deployment: `dpl_4rbRie2gZ7it5iZNj68GeQ6WY1mF` at https://iposhells-site-j7gb7fos6-richs-projects-bbfddc43.vercel.app. The stable Intuit callback/site alias now resolves to this same deployment. No Preview error/fatal runtime logs were returned in the latest 50-minute query.
+
+- The default `npm test` script now runs the full historical + 5.0 regression suite (`npm run test:all`); the focused 5.0 suite remains separately gated as `npm run test:5.0`. The Vercel build hook also uses the full default test suite.
+- On commit `824b673`, all four PR workflows completed successfully: backend certification, production CI, production integration validation and Vercel build.
+- Backend certification log confirms **191 full regression tests passed, 0 failed**, and **157 focused 5.0 tests passed, 0 failed**. TypeScript/production build passed; dependency audit found **0 vulnerabilities**; Preview unauthenticated checkout and unsigned Stripe webhook probes passed.
+- A scheduled encrypted database backup and disposable restore rehearsal completed successfully on 2026-12-29 (`52572152543`). It uploaded artifact `runaudit-production-db-52572152543` (483,822 bytes; retained until 2027-03-29). Important scope limitation: the workflow restores **public schema definitions only (pre-data)** into disposable PostgreSQL; it does not restore production table data, auth users, storage objects, or secrets. Record this as a successful encrypted dump + schema-restore rehearsal, not a complete disaster-recovery/data-restore certification.
+- No production migrations, LIVE Stripe changes, production deploy, or customer data modifications were made by these steps.
+
+**Release status remains PARTIAL / HOLD.** Automated regression and build gates are now stronger and green. The remaining release blockers are live authenticated customer journey proof, Stripe TEST paid lifecycle/reconciliation and cancellation/renewal/downgrade proof, actual Intuit sandbox OAuth/token exchange/import and signed webhook replay, cross-customer private upload/PDF denial tests, and a full data-level restore rehearsal. The isolated TEST graph and integration tables still have zero provider-backed rows.
