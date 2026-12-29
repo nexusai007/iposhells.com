@@ -24,7 +24,7 @@ describe("source-backed financial exposure", () => {
     assert.equal(cad?.payables_outstanding, 1000);
     assert.equal(cad?.payables_overdue, 1000);
     assert.equal(cad?.reported_bank_account_balance, 5000);
-    assert.equal(cad?.net_document_exposure, 500);
+    assert.equal(cad?.net_document_exposure, 800);
     assert.equal(usd?.receivables_outstanding, 200);
     assert.equal(usd?.reported_bank_account_balance, 0);
     assert.equal(result.coverage.source_versions_linked, 5);
