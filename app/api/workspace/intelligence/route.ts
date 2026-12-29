@@ -5,6 +5,7 @@ import { buildVendorConcentration } from "@/lib/intelligence/vendor-concentratio
 import { buildAccountConcentration } from "@/lib/intelligence/account-concentration";
 import { buildEarlyWarnings, buildOperationalCsvWarnings } from "@/lib/intelligence/early-warning";
 import { buildOperationalDigitalTwin } from "@/lib/intelligence/operational-digital-twin";
+import { buildFinancialExposure } from "@/lib/intelligence/financial-exposure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export async function GET() {
           .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_fingerprint,source_updated_at")
           .eq("user_id", user.id)
           .in("record_status", ["normalized", "archived"])
-          .in("entity_type", ["Account", "Bill", "Vendor"])
+          .in("entity_type", ["Account", "Bill", "Vendor", "Invoice"])
           .order("source_updated_at", { ascending: false })
           .limit(10001)
       : { data: [], error: null };
@@ -129,14 +130,22 @@ export async function GET() {
     }));
     const vendorConcentration = buildVendorConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; connection_id: string; connection_label: string; normalized_data: Record<string, unknown> }>);
     const accountConcentration = buildAccountConcentration(vendorSourceRows as Array<{ entity_type: string; source_record_id: string; connection_id: string; connection_label: string; sync_run_id: string; source_fingerprint: string; normalized_data: Record<string, unknown> }>);
-    const billRows = vendorSourceRows.filter((row) => row.entity_type === "Bill").slice(0, 50);
+    const allBillRows = vendorSourceRows.filter((row) => row.entity_type === "Bill");
+    const allInvoiceRows = vendorSourceRows.filter((row) => row.entity_type === "Invoice");
+    const billRows = allBillRows.slice(0, 50);
+    const invoiceRows = allInvoiceRows.slice(0, 50);
+    const accountRows = vendorSourceRows.filter((row) => row.entity_type === "Account").slice(0, 100);
+    const transactionRows = [...billRows, ...invoiceRows];
+    const provenanceRows = [...transactionRows, ...accountRows];
     let sourceTransactions: Array<Record<string, unknown>> = [];
-    if (billRows.length) {
+    let accountBalances: Array<Record<string, unknown>> = [];
+    if (provenanceRows.length) {
       const versionsResult = await admin.from("integration_source_record_versions")
         .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
         .eq("user_id", user.id)
-        .in("source_record_id", [...new Set(billRows.map((row) => row.source_record_id))])
-        .in("source_fingerprint", [...new Set(billRows.map((row) => row.source_fingerprint))]);
+        .in("source_record_id", [...new Set(provenanceRows.map((row) => row.source_record_id))])
+        .in("source_fingerprint", [...new Set(provenanceRows.map((row) => row.source_fingerprint))])
+        .limit(1000);
       if (versionsResult.error) {
         console.error("runaudit.workspace.source_version_read_failed");
         return NextResponse.json({ error: "Financial source provenance is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -147,19 +156,29 @@ export async function GET() {
       ]));
       const vendorNames = new Map(vendorSourceRows.filter((row) => row.entity_type === "Vendor")
         .map((row) => [[row.connection_id, row.source_record_id].join("|"), String(row.normalized_data?.display_name || "Vendor " + row.source_record_id)]));
-      sourceTransactions = billRows.map((row) => {
+      sourceTransactions = transactionRows.map((row) => {
         const data = row.normalized_data || {};
-        const version = versionByKey.get([row.connection_id, "Bill", row.source_record_id, row.source_fingerprint].join("|"));
+        const version = versionByKey.get([row.connection_id, row.entity_type, row.source_record_id, row.source_fingerprint].join("|"));
+        const isBill = row.entity_type === "Bill";
+        const counterpartyReference = isBill ? data.vendor_ref : data.customer_ref;
+        const counterpartyName = isBill
+          ? (vendorNames.get([row.connection_id, String(counterpartyReference || "")].join("|")) || ("Vendor reference " + String(counterpartyReference || "unknown")))
+          : ("Customer reference " + String(counterpartyReference || "unknown"));
         return {
           id: row.id,
+          entity_type: row.entity_type,
+          transaction_type: isBill ? "payable" : "receivable",
           connection_id: row.connection_id,
           company_label: row.connection_label,
           source_record_id: row.source_record_id,
           source_version_id: version?.id || null,
           source_fingerprint: row.source_fingerprint,
           sync_run_id: row.sync_run_id,
-          vendor_name: vendorNames.get([row.connection_id, String(data.vendor_ref || "")].join("|")) || ("Vendor " + String(data.vendor_ref || "unknown")),
-          vendor_reference: typeof data.vendor_ref === "string" ? data.vendor_ref : null,
+          counterparty_name: counterpartyName,
+          counterparty_reference: typeof counterpartyReference === "string" ? counterpartyReference : null,
+          vendor_name: isBill ? counterpartyName : null,
+          vendor_reference: isBill && typeof counterpartyReference === "string" ? counterpartyReference : null,
+          customer_reference: !isBill && typeof counterpartyReference === "string" ? counterpartyReference : null,
           document_number: data.document_number || null,
           transaction_date: data.transaction_date || null,
           due_date: data.due_date || null,
@@ -170,11 +189,35 @@ export async function GET() {
           observed_at: version?.created_at || row.source_updated_at || null,
         };
       });
+      accountBalances = accountRows.map((row) => {
+        const data = row.normalized_data || {};
+        const version = versionByKey.get([row.connection_id, "Account", row.source_record_id, row.source_fingerprint].join("|"));
+        return {
+          source_record_id: row.source_record_id,
+          source_version_id: version?.id || null,
+          account_type: typeof data.account_type === "string" ? data.account_type : null,
+          currency: typeof data.currency === "string" ? data.currency : null,
+          current_balance: data.current_balance ?? null,
+        };
+      });
     }
 
     const generatedAt = new Date().toISOString();
+    const financialExposure = buildFinancialExposure({
+      transactions: sourceTransactions.map((row) => ({
+        entity_type: row.entity_type as "Bill" | "Invoice",
+        source_record_id: String(row.source_record_id),
+        source_version_id: typeof row.source_version_id === "string" ? row.source_version_id : null,
+        currency: typeof row.currency === "string" ? row.currency : null,
+        due_date: typeof row.due_date === "string" ? row.due_date : null,
+        outstanding_balance: typeof row.outstanding_balance === "number" || typeof row.outstanding_balance === "string" ? row.outstanding_balance : null,
+      })),
+      accounts: accountBalances as Array<{ source_record_id: string; source_version_id: string | null; account_type: string | null; currency: string | null; current_balance: number | string | null }>,
+      asOf: generatedAt,
+      truncated: (sourceResult.data || []).length > 10000 || allBillRows.length > billRows.length || allInvoiceRows.length > invoiceRows.length || vendorSourceRows.filter((row) => row.entity_type === "Account").length > accountRows.length,
+    });
     const accountingWarnings = buildEarlyWarnings({
-      bills: sourceTransactions.map((row) => ({
+      bills: sourceTransactions.filter((row) => row.entity_type === "Bill").map((row) => ({
         id: String(row.id),
         connection_id: String(row.connection_id),
         company_label: String(row.company_label),
@@ -188,6 +231,18 @@ export async function GET() {
         observed_at: typeof row.observed_at === "string" ? row.observed_at : null,
       })),
       vendorConcentration,
+      invoices: sourceTransactions.filter((row) => row.entity_type === "Invoice").map((row) => ({
+        id: String(row.id),
+        connection_id: String(row.connection_id),
+        company_label: String(row.company_label),
+        source_record_id: String(row.source_record_id),
+        source_version_id: typeof row.source_version_id === "string" ? row.source_version_id : null,
+        customer_reference: typeof row.customer_reference === "string" ? row.customer_reference : null,
+        currency: typeof row.currency === "string" ? row.currency : null,
+        due_date: typeof row.due_date === "string" ? row.due_date : null,
+        outstanding_balance: typeof row.outstanding_balance === "number" || typeof row.outstanding_balance === "string" ? row.outstanding_balance : null,
+        observed_at: typeof row.observed_at === "string" ? row.observed_at : null,
+      })),
       connections: (connectionResult.data || []).map((connection) => ({
         id: connection.id,
         display_name: connection.display_name,
@@ -222,14 +277,17 @@ export async function GET() {
       improvement_measurements: measurements.data || [],
       automation_readiness: readiness.data || [],
       vendor_concentration: vendorConcentration,
+      financial_exposure: financialExposure,
       account_concentration: accountConcentration,
       early_warnings: earlyWarnings,
       digital_twin: digitalTwin,
       source_transactions: sourceTransactions,
       vendor_analytics_coverage: {
         source_records_reviewed: vendorSourceRows.length,
+        bill_records_reviewed: allBillRows.length,
+        invoice_records_reviewed: allInvoiceRows.length,
         truncated: (sourceResult.data || []).length > 10000,
-        interpretation: "Recorded QuickBooks Bill document amounts, not confirmed cash disbursements or realized savings; totals remain separated by source currency."
+        interpretation: "Supplier concentration uses recorded QuickBooks Bill amounts; it is not proof of cash disbursement. Receivables/payables exposure and reported bank balances are shown separately by currency."
       },
       operational_csv_coverage: {
         source_records_reviewed: operationalCsvRecords.length,

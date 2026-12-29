@@ -4,14 +4,19 @@ export type EarlyWarningBill = {
   currency: string | null; due_date: string | null; outstanding_balance: number | string | null;
   observed_at: string | null;
 };
+export type EarlyWarningInvoice = {
+  id: string; connection_id: string; company_label: string; source_record_id: string;
+  source_version_id: string | null; customer_reference: string | null; currency: string | null;
+  due_date: string | null; outstanding_balance: number | string | null; observed_at: string | null;
+};
 export type EarlyWarningConnection = { id: string; display_name: string | null; status: string; last_synced_at: string | null };
 type VendorGroup = { currency: string; top_vendors: Array<{ vendor_reference: string; company_label: string; display_name: string; bill_count: number; share_percent: number }> };
 export type EarlyWarning = {
-  id: string; category: "accounts_payable" | "vendor_concentration" | "source_freshness" | "operational_exceptions" | "process_freshness";
+  id: string; category: "accounts_payable" | "accounts_receivable" | "vendor_concentration" | "source_freshness" | "operational_exceptions" | "process_freshness";
   severity: "critical" | "high" | "medium" | "low"; title: string; summary: string; trigger: string;
   confidence: "deterministic"; classification: "rule_based_indicator"; review_required: true;
   source_refs: Array<{ connection_id: string; source_record_id?: string; source_version_id: string | null }>;
-  observed_at: string; rule_version: "ap-early-warning-v1" | "csv-operations-early-warning-v1";
+  observed_at: string; rule_version: "ap-early-warning-v1" | "ar-early-warning-v1" | "csv-operations-early-warning-v1";
 };
 function finiteNumber(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -20,7 +25,7 @@ function finiteNumber(value: unknown): number | null {
 }
 function stableId(parts: string[]): string { return parts.join(":").replace(/[^a-zA-Z0-9:_-]/g, "_").slice(0, 180); }
 export function buildEarlyWarnings(input: {
-  bills: EarlyWarningBill[]; vendorConcentration: VendorGroup[]; connections: EarlyWarningConnection[]; asOf?: string;
+  bills: EarlyWarningBill[]; invoices?: EarlyWarningInvoice[]; vendorConcentration: VendorGroup[]; connections: EarlyWarningConnection[]; asOf?: string;
 }): EarlyWarning[] {
   const asOf = input.asOf ? new Date(input.asOf) : new Date();
   if (!Number.isFinite(asOf.getTime())) throw new Error("A valid early-warning reference time is required.");
@@ -42,6 +47,27 @@ export function buildEarlyWarnings(input: {
       confidence: "deterministic", classification: "rule_based_indicator", review_required: true,
       source_refs: [{ connection_id: bill.connection_id, source_record_id: bill.source_record_id, source_version_id: bill.source_version_id }],
       observed_at: bill.observed_at || observedAt, rule_version: "ap-early-warning-v1",
+    });
+  }
+
+  for (const invoice of input.invoices || []) {
+    const balance = finiteNumber(invoice.outstanding_balance);
+    if (balance === null || balance <= 0 || !invoice.due_date || !invoice.currency) continue;
+    const due = new Date(invoice.due_date);
+    if (!Number.isFinite(due.getTime())) continue;
+    const overdueDays = Math.floor((asOf.getTime() - due.getTime()) / 86400000);
+    if (overdueDays <= 0) continue;
+    const severity = overdueDays >= 30 ? "critical" : overdueDays >= 7 ? "high" : "medium";
+    warnings.push({
+      id: stableId(["ar-overdue", invoice.connection_id, invoice.source_record_id]),
+      category: "accounts_receivable",
+      severity,
+      title: "Overdue customer invoice requires review",
+      summary: "Customer reference " + (invoice.customer_reference || "unknown") + " has a recorded " + invoice.currency + " balance with a due date " + overdueDays + " days ago. This is an overdue receivable indicator, not a bad-debt conclusion or cash receipt forecast.",
+      trigger: "Positive recorded invoice balance and due date more than " + overdueDays + " days before the reference date.",
+      confidence: "deterministic", classification: "rule_based_indicator", review_required: true,
+      source_refs: [{ connection_id: invoice.connection_id, source_record_id: invoice.source_record_id, source_version_id: invoice.source_version_id }],
+      observed_at: invoice.observed_at || observedAt, rule_version: "ar-early-warning-v1",
     });
   }
   for (const group of input.vendorConcentration) {
