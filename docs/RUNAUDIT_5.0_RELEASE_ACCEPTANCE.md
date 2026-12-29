@@ -121,3 +121,9 @@ Latest validation for this application commit:
 - The two previously uploaded synthetic operations CSV assets remain in isolated TEST, but the new importer has not yet been executed through an authenticated session. The TEST graph/source tables therefore still require the signed-in import proof; unit tests are not represented as database end-to-end certification.
 
 Release decision remains **PARTIAL / HOLD**. Required remaining proof includes an authenticated import against isolated TEST, fresh customer signup/login/recovery, two-tenant isolation, Stripe TEST checkout/webhook/subscription lifecycle, private report retrieval, real provider authorization/sync if available without paid access, leaked-password protection, and a full backup/data-restore rehearsal. Production still lacks the 5.0 migrations; none have been applied. Do not merge/promote until these gates pass.
+
+## 2026-12-29 — Existing-upload backfill
+
+Application commit `7287fdf3f3b8694daa6ac853a86a88711261ad5b` adds a tenant-authenticated, idempotent backfill path. On opening the signed-in workspace, RunAudit checks the latest ready CSV asset and imports it into the 5.0 operational graph if that asset has not already been imported. It does not require the customer to re-upload an existing file. Repeated page visits skip the same asset by its source-asset cursor. The normal upload flow also imports newly uploaded supported operational CSVs.
+
+The latest application commit has a READY Preview deployment (`dpl_9TaB6KNBx221gapJ6wLBzJKW8X1i`). All four PR workflows passed on that commit; backend certification reports **168/168 tests passed**, 0 vulnerabilities, and successful TypeScript/build validation. Preview route smoke tests and runtime error-log checks passed. The signed-in backfill has not yet executed against the two existing TEST assets; this remains the immediate manual acceptance check.
