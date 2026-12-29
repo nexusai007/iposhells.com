@@ -27,16 +27,16 @@ export const STRIPE_PAYMENT_LINKS = {
 
 export const STRIPE_TEST_PAYMENT_LINKS = {
   "core-ops-controls": {
-    month: { url: "https://buy.stripe.com/test_4gM5kF9Swd6X2bschnasg00", paymentLinkId: "plink_1UkW07Pe8sXlte1vobTyttOb", priceId: "price_1UkVzNPe8sXlte1vTLPpd0wW", amount: 249 },
-    year: { url: "https://buy.stripe.com/test_14A14p4yc9ULcQ6epvasg01", paymentLinkId: "plink_1UkW09Pe8sXlte1vwSUEdnfW", priceId: "price_1UkVzPPe8sXlte1vPfmuL6NG", amount: 2490 }
+    month: { url: "https://buy.stripe.com/test_14AaEXeVO8ZbamK8OH0oM00", paymentLinkId: "plink_1UqxZoDd0PrmDARoZw34Dapg", priceId: "price_1UqxZWDd0PrmDARo5Xvubj06", amount: 249 },
+    year: { url: "https://buy.stripe.com/test_28E9ATbJC2ANdyW1mf0oM01", paymentLinkId: "plink_1UqxZqDd0PrmDARogilIoGss", priceId: "price_1UqxZXDd0PrmDARoHAT0LfQa", amount: 2490 }
   },
   "finance-data-governance": {
-    month: { url: "https://buy.stripe.com/test_4gM28taWA2sj6rIchnasg02", paymentLinkId: "plink_1UkW0APe8sXlte1vlVXESwWM", priceId: "price_1UkVzcPe8sXlte1vYaZkY4Ek", amount: 699 },
-    year: { url: "https://buy.stripe.com/test_7sY4gBaWAc2T7vM1CJasg03", paymentLinkId: "plink_1UkW0CPe8sXlte1vAHbm6tzz", priceId: "price_1UkVzePe8sXlte1v6mYSbZ0N", amount: 6990 }
+    month: { url: "https://buy.stripe.com/test_00waEX8xq2ANdyWd4X0oM02", paymentLinkId: "plink_1UqxZrDd0PrmDARojFADPlKQ", priceId: "price_1UqxZZDd0PrmDARowa9ZqiEY", amount: 699 },
+    year: { url: "https://buy.stripe.com/test_6oU7sLaFy5MZ0Ma5Cv0oM03", paymentLinkId: "plink_1UqxZtDd0PrmDARofo5ehwxR", priceId: "price_1UqxZaDd0PrmDARoWrhu7g2s", amount: 6990 }
   },
   "enterprise-suite": {
-    month: { url: "https://buy.stripe.com/test_28EbJ38Os2sj2bs6X3asg04", paymentLinkId: "plink_1UkW0DPe8sXlte1vg1nzrHhN", priceId: "price_1UkVzfPe8sXlte1vrF9D6XF6", amount: 1199 },
-    year: { url: "https://buy.stripe.com/test_00w00lc0Eff54jA2GNasg05", paymentLinkId: "plink_1UkW0FPe8sXlte1vq9qUrLHD", priceId: "price_1UkVzhPe8sXlte1vuuTdoNqF", amount: 11990 }
+    month: { url: "https://buy.stripe.com/test_14AbJ14ha2ANdyW0ib0oM04", paymentLinkId: "plink_1UqxZvDd0PrmDARoPdjQUuaT", priceId: "price_1UqxZcDd0PrmDARotKaGVAG3", amount: 1199 },
+    year: { url: "https://buy.stripe.com/test_28E14n4ha0sF1Qe4yr0oM05", paymentLinkId: "plink_1UqxZwDd0PrmDARoRDO9dp6F", priceId: "price_1UqxZdDd0PrmDARoHXAG29Iu", amount: 11990 }
   }
 } as const satisfies Record<string, Record<BillingInterval, PaymentChoice>>;
 
