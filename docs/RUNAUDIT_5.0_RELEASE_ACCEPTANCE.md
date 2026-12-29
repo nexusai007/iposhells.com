@@ -2,15 +2,43 @@
 
 Checkpoint: 2026-12-29. This matrix is evidence-led; a code path or green build does not equal end-to-end certification.
 
-Latest Preview build: `https://iposhells-site-bcdcam4cx-richs-projects-bbfddc43.vercel.app` · deployment `dpl_6HUnaKmhDvJaJRbUjaW3cKJ3CVsW` · commit `1cbb4fa79de48a0c36c5ab068ae35740e2b85d81`. Vercel reports READY. Four GitHub Actions PR workflows are green: build, production integration validation, backend certification and production CI. Automated regression reports **147 tests passed, 0 failed, across 25 suites**; production build and TypeScript validation passed; dependency audit found 0 vulnerabilities. Preview routes `/workspace` and `/dashboard/command-center` return HTTP 200; unauthenticated protected workspace and QuickBooks status APIs correctly return HTTP 401. Certification's unauthenticated checkout and unsigned webhook probes passed.
+Latest Preview build: `https://iposhells-site-jpntfwkib-richs-projects-bbfddc43.vercel.app` · deployment `dpl_HdQknhUjXunFYrtQoW98Kcww9H3a` · branch commit `7e53f605c1f5d237cadfec2f7fe31967f2b648e6`. Vercel reports READY. Four GitHub Actions PR workflows are green: build, production integration validation, backend certification and production CI. Automated regression reports **147 tests passed, 0 failed, across 25 suites**; production build and TypeScript validation passed; dependency audit found 0 vulnerabilities. Preview routes `/workspace` and `/dashboard/command-center` return HTTP 200; unauthenticated protected workspace and QuickBooks status APIs correctly return HTTP 401. Certification's unauthenticated checkout and unsigned webhook probes passed.
 
-The new deterministic QuickBooks fixture test exercises seven representative entity types (Account, Vendor, Department, Class, Bill, Invoice and Purchase), Bill line references, AP mapping and PII exclusion. The fixture is explicitly synthetic/offline; it is **not** a real Intuit OAuth session or provider data import.
+The deterministic QuickBooks fixture test exercises seven representative entity types (Account, Vendor, Department, Class, Bill, Invoice and Purchase), Bill line references, AP mapping and PII exclusion. The fixture is explicitly synthetic/offline; it is **not** a real Intuit OAuth session or provider data import.
+
+## Isolated TEST database snapshot
+
+Queried on 2026-12-29 against RunAudit-Isolated-Test (`bylzhmpcsyexhibfzcmx`), with counts only; no customer email or token values exposed:
+
+| Area | Count / state |
+|---|---:|
+| Registered users / email-confirmed users | 4 / 4 |
+| Subscription rows | 4 |
+| Active / canceled subscriptions | 3 / 1 |
+| Completed checkout records | 3 |
+| Processed Stripe webhook records | 3 |
+| Completed CSV audit runs | 5 |
+| Findings / recommendations | 18 / 18 |
+| Executive reports | 5 |
+| Operational graph entities / observations / relationships | 0 / 0 / 0 |
+| Financial evidence entries | 0 |
+| Improvement interventions / measurements | 0 / 0 |
+| QuickBooks connections / sync jobs / sync runs | 0 / 0 / 0 |
+| Imported source records / source versions | 0 / 0 |
+
+Interpretation: the TEST environment contains existing authenticated accounts, subscription rows, processed webhook records, completed CSV audits, findings and reports. This does not yet prove a complete application-originated checkout lifecycle. All five completed audit runs are CSV uploads. The 5.0 operational graph, financial evidence ledger and improvement outcomes are not populated by an actual connected provider in TEST.
+
+## Video and public-site inventory
+
+- The current `main` homepage embeds `/RunAudit_full_commercial_with_user_audio%20(1).mp4` (11.92 MB, approximately 96.7 seconds). The asset exists in `public/` on `main` and the current public `runaudit.io` video URL returned HTTP 200.
+- The separate intended 75-second final file `runaudit-commercial-final.mp4` (4.92 MB, H.264/AAC, 1280×720) is present in the user's ChatGPT Library but is **not** the asset currently committed to the repository. It still needs to be uploaded under the previously requested canonical name `runaudit-commercial.mp4` and selected for the refreshed homepage.
+- The existing public homepage still presents the earlier workflow-efficiency messaging. The agreed 5.0 website refresh is a separate post-engineering phase; preserve RunAudit logo/brand identity and the navy/blue, gold/emerald direction, keep the approved pricing and payment links unchanged, and avoid IPOShells references. The saved creative direction uses “We Find. We Fix. We Prove. We Improve.” and the Corporate, Government, Schools & Universities, Healthcare, Foundations and Enterprise Integrations audience paths. Remove or clearly label unsupported illustrative metrics such as +28% or $1.2M before publication.
 
 | Area | Current evidence | Status |
 |---|---|---|
 | Source identity | PR #52 branch `feat/ap-intelligence-vertical-slice-2026-12-23`; exact commit and READY Preview deployment are recorded above | PASS for Preview identity |
 | Public site and commercial boundary | No changes to LIVE Stripe products, six payment links, prices, tax settings, Production Supabase or public marketing-site design during this 5.0 Preview work | PASS — unchanged |
-| TEST environment | Preview points to isolated TEST Supabase project `bylzhmpcsyexhibfzcmx`; Intuit environment is explicitly `sandbox`; no Production migration or promotion performed | PASS for environment separation |
+| TEST environment | Preview points to isolated RunAudit TEST Supabase project `bylzhmpcsyexhibfzcmx`; Intuit environment is explicitly `sandbox`; no Production migration or promotion performed | PASS for environment separation |
 | Build and Preview | Latest deployment READY; Command Centre and workspace routes HTTP 200; unauthenticated protected APIs HTTP 401 | PASS for deploy and basic boundary |
 | Automated regression | 147 tests passed, 0 failed, 25 suites; production build and TypeScript pass; dependency audit 0 vulnerabilities; four PR workflows green | PASS for automated checks |
 | QuickBooks offline fixture | Synthetic seven-entity fixture normalizes; Bill-to-Vendor/Account/Department/Class evidence and AP mapping pass; vendor email PII excluded | PASS for deterministic adapter fixture only |
@@ -25,8 +53,8 @@ The new deterministic QuickBooks fixture test exercises seven representative ent
 | QuickBooks initial sync | Isolated TEST currently has 0 QuickBooks connections, 0 source records, 0 sync runs and 0 sync jobs | BLOCKED |
 | QuickBooks webhooks | Endpoint and signature-verification code/tests exist; signed provider delivery, replay/idempotency and token-refresh recovery not demonstrated against an actual sandbox connection | BLOCKED |
 | Authentication and email | Signup, confirmation, resend, recovery and fresh-login journey not fully browser/inbox certified on the current Preview | BLOCKED |
-| Stripe TEST lifecycle | Hosted checkout, signed event, reconciliation, entitlement, cancellation, renewal and downgrade not certified end-to-end on current Preview | BLOCKED |
-| Upload and private reporting | CSV ingestion and report routes exist; hostile/invalid uploads, private PDF ownership and second-tenant denial need current Preview proof | PARTIAL |
+| Stripe TEST lifecycle | Three completed checkout records and three processed webhook records exist in TEST; authenticated application-originated checkout, signed webhook reconciliation, entitlement, cancellation, renewal and downgrade are not yet certified end-to-end on the current Preview | BLOCKED |
+| Upload and private reporting | Five CSV runs and five executive reports exist; hostile/invalid uploads, private PDF ownership and second-tenant denial need current Preview proof | PARTIAL |
 | Tenant isolation | RLS and tenant-scoped implementation/tests exist; full two-tenant API/storage/report/integration adversarial suite not completed | PARTIAL |
 | Production release | PR #52 remains draft and unmerged; no 5.0 Production migration or promotion has been performed | HOLD — do not promote |
 
@@ -41,6 +69,7 @@ The new deterministic QuickBooks fixture test exercises seven representative ent
 7. Early-warning trigger tests with known true/false positives and evidence references; no predictive language until historical performance is measured.
 8. Operational Digital Twin freshness, coverage, unknown-state and tenant-isolation tests.
 9. Final independent review of build, runtime logs, RLS, secrets scope, accessibility, responsive behavior and rollback plan.
+10. Upload and verify the 75-second final commercial under `public/runaudit-commercial.mp4`, then update the homepage during the agreed 5.0 design refresh.
 
 ## Release decision
 
