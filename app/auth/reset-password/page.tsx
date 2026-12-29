@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
+import { validateCustomerPassword } from "@/lib/auth/password-policy";
 
 export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
@@ -38,8 +39,9 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
     setMessage("");
-    if (password.length < 10) {
-      setError("Use a password with at least 10 characters.");
+    const passwordError = validateCustomerPassword(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (password !== confirmPassword) {
@@ -68,7 +70,7 @@ export default function ResetPasswordPage() {
         <h1>Choose a new password</h1>
         {!ready ? <p>Verifying your secure reset link…</p> : message ? <p role="status" className="auth-message">{message}</p> : !error || !error.startsWith("This password-reset") && !error.startsWith("Open the secure") ? (
           <form onSubmit={submit}>
-            <label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
+            <label>New password<input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)}/><small>Use at least 10 characters, including uppercase and lowercase letters, a number and a symbol.</small></label>
             <label>Confirm new password<input type="password" required minLength={10} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}/></label>
             <button className="button button-primary" disabled={busy}>{busy ? "Updating…" : "Update password"}</button>
           </form>
