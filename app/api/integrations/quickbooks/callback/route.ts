@@ -22,10 +22,10 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function returnToApp(request: Request, result: string) {
-  const target = new URL("/dashboard", process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin);
+  const target = new URL("/workspace", process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin);
   target.searchParams.set("quickbooks", result);
   const response = NextResponse.redirect(target, 303);
-  response.cookies.delete("runaudit_qbo_oauth_state");
+  response.cookies.set("runaudit_qbo_oauth_state", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/integrations/quickbooks/callback", maxAge: 0 });
   return response;
 }
 
