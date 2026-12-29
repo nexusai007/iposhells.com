@@ -287,7 +287,12 @@ export function buildOperationalCsvEvidenceRows(args: {
     userId, assetId, fileName, observedAt, records, versionByKey,
     entityIdByCanonicalKey, activeAssignments, recordCanonicalKeyById, ownerCanonicalKeyByValue,
   } = args;
-  const activeByRecord = new Map(activeAssignments.map((item) => [item.from_entity_id, item]));
+  const activeByRecord = new Map<string, typeof activeAssignments>();
+  for (const assignment of activeAssignments) {
+    const existing = activeByRecord.get(assignment.from_entity_id) || [];
+    existing.push(assignment);
+    activeByRecord.set(assignment.from_entity_id, existing);
+  }
   const observations: Array<Record<string, unknown>> = [];
   const relationships: Array<Record<string, unknown>> = [];
   const closeRelationshipIds: string[] = [];
@@ -316,9 +321,12 @@ export function buildOperationalCsvEvidenceRows(args: {
       },
     });
 
-    const existing = activeByRecord.get(recordEntityId);
+    const existingAssignmentsForRecord = activeByRecord.get(recordEntityId) || [];
     const ownerCanonicalKey = record.owner ? ownerCanonicalKeyByValue.get(record.owner.trim().toLowerCase()) : null;
     const ownerEntityId = ownerCanonicalKey ? entityIdByCanonicalKey.get(ownerCanonicalKey) : null;
+    const existing = ownerEntityId
+      ? existingAssignmentsForRecord.find((assignment) => assignment.to_entity_id === ownerEntityId)
+      : undefined;
 
     if (record.owner && ownerEntityId) {
       observations.push({
@@ -337,12 +345,14 @@ export function buildOperationalCsvEvidenceRows(args: {
       });
     }
 
-    if (existing && (!ownerEntityId || existing.to_entity_id !== ownerEntityId)) {
-      closeRelationshipIds.push(existing.id);
+    for (const assignment of existingAssignmentsForRecord) {
+      if (!ownerEntityId || assignment.to_entity_id !== ownerEntityId || (existing && assignment.id !== existing.id)) {
+        closeRelationshipIds.push(assignment.id);
+      }
     }
     if (ownerEntityId) {
       relationships.push({
-        ...(existing && existing.to_entity_id === ownerEntityId ? { id: existing.id, valid_from: existing.valid_from } : { valid_from: record.sourceUpdatedAt }),
+        ...(existing ? { id: existing.id, valid_from: existing.valid_from } : { valid_from: observedAt }),
         user_id: userId,
         from_entity_id: recordEntityId,
         to_entity_id: ownerEntityId,

@@ -30,14 +30,27 @@ export function buildOperationalDigitalTwin(input: {
     : null;
   const ageHours = lastObservedAt ? (generatedAt.getTime() - Date.parse(lastObservedAt)) / 3600000 : null;
   const freshness = ageHours === null ? "unknown" : ageHours <= 24 ? "current" : ageHours <= 168 ? "aging" : "stale";
-  const versionedSources = input.sourceTransactions.filter((row) => typeof row.source_version_id === "string" && row.source_version_id.length > 0).length;
-  const sourcedRelationships = input.relationships.filter((row) => typeof row.source_version_id === "string" && row.source_version_id.length > 0).length;
-  const sourceCoverage = input.sourceTransactions.length ? Math.round(versionedSources / input.sourceTransactions.length * 100) : null;
-  const relationshipCoverage = input.relationships.length ? Math.round(sourcedRelationships / input.relationships.length * 100) : null;
-  const hasAnyObservation = input.entities.length + input.relationships.length + input.sourceTransactions.length > 0;
+
+  // Coverage spans every observed graph object, not only accounting transactions.
+  // This allows a source-backed operational CSV graph to be represented accurately
+  // without pretending that it contains financial transactions.
+  const sourceBearingObservations = [...input.entities, ...input.relationships, ...input.sourceTransactions];
+  const versionedSources = sourceBearingObservations.filter((row) =>
+    typeof row.source_version_id === "string" && row.source_version_id.length > 0
+  ).length;
+  const sourcedRelationships = input.relationships.filter((row) =>
+    typeof row.source_version_id === "string" && row.source_version_id.length > 0
+  ).length;
+  const sourceCoverage = sourceBearingObservations.length
+    ? Math.round(versionedSources / sourceBearingObservations.length * 100)
+    : null;
+  const relationshipCoverage = input.relationships.length
+    ? Math.round(sourcedRelationships / input.relationships.length * 100)
+    : null;
+  const hasAnyObservation = sourceBearingObservations.length > 0;
   const state = !hasAnyObservation
     ? "awaiting_verified_source_data"
-    : input.sourceTransactions.length > 0 && sourceCoverage === 100
+    : sourceCoverage === 100
       ? "source_backed_observed_state"
       : "partial_observed_state";
   return {
