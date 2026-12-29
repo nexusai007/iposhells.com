@@ -79,3 +79,25 @@ Security snapshot: all 34 public tables have row-level security enabled (0 table
 - **CERTIFIED:** independent review of all required evidence passes and explicit production release approval is recorded.
 
 No merge to `main`, Production migration or Production promotion is implied by this matrix.
+
+## 2026-12-29 — Current-head verification addendum
+
+This addendum supersedes the earlier Preview commit/deployment identifiers above where they differ. Current PR head: `5fd298b955eb36ac6905d7e4e3df3facf424ee16`. Current READY Preview deployment: `dpl_DXRmesgPsGqU2vfKBqy5H4ckNRpw` at https://iposhells-site-oytl61un0-richs-projects-bbfddc43.vercel.app.
+
+Exact-current-head CI evidence:
+- Production CI, production integration validation, build, and backend certification: all four workflows completed successfully.
+- Backend certification job: 156 tests passed, 0 failed; production build and TypeScript validation passed; `npm audit --audit-level=high` found 0 vulnerabilities.
+- Certification artifact `runaudit-certification-52532379124` records overall status **PARTIAL** and explicitly excludes live Stripe/Supabase paid lifecycle, signed webhook replay/concurrency, authenticated tenant-isolation proof, deployed CSV/private-PDF journey, cancellation/renewal/failure downgrade, transactional email, backup/restore rehearsal, and provider-specific live sync.
+- Current Preview smoke checks: `/workspace`, `/dashboard/command-center`, `/account`, `/checkout`, `/auth/login`, `/auth/forgot-password`, and `/auth/reset-password` return HTTP 200. Protected QuickBooks and intelligence APIs return HTTP 401 without a session; checkout GET returns HTTP 405 because the route is POST-only. No Vercel Preview runtime error/fatal logs were found in the last 24 hours.
+
+Current isolated TEST database security and data state:
+- All 34 public tables have RLS enabled.
+- Seven RLS-enabled server-managed tables have no customer policies; direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants were verified absent for those tables.
+- `customer-data` and `executive-reports` Storage buckets are private, each with a 10 MB limit; customer data allows CSV MIME types and executive reports allow PDF.
+- Supabase security advisor still warns that leaked-password protection is disabled. This is a project Auth setting, not changed by this PR.
+- The 5.0 graph/evidence/improvement and integration source tables remain empty in isolated TEST: 0 entities, observations, relationships, financial evidence entries, objectives, interventions, measurements, QuickBooks connections, sync jobs/runs, source records or source versions. Existing CSV audit/report records do not constitute provider-backed 5.0 graph data.
+- Isolated TEST has the five 5.0 migrations (`tenant_composite_integrity`, `operational_intelligence_foundation`, `tenant_fk_indexes`, `operational_entity_observations`, `automation_readiness_score`). Production does not yet have these migrations; its current migration history ends at `operational_ticket_audit_run_index`. No production migration was applied.
+
+Release decision remains **PARTIAL / HOLD**. The QuickBooks adapter and synthetic seven-entity fixture are tested, but no real OAuth callback, provider import, signed provider webhook, or token-refresh lifecycle has been demonstrated. Do not request or enter a payment card or paid QuickBooks plan. Keep the connector inactive if Intuit requires paid access.
+
+The existing homepage video remains unchanged. The new 5.0 video is a separate creative deliverable and must not be published or substituted until its script is approved. Homepage redesign and video publication remain post-backend tasks.
