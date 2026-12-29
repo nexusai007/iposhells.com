@@ -24,6 +24,13 @@ function finiteNumber(value: unknown): number | null {
   const parsed = Number(value); return Number.isFinite(parsed) ? parsed : null;
 }
 function stableId(parts: string[]): string { return parts.join(":").replace(/[^a-zA-Z0-9:_-]/g, "_").slice(0, 180); }
+function daysOverdue(dueDate: string, asOf: Date): number | null {
+  const due = new Date(dueDate);
+  if (!Number.isFinite(due.getTime())) return null;
+  const dueDay = Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate());
+  const currentDay = Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), asOf.getUTCDate());
+  return Math.floor((currentDay - dueDay) / 86400000);
+}
 export function buildEarlyWarnings(input: {
   bills: EarlyWarningBill[]; invoices?: EarlyWarningInvoice[]; vendorConcentration: VendorGroup[]; connections: EarlyWarningConnection[]; asOf?: string;
 }): EarlyWarning[] {
@@ -34,9 +41,8 @@ export function buildEarlyWarnings(input: {
   for (const bill of input.bills) {
     const balance = finiteNumber(bill.outstanding_balance);
     if (balance === null || balance <= 0 || !bill.due_date || !bill.currency) continue;
-    const due = new Date(bill.due_date);
-    if (!Number.isFinite(due.getTime())) continue;
-    const overdueDays = Math.floor((asOf.getTime() - due.getTime()) / 86400000);
+    const overdueDays = daysOverdue(bill.due_date, asOf);
+    if (overdueDays === null) continue;
     if (overdueDays <= 0) continue;
     const severity = overdueDays >= 30 ? "critical" : overdueDays >= 7 ? "high" : "medium";
     warnings.push({
@@ -53,9 +59,8 @@ export function buildEarlyWarnings(input: {
   for (const invoice of input.invoices || []) {
     const balance = finiteNumber(invoice.outstanding_balance);
     if (balance === null || balance <= 0 || !invoice.due_date || !invoice.currency) continue;
-    const due = new Date(invoice.due_date);
-    if (!Number.isFinite(due.getTime())) continue;
-    const overdueDays = Math.floor((asOf.getTime() - due.getTime()) / 86400000);
+    const overdueDays = daysOverdue(invoice.due_date, asOf);
+    if (overdueDays === null) continue;
     if (overdueDays <= 0) continue;
     const severity = overdueDays >= 30 ? "critical" : overdueDays >= 7 ? "high" : "medium";
     warnings.push({

@@ -66,7 +66,9 @@ export function buildFinancialExposure(input: {
     if (balance === null) { unknownBalanceCount += 1; continue; }
     if (balance <= 0) continue;
     const due = transaction.due_date ? new Date(transaction.due_date) : null;
-    const overdue = Boolean(due && Number.isFinite(due.getTime()) && due.getTime() < asOf.getTime());
+    const overdue = Boolean(due && Number.isFinite(due.getTime()) &&
+      Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate()) <
+      Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), asOf.getUTCDate()));
     if (isInvoice) {
       bucket.receivables_outstanding += balance;
       if (overdue) { bucket.receivables_overdue += balance; bucket.overdue_invoice_count += 1; }

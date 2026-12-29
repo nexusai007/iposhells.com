@@ -9,6 +9,7 @@ describe("source-backed financial exposure", () => {
       transactions: [
         { entity_type: "Bill", source_record_id: "B1", source_version_id: "v1", currency: "CAD", due_date: "2026-12-01", outstanding_balance: 1000 },
         { entity_type: "Invoice", source_record_id: "I1", source_version_id: "v2", currency: "CAD", due_date: "2026-12-10", outstanding_balance: 1500 },
+        { entity_type: "Invoice", source_record_id: "I3", source_version_id: "v6", currency: "CAD", due_date: "2026-12-29T00:00:00.000Z", outstanding_balance: 300 },
         { entity_type: "Invoice", source_record_id: "I2", source_version_id: "v3", currency: "USD", due_date: "2026-12-20", outstanding_balance: 200 },
       ],
       accounts: [
@@ -18,7 +19,7 @@ describe("source-backed financial exposure", () => {
     });
     const cad = result.currency_breakdown.find((item) => item.currency === "CAD");
     const usd = result.currency_breakdown.find((item) => item.currency === "USD");
-    assert.equal(cad?.receivables_outstanding, 1500);
+    assert.equal(cad?.receivables_outstanding, 1800);
     assert.equal(cad?.receivables_overdue, 1500);
     assert.equal(cad?.payables_outstanding, 1000);
     assert.equal(cad?.payables_overdue, 1000);
@@ -26,7 +27,7 @@ describe("source-backed financial exposure", () => {
     assert.equal(cad?.net_document_exposure, 500);
     assert.equal(usd?.receivables_outstanding, 200);
     assert.equal(usd?.reported_bank_account_balance, 0);
-    assert.equal(result.coverage.source_versions_linked, 5);
+    assert.equal(result.coverage.source_versions_linked, 6);
   });
 
   it("never treats a missing outstanding balance as unpaid total amount", () => {

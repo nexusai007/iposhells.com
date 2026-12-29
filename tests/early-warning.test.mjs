@@ -33,6 +33,20 @@ describe("evidence-backed early-warning indicators", () => {
     assert.equal(warnings[0].source_refs[0].source_version_id, "invoice-version-1");
   });
 
+  it("does not mark an invoice overdue on its due date", () => {
+    const warnings = buildEarlyWarnings({
+      bills: [],
+      invoices: [{
+        id: "invoice-today", connection_id: "company-1", company_label: "North Division",
+        source_record_id: "invoice-today", source_version_id: "v-today",
+        customer_reference: "customer-1", currency: "CAD", due_date: "2026-12-28T00:00:00.000Z",
+        outstanding_balance: 100, observed_at: null,
+      }],
+      vendorConcentration: [], connections: [], asOf: "2026-12-28T23:59:00.000Z",
+    });
+    assert.deepEqual(warnings, []);
+  });
+
   it("raises concentration only when the supplier has at least 50 percent and three bills", () => {
     const warnings=buildEarlyWarnings({bills:[1,2,3].map(n=>({...baseBill,source_record_id:"bill-"+n})),vendorConcentration:[{currency:"CAD",top_vendors:[{vendor_reference:"vendor-1",company_label:"North Division",display_name:"Northwind Supplies",bill_count:3,share_percent:72}]}],connections:[],asOf:"2026-12-28T00:00:00.000Z"});
     const warning=warnings.find(item=>item.category==="vendor_concentration"); assert.ok(warning); assert.equal(warning.severity,"high"); assert.equal(warning.source_refs.length,3);
