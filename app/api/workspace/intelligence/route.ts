@@ -63,10 +63,19 @@ export async function GET() {
       console.error("runaudit.workspace.evidence_source_links_read_failed");
       return NextResponse.json({ error: "Immutable evidence source links are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
+    const sourceVersionIdsFromRefs = (refs: unknown): string[] => Array.isArray(refs)
+      ? refs.flatMap((ref) => {
+          if (!ref || typeof ref !== "object") return [];
+          const candidate = ref as { type?: unknown; id?: unknown };
+          return candidate.type === "source_version" && typeof candidate.id === "string" ? [candidate.id] : [];
+        })
+      : [];
     const linkedVersionIds = [...new Set([
       ...(observations.data || []).map((row) => row.source_version_id),
       ...(ledgerSourceResult.data || []).map((row) => row.source_version_id),
       ...(eventSourceResult.data || []).map((row) => row.source_version_id),
+      ...(measurements.data || []).flatMap((row) => sourceVersionIdsFromRefs(row.evidence_refs)),
+      ...(readiness.data || []).flatMap((row) => sourceVersionIdsFromRefs(row.evidence_refs)),
     ].filter((id): id is string => typeof id === "string"))];
     const sourceVersionRows: Array<Record<string, unknown>> = [];
     for (let offset = 0; offset < linkedVersionIds.length; offset += 500) {
@@ -102,6 +111,14 @@ export async function GET() {
         sources,
       };
     });
+    const improvementMeasurements = (measurements.data || []).map((measurement) => ({
+      ...measurement,
+      evidence_sources: sourceVersionIdsFromRefs(measurement.evidence_refs).map((id) => sourceVersionById.get(id) || null),
+    }));
+    const automationReadiness = (readiness.data || []).map((assessment) => ({
+      ...assessment,
+      evidence_sources: sourceVersionIdsFromRefs(assessment.evidence_refs).map((id) => sourceVersionById.get(id) || null),
+    }));
     const recommendationEvents = (events.data || []).map((event) => {
       const sources = (eventSourceResult.data || []).filter((source) => source.recommendation_event_id === event.id).map((source) => ({
         ...source,
@@ -353,8 +370,8 @@ export async function GET() {
       recommendation_events: recommendationEvents,
       interventions: interventions.data || [],
       financial_evidence: financialEvidence,
-      improvement_measurements: measurements.data || [],
-      automation_readiness: readiness.data || [],
+      improvement_measurements: improvementMeasurements,
+      automation_readiness: automationReadiness,
       vendor_concentration: vendorConcentration,
       financial_exposure: financialExposure,
       account_concentration: accountConcentration,
