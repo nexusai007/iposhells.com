@@ -413,7 +413,7 @@ export async function POST(request: Request) {
       // Always retrieve the latest state. Stripe can deliver lifecycle events out of order;
       // the event snapshot may predate metadata written by checkout.session.completed.
       subscription = await stripe.subscriptions.retrieve(eventSubscription.id);
-      const mapping = await resolveRunAuditSubscription(admin, subscription);
+      const mapping = await resolveRunAuditSubscription(admin, subscription, mode);
       if (!mapping) {
         await setEventState(admin, event.id, "processed");
         return NextResponse.json({ received: true, ignored: true, reason: "not_a_run_audit_subscription" });
