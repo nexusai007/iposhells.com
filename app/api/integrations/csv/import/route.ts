@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     }
 
     const payload = await request.json().catch(() => null) as { assetId?: unknown } | null;
-    const assetId = typeof payload?.assetId === "string" ? payload.assetId : "";
-    if (!uuid.test(assetId)) {
+    const requestedAssetId = typeof payload?.assetId === "string" ? payload.assetId : null;
+    if (requestedAssetId && !uuid.test(requestedAssetId)) {
       return NextResponse.json({ error: "A valid uploaded asset reference is required." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
 
@@ -32,15 +32,37 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const { data: asset, error: assetError } = await admin.from("customer_data_assets")
+    const assetQuery = admin.from("customer_data_assets")
       .select("id,user_id,storage_path,original_filename,size_bytes,status,source_type")
-      .eq("id", assetId)
       .eq("user_id", user.id)
       .eq("status", "ready")
-      .maybeSingle();
+      .eq("source_type", "csv_upload");
+    const { data: asset, error: assetError } = requestedAssetId
+      ? await assetQuery.eq("id", requestedAssetId).maybeSingle()
+      : await assetQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (assetError) throw assetError;
-    if (!asset || asset.source_type !== "csv_upload" || !asset.storage_path?.startsWith(user.id + "/")) {
+    if (!asset && !requestedAssetId) {
+      return NextResponse.json({ ok: true, status: "no_source" }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (!asset || !asset.storage_path?.startsWith(user.id + "/")) {
       return NextResponse.json({ error: "The uploaded source file was not found for this account." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    }
+    if (!Number.isFinite(Number(asset.size_bytes)) || Number(asset.size_bytes) <= 0 || Number(asset.size_bytes) > 10 * 1024 * 1024) {
+      return NextResponse.json({ error: "The uploaded source file is outside the supported size limit." }, { status: 413, headers: { "Cache-Control": "no-store" } });
+    }
+
+    const { data: existingConnection, error: existingConnectionError } = await admin.from("integration_connections")
+      .select("id,last_synced_at,cursor")
+      .eq("user_id", user.id)
+      .eq("provider", "csv")
+      .eq("external_account_id", "customer-operations-feed")
+      .maybeSingle();
+    if (existingConnectionError) throw existingConnectionError;
+    const cursor = existingConnection?.cursor && typeof existingConnection.cursor === "object"
+      ? existingConnection.cursor as Record<string, unknown>
+      : {};
+    if (existingConnection?.last_synced_at && cursor.source_asset_id === asset.id) {
+      return NextResponse.json({ ok: true, status: "already_imported", assetId: asset.id }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const { data: file, error: downloadError } = await admin.storage.from("customer-data").download(asset.storage_path);

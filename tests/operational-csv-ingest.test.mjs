@@ -129,4 +129,6 @@ test("CSV import endpoint authenticates and scopes the stored source asset to th
   assert.match(route, /\.eq\("status", "ready"\)/);
   assert.match(route, /storage_path\?\.startsWith\(user\.id \+ "\/"\)/);
   assert.match(route, /csv-data-screening/);
+  assert.match(route, /order\("created_at", \{ ascending: false \}\)/);
+  assert.match(route, /already_imported/);
 });

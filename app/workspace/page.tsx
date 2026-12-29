@@ -79,7 +79,23 @@ export default function WorkspacePage() {
   }, []);
 
   useEffect(() => {
-    refresh().catch((e) => setError(e instanceof Error ? e.message : "Workspace unavailable.")).finally(() => setLoading(false));
+    refresh().then(async () => {
+      try {
+        const response = await fetch("/api/integrations/csv/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        const result = await response.json();
+        if (response.ok && result.status === "imported") {
+          setNotice("Previously uploaded operational data has now been added to the 5.0 graph: " + result.sourceRecordsImported + " records, " + result.graphEntitiesUpserted + " entities and " + result.relationshipsUpserted + " assignments.");
+        } else if (response.ok && result.status === "unsupported_schema") {
+          setNotice("The latest uploaded CSV is available for screening, but its columns are not a supported 5.0 operational feed. No graph data was inferred.");
+        }
+      } catch {
+        // The classic workspace remains available if optional 5.0 backfill cannot run.
+      }
+    }).catch((e) => setError(e instanceof Error ? e.message : "Workspace unavailable.")).finally(() => setLoading(false));
   }, [refresh]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
