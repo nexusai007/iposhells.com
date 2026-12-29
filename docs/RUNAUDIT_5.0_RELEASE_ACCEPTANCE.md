@@ -163,3 +163,25 @@ Additional database security checks:
 - Production migration, production deploy, merge and release promotion remain on HOLD. The latest successful backup/restore workflow run is the previous scheduled run; it has not been repeated against this 5.0 release candidate.
 
 **Status: 5.0 backend code and isolated schema/integrity checks substantially certified; real authenticated/provider end-to-end and production release gates remain PARTIAL/HOLD.**
+
+## 2026-12-29 — CFO exposure and receivables coverage
+
+Latest application commit: `5a587b43fc7a9e5c30d62990e0c7eb26cef411b8`. READY Preview deployment: `dpl_DQvyMoooureGBSsunRGxEtaMF6XB` at https://iposhells-site-3j3pk3rag-richs-projects-bbfddc43.vercel.app.
+
+Additional 5.0 capabilities now present:
+- QuickBooks sync graph snapshot includes Invoice records as well as Account, Vendor, Department, Class and Bill. Each Invoice is linked to a reference-only Customer node using its immutable source version; no customer contact PII is copied.
+- QuickBooks Account normalization now retains explicit `CurrentBalance` and currency. The graph carries this source value on the Account entity.
+- Executive Intelligence API now returns currency-separated receivables, payables and QuickBooks-reported bank-account balances. Outstanding exposure uses only explicit QuickBooks `Balance`; it never assumes the full document total remains unpaid. Bank balances are explicitly labeled as chart-of-accounts values, not live bank-verified cash. Net receivables-minus-payables is labeled document exposure, not a cash-flow forecast.
+- Deterministic early warnings now include overdue customer invoices alongside overdue supplier bills. Both require positive recorded balances and due dates; same-day due dates are not flagged overdue. All warnings remain review-required and source-referenced.
+- The financial exposure helper reports missing balances/currency and truncated source coverage instead of fabricating values; currencies are never combined.
+
+Latest 5.0-only certification:
+- **148 tests passed, 0 failed**.
+- TypeScript and production build passed.
+- Dependency audit: **0 vulnerabilities**.
+- All four PR workflows passed on the latest commit.
+- Latest Preview `/workspace` and `/dashboard/command-center` returned HTTP 200. Protected intelligence, improvement and QuickBooks status APIs returned HTTP 401 without a signed-in session; QuickBooks connect is POST-only. No Preview runtime error/fatal logs found in the last 30 minutes.
+
+The earlier isolated TEST database graph/evidence/RLS integration proof remains valid; no schema migration was added in this increment. Production still has no 5.0 migrations applied.
+
+Release blockers remain unchanged: no authenticated customer session has exercised the 5.0 API; QuickBooks OAuth/token exchange and provider webhook replay have not run; leaked-password protection remains a Supabase Auth warning; a current full backup/restore rehearsal and production migration/deploy are not complete. Keep merge and Production promotion on HOLD.
