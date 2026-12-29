@@ -1,4 +1,4 @@
-import { getPaymentChoice, type StripeMode } from "@/lib/stripe-payment-links";
+import { getPaymentChoice, type StripeMode } from "./stripe-payment-links.ts";
 
 export type StoredRunAuditSubscriptionMapping = {
   accountId: string;
