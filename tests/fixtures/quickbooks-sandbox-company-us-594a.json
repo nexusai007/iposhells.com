@@ -1,0 +1,145 @@
+{
+  "fixture_name": "RunAudit synthetic Intuit Developer Sandbox sample",
+  "company_label": "Sandbox Company US 594a",
+  "company_realm_id": "synthetic-realm-594a",
+  "environment": "sandbox",
+  "synthetic": true,
+  "note": "Deterministic, fabricated records for offline connector testing only; not fetched from Intuit and not customer data.",
+  "records": {
+    "Account": [
+      {
+        "Id": "41",
+        "Name": "Office Supplies",
+        "AcctNum": "6100",
+        "AccountType": "Expense",
+        "AccountSubType": "OfficeGeneralAdministrativeExpenses",
+        "Active": true
+      }
+    ],
+    "Vendor": [
+      {
+        "Id": "12",
+        "DisplayName": "Northwind Supplies",
+        "CompanyName": "Northwind Supplies Ltd.",
+        "Active": true,
+        "Vendor1099": false,
+        "PrimaryEmailAddr": {
+          "Address": "fixture-private@example.invalid"
+        }
+      }
+    ],
+    "Department": [
+      {
+        "Id": "3",
+        "Name": "Operations",
+        "FullyQualifiedName": "Corporate:Operations",
+        "Active": true,
+        "SubDepartment": false
+      }
+    ],
+    "Class": [
+      {
+        "Id": "4",
+        "Name": "Corporate Services",
+        "FullyQualifiedName": "Services:Corporate",
+        "Active": true,
+        "SubClass": false
+      }
+    ],
+    "Bill": [
+      {
+        "Id": "500",
+        "TxnDate": "2026-11-01",
+        "DueDate": "2026-11-30",
+        "DocNumber": "BILL-500",
+        "TotalAmt": 1250,
+        "CurrencyRef": {
+          "value": "USD"
+        },
+        "Balance": 1250,
+        "VendorRef": {
+          "value": "12",
+          "name": "Northwind Supplies"
+        },
+        "DepartmentRef": {
+          "value": "3",
+          "name": "Operations"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "DetailType": "AccountBasedExpenseLineDetail",
+            "Description": "Office materials",
+            "Amount": 1250,
+            "AccountBasedExpenseLineDetail": {
+              "AccountRef": {
+                "value": "41",
+                "name": "Office Supplies"
+              },
+              "ClassRef": {
+                "value": "4",
+                "name": "Corporate Services"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "Invoice": [
+      {
+        "Id": "501",
+        "TxnDate": "2026-11-02",
+        "DueDate": "2026-12-02",
+        "DocNumber": "INV-501",
+        "TotalAmt": 800,
+        "CurrencyRef": {
+          "value": "USD"
+        },
+        "Balance": 300,
+        "CustomerRef": {
+          "value": "88",
+          "name": "Sample Customer"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "DetailType": "SalesItemLineDetail",
+            "Description": "Services",
+            "Amount": 800
+          }
+        ]
+      }
+    ],
+    "Purchase": [
+      {
+        "Id": "502",
+        "TxnDate": "2026-11-03",
+        "TotalAmt": 75,
+        "CurrencyRef": {
+          "value": "USD"
+        },
+        "AccountRef": {
+          "value": "41",
+          "name": "Office Supplies"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "DetailType": "AccountBasedExpenseLineDetail",
+            "Description": "Small office purchase",
+            "Amount": 75,
+            "AccountBasedExpenseLineDetail": {
+              "AccountRef": {
+                "value": "41",
+                "name": "Office Supplies"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
