@@ -84,6 +84,16 @@ describe("QuickBooks numeric normalization", () => {
     ]);
   });
 
+  it("normalizes a bank account current balance in its home currency", () => {
+    const result = normalizeQuickBooksRecord("Account", {
+      Id: "bank-1", Name: "Operating Bank", AccountType: "Bank", AcctNum: "1000",
+      CurrentBalance: "12500.75", CurrencyRef: { value: "CAD" }, Active: true,
+    }, "sandbox-realm", "USD");
+    assert.equal(result.recordStatus, "normalized");
+    assert.equal(result.normalizedData.current_balance, 12500.75);
+    assert.equal(result.normalizedData.currency, "CAD");
+  });
+
   it("quarantines a vendor without a display name", () => {
     const result = normalizeQuickBooksRecord("Vendor", { Id: "vendor-no-name" }, "sandbox-realm");
     assert.equal(result.recordStatus, "quarantined");

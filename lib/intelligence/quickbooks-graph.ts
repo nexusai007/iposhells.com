@@ -301,7 +301,7 @@ export function buildQuickBooksBillGraphRows(userId: string, records: QuickBooks
           user_id: userId, entity_type: dimension.kind + "_reference", provider: "quickbooks",
           external_key: dimension.ref, canonical_key: canonicalKey,
           display_label: dimension.label || ("QuickBooks " + dimension.kind + " reference " + dimension.ref),
-          lifecycle_status: "unknown", source_version_id: null, observed_at: observedAt,
+          lifecycle_status: "unknown", source_version_id: record.source_version_id, observed_at: observedAt,
           attributes: { reference_only: true, source_field: dimension.sourceField },
         });
         observations.push({
