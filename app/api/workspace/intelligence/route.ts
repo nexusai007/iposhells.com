@@ -27,7 +27,7 @@ export async function GET() {
     const [entities, relationships, observations, objectives, events, interventions, ledger, measurements, readiness] = await Promise.all([
       supabase.from("operational_entities").select("id,entity_type,provider,display_label,lifecycle_status,observed_at,source_version_id,attributes").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(100),
       supabase.from("operational_relationships").select("id,from_entity_id,to_entity_id,relationship_type,confidence,valid_from,observed_at,source_version_id,evidence").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(150),
-      supabase.from("operational_entity_observations").select("id,entity_id,source_version_id,observation_type,lifecycle_status,observed_at,attributes").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(250),
+      supabase.from("operational_entity_observations").select("id,entity_id,source_version_id,observation_type,lifecycle_status,observed_at,attributes").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(251),
       supabase.from("customer_objectives").select("id,title,description,metric_key,target_value,unit,priority,status,origin,effective_from").eq("user_id", user.id).order("priority", { ascending: true }).limit(50),
       supabase.from("recommendation_events").select("id,recommendation_id,event_type,actor_type,actor_ref,event_at,payload").eq("user_id", user.id).order("event_at", { ascending: false }).limit(100),
       supabase.from("improvement_interventions").select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,disposition,planned_action,actual_action,actual_resolution_minutes,approval_required,approved_by_ref,approved_at,started_at,implemented_at,completed_at,verified_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(75),
@@ -68,35 +68,52 @@ export async function GET() {
       ...(ledgerSourceResult.data || []).map((row) => row.source_version_id),
       ...(eventSourceResult.data || []).map((row) => row.source_version_id),
     ].filter((id): id is string => typeof id === "string"))];
-    const sourceVersionResult = linkedVersionIds.length
-      ? await admin.from("integration_source_record_versions")
-          .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
-          .eq("user_id", user.id)
-          .in("id", linkedVersionIds)
-          .limit(2000)
-      : { data: [], error: null };
-    if (sourceVersionResult.error) {
-      console.error("runaudit.workspace.evidence_source_versions_read_failed");
-      return NextResponse.json({ error: "Immutable source-version details are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    const sourceVersionRows: Array<Record<string, unknown>> = [];
+    for (let offset = 0; offset < linkedVersionIds.length; offset += 500) {
+      const batch = linkedVersionIds.slice(offset, offset + 500);
+      const { data, error } = await admin.from("integration_source_record_versions")
+        .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
+        .eq("user_id", user.id)
+        .in("id", batch)
+        .limit(batch.length);
+      if (error) {
+        console.error("runaudit.workspace.evidence_source_versions_read_failed");
+        return NextResponse.json({ error: "Immutable source-version details are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      sourceVersionRows.push(...(data || []));
     }
-    const sourceVersionById = new Map((sourceVersionResult.data || []).map((version) => [version.id, version]));
-    const graphObservations = (observations.data || []).map((observation) => ({
+    const sourceVersionById = new Map(sourceVersionRows.map((version) => [version.id, version]));
+    const graphObservations = (observations.data || []).slice(0, 250).map((observation) => ({
       ...observation,
       source: sourceVersionById.get(observation.source_version_id) || null,
     }));
+    const ledgerSourcesTruncated = (ledgerSourceResult.data || []).length >= 1000;
+    const eventSourcesTruncated = (eventSourceResult.data || []).length >= 1000;
     const financialEvidence = (ledger.data || []).map((entry) => {
       const sources = (ledgerSourceResult.data || []).filter((source) => source.evidence_entry_id === entry.id).map((source) => ({
         ...source,
         source: sourceVersionById.get(source.source_version_id) || null,
       }));
-      return { ...entry, source_count: sources.length, sources };
+      return {
+        ...entry,
+        source_count: sources.length,
+        source_versions_linked: sources.filter((source) => Boolean(source.source)).length,
+        source_links_truncated: ledgerSourcesTruncated,
+        sources,
+      };
     });
     const recommendationEvents = (events.data || []).map((event) => {
       const sources = (eventSourceResult.data || []).filter((source) => source.recommendation_event_id === event.id).map((source) => ({
         ...source,
         source: sourceVersionById.get(source.source_version_id) || null,
       }));
-      return { ...event, source_count: sources.length, sources };
+      return {
+        ...event,
+        source_count: sources.length,
+        source_versions_linked: sources.filter((source) => Boolean(source.source)).length,
+        source_links_truncated: eventSourcesTruncated,
+        sources,
+      };
     });
 
     const sourceResult = workflows.includes("multi-system-sync")
@@ -324,7 +341,12 @@ export async function GET() {
     return NextResponse.json({
       generated_at: generatedAt,
       evidence_scope: "tenant-scoped source-backed records",
-      graph: { entities: entities.data || [], relationships: relationships.data || [], observations: graphObservations },
+      graph: {
+        entities: entities.data || [],
+        relationships: relationships.data || [],
+        observations: graphObservations,
+        observations_truncated: (observations.data || []).length > 250,
+      },
       objectives: objectives.data || [],
       recommendation_events: recommendationEvents,
       interventions: interventions.data || [],
