@@ -5,6 +5,13 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
 import { validateCustomerPassword } from "@/lib/auth/password-policy";
 
+function confirmationRedirect(next: string): string {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+  const callback = new URL("/auth/callback", baseUrl);
+  callback.searchParams.set("next", next);
+  return callback.toString();
+}
+
 export default function SignupPage() {
   const [next, setNext] = useState("/workspace");
   const [email, setEmail] = useState("");
@@ -27,11 +34,10 @@ export default function SignupPage() {
     const passwordError = validateCustomerPassword(password);
     if (passwordError) { setMessage(passwordError); setBusy(false); return; }
     try {
-      const callback = `https://runaudit.io/auth/callback?next=${encodeURIComponent(next)}`;
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: callback },
+        options: { emailRedirectTo: confirmationRedirect(next) },
       });
       if (error) throw error;
       if (data.session) {
@@ -59,11 +65,10 @@ export default function SignupPage() {
     setBusy(true);
     setMessage("");
     try {
-      const callback = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
       const { error } = await createSupabaseBrowserClient().auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: callback },
+        options: { emailRedirectTo: confirmationRedirect(next) },
       });
       if (error) throw error;
       setMessage("If this address has an unconfirmed account, a new confirmation message was requested. Already-confirmed accounts should sign in or use password recovery.");
