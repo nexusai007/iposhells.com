@@ -110,6 +110,12 @@ export async function POST(request: Request) {
     if (!isStripeEventModeValid(event.livemode, mode)) {
       return NextResponse.json({ error: "Stripe event mode does not match this deployment." }, { status: 400 });
     }
+    // Safe operational breadcrumb: never log customer, payment, or subscription data.
+    console.info("Stripe webhook signature verified", {
+      eventId: event.id,
+      eventType: event.type,
+      livemode: event.livemode
+    });
     admin = createSupabaseAdminClient();
 
     // The database function atomically claims an event and safely reclaims failed or stale work.
