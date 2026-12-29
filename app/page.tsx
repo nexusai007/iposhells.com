@@ -36,7 +36,7 @@ export default function Home() {
           <img src="/runaudit-logo.webp" alt="Run Audit — Secure Workflows. Verified Audit Trails." width="180" height="72" />
         </a>
         <nav aria-label="Main navigation">
-          <a href="/about-us">About Us</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="#workflows">Workflows</a>
+          <a href="/about-us">About Us</a><a href="/overview">Watch overview</a><a href="/roi-calculator">ROI Calculator</a><a href="/pricing">Pricing</a><a href="/auth/login">Sign in</a><a href="#workflows">Workflows</a>
           <a href="#governance">Governance</a><a href="#client-stories">Client stories</a><a className="nav-cta" href="/roi-calculator">Explore ROI</a>
         </nav>
       </header>
@@ -134,7 +134,7 @@ export default function Home() {
         </div>
       </section>
       <section className="contact-section" id="next-step"><p className="eyebrow">EXPLORE RUNAUDIT</p><h2>See how Run Audit works.</h2><p>Explore the Run Audit overview and calculate the potential value of improving repetitive workflows.</p><div className="hero-actions" style={{justifyContent:"center"}}><a className="button button-light" href="/overview">Watch the overview</a><a className="button button-secondary" href="/pricing">Review workflow pricing</a></div></section>
-      <footer className="site-footer"><a className="brand footer-brand" href="/"><img src="/runaudit-logo.webp" alt="Run Audit" width="150" height="64" /></a><p>Workflow audits and governed automation.</p><nav aria-label="Footer navigation"><a href="/about-us">About Us</a> · <a href="/overview">Overview</a> · <a href="/roi-calculator">ROI Calculator</a> · <a href="/pricing">Pricing</a> · <a href="/reduce-labor-costs">Reduce Labor Costs</a> · <a href="/workforce-efficiency">Workforce Efficiency</a> · <a href="/business-process-automation">Business Process Automation</a> · <a href="/corporate-cost-reduction">Corporate</a> · <a href="/government-workflow-automation">Government</a> · <a href="/school-district-automation">Schools</a> · <a href="/higher-education-workflow-automation">Universities</a> · <a href="/healthcare-administrative-automation">Healthcare</a> · <a href="/enterprise-integrations">Enterprise integrations</a></nav><small>© {new Date().getFullYear()} Run Audit. All rights reserved.</small></footer>
+      <footer className="site-footer"><a className="brand footer-brand" href="/"><img src="/runaudit-logo.webp" alt="Run Audit" width="150" height="64" /></a><p>Workflow audits and governed automation.</p><nav aria-label="Footer navigation"><a href="/about-us">About Us</a> · <a href="/overview">Overview</a> · <a href="/roi-calculator">ROI Calculator</a> · <a href="/pricing">Pricing</a> · <a href="/auth/login">Customer sign in</a> · <a href="/reduce-labor-costs">Reduce Labor Costs</a> · <a href="/workforce-efficiency">Workforce Efficiency</a> · <a href="/business-process-automation">Business Process Automation</a> · <a href="/corporate-cost-reduction">Corporate</a> · <a href="/government-workflow-automation">Government</a> · <a href="/school-district-automation">Schools</a> · <a href="/higher-education-workflow-automation">Universities</a> · <a href="/healthcare-administrative-automation">Healthcare</a> · <a href="/enterprise-integrations">Enterprise integrations</a></nav><small>© {new Date().getFullYear()} Run Audit. All rights reserved.</small></footer>
     </main>
   );
 }
