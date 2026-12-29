@@ -16,7 +16,7 @@ Queried on 2026-12-29 against RunAudit-Isolated-Test (`bylzhmpcsyexhibfzcmx`), w
 | Subscription rows | 4 |
 | Active / canceled subscriptions | 3 / 1 |
 | Completed checkout records | 3 |
-| Processed Stripe webhook records | 3 |
+| Processed Stripe webhook records | 3 (2 `customer.subscription.updated`, 1 `customer.subscription.deleted`; no `checkout.session.completed` event in this TEST snapshot) |
 | Completed CSV audit runs | 5 |
 | Findings / recommendations | 18 / 18 |
 | Executive reports | 5 |
