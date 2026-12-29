@@ -24,18 +24,19 @@ export async function GET() {
       return NextResponse.json({ error: "An active subscription with eligible operational workflows is required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
     }
 
-    const [entities, relationships, objectives, events, interventions, ledger, measurements, readiness] = await Promise.all([
-      supabase.from("operational_entities").select("id,entity_type,provider,display_label,lifecycle_status,observed_at,source_version_id").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(100),
-      supabase.from("operational_relationships").select("id,from_entity_id,to_entity_id,relationship_type,confidence,observed_at,source_version_id").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(150),
+    const [entities, relationships, observations, objectives, events, interventions, ledger, measurements, readiness] = await Promise.all([
+      supabase.from("operational_entities").select("id,entity_type,provider,display_label,lifecycle_status,observed_at,source_version_id,attributes").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(100),
+      supabase.from("operational_relationships").select("id,from_entity_id,to_entity_id,relationship_type,confidence,valid_from,observed_at,source_version_id,evidence").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(150),
+      supabase.from("operational_entity_observations").select("id,entity_id,source_version_id,observation_type,lifecycle_status,observed_at,attributes").eq("user_id", user.id).order("observed_at", { ascending: false }).limit(250),
       supabase.from("customer_objectives").select("id,title,description,metric_key,target_value,unit,priority,status,origin,effective_from").eq("user_id", user.id).order("priority", { ascending: true }).limit(50),
-      supabase.from("recommendation_events").select("id,recommendation_id,event_type,actor_type,event_at").eq("user_id", user.id).order("event_at", { ascending: false }).limit(100),
-      supabase.from("improvement_interventions").select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,disposition,planned_action,actual_action,approval_required,approved_at,implemented_at,verified_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(75),
-      supabase.from("financial_evidence_entries").select("id,intervention_id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
-      supabase.from("improvement_measurements").select("id,intervention_id,financial_evidence_entry_id,measurement_type,metric_key,period_start,period_end,numeric_value,unit,currency,sample_size,outcome_state,method,measured_at").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(100),
-      supabase.from("automation_readiness_assessments").select("id,entity_id,objective_id,overall_score,readiness_decision,blockers,rubric_version,assessed_at").eq("user_id", user.id).order("assessed_at", { ascending: false }).limit(50)
+      supabase.from("recommendation_events").select("id,recommendation_id,event_type,actor_type,actor_ref,event_at,payload").eq("user_id", user.id).order("event_at", { ascending: false }).limit(100),
+      supabase.from("improvement_interventions").select("id,recommendation_id,ticket_id,objective_id,intervention_type,status,disposition,planned_action,actual_action,actual_resolution_minutes,approval_required,approved_by_ref,approved_at,started_at,implemented_at,completed_at,verified_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(75),
+      supabase.from("financial_evidence_entries").select("id,intervention_id,objective_id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,confidence,methodology,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
+      supabase.from("improvement_measurements").select("id,intervention_id,financial_evidence_entry_id,measurement_type,metric_key,period_start,period_end,numeric_value,unit,currency,sample_size,confidence_low,confidence_high,outcome_state,method,evidence_refs,measured_at").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(100),
+      supabase.from("automation_readiness_assessments").select("id,entity_id,objective_id,repetition_score,standardization_score,data_quality_score,risk_score,reversibility_score,authorization_score,expected_benefit_score,overall_score,authorization_gate_passed,readiness_decision,blockers,evidence_refs,rubric_version,assessed_at").eq("user_id", user.id).order("assessed_at", { ascending: false }).limit(50)
     ]);
 
-    const results = [entities, relationships, objectives, events, interventions, ledger, measurements, readiness];
+    const results = [entities, relationships, observations, objectives, events, interventions, ledger, measurements, readiness];
     if (results.some((result) => result.error)) {
       console.error("runaudit.workspace.intelligence_read_failed");
       return NextResponse.json({ error: "Some operational intelligence records are temporarily unavailable. Please try again or contact support." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -44,6 +45,60 @@ export async function GET() {
     // Service-role access is used only after authenticating the customer and
     // explicitly constraining the query to that user's tenant.
     const admin = createSupabaseAdminClient();
+    const ledgerSourceResult = (ledger.data || []).length
+      ? await supabase.from("financial_evidence_sources")
+          .select("id,evidence_entry_id,source_version_id,source_role,contribution_minor_units,created_at")
+          .eq("user_id", user.id)
+          .in("evidence_entry_id", (ledger.data || []).map((entry) => entry.id))
+          .limit(1000)
+      : { data: [], error: null };
+    const eventSourceResult = (events.data || []).length
+      ? await supabase.from("recommendation_event_sources")
+          .select("id,recommendation_event_id,source_version_id,source_role,created_at")
+          .eq("user_id", user.id)
+          .in("recommendation_event_id", (events.data || []).map((event) => event.id))
+          .limit(1000)
+      : { data: [], error: null };
+    if (ledgerSourceResult.error || eventSourceResult.error) {
+      console.error("runaudit.workspace.evidence_source_links_read_failed");
+      return NextResponse.json({ error: "Immutable evidence source links are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const linkedVersionIds = [...new Set([
+      ...(observations.data || []).map((row) => row.source_version_id),
+      ...(ledgerSourceResult.data || []).map((row) => row.source_version_id),
+      ...(eventSourceResult.data || []).map((row) => row.source_version_id),
+    ].filter((id): id is string => typeof id === "string"))];
+    const sourceVersionResult = linkedVersionIds.length
+      ? await admin.from("integration_source_record_versions")
+          .select("id,connection_id,entity_type,source_record_id,source_fingerprint,created_at")
+          .eq("user_id", user.id)
+          .in("id", linkedVersionIds)
+          .limit(2000)
+      : { data: [], error: null };
+    if (sourceVersionResult.error) {
+      console.error("runaudit.workspace.evidence_source_versions_read_failed");
+      return NextResponse.json({ error: "Immutable source-version details are temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const sourceVersionById = new Map((sourceVersionResult.data || []).map((version) => [version.id, version]));
+    const graphObservations = (observations.data || []).map((observation) => ({
+      ...observation,
+      source: sourceVersionById.get(observation.source_version_id) || null,
+    }));
+    const financialEvidence = (ledger.data || []).map((entry) => {
+      const sources = (ledgerSourceResult.data || []).filter((source) => source.evidence_entry_id === entry.id).map((source) => ({
+        ...source,
+        source: sourceVersionById.get(source.source_version_id) || null,
+      }));
+      return { ...entry, source_count: sources.length, sources };
+    });
+    const recommendationEvents = (events.data || []).map((event) => {
+      const sources = (eventSourceResult.data || []).filter((source) => source.recommendation_event_id === event.id).map((source) => ({
+        ...source,
+        source: sourceVersionById.get(source.source_version_id) || null,
+      }));
+      return { ...event, source_count: sources.length, sources };
+    });
+
     const sourceResult = workflows.includes("multi-system-sync")
       ? await admin.from("integration_source_records")
           .select("id,connection_id,sync_run_id,entity_type,source_record_id,normalized_data,source_fingerprint,source_updated_at")
@@ -269,11 +324,11 @@ export async function GET() {
     return NextResponse.json({
       generated_at: generatedAt,
       evidence_scope: "tenant-scoped source-backed records",
-      graph: { entities: entities.data || [], relationships: relationships.data || [] },
+      graph: { entities: entities.data || [], relationships: relationships.data || [], observations: graphObservations },
       objectives: objectives.data || [],
-      recommendation_events: events.data || [],
+      recommendation_events: recommendationEvents,
       interventions: interventions.data || [],
-      financial_evidence: ledger.data || [],
+      financial_evidence: financialEvidence,
       improvement_measurements: measurements.data || [],
       automation_readiness: readiness.data || [],
       vendor_concentration: vendorConcentration,
