@@ -22,8 +22,13 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
-      const redirectTo = "https://runaudit.io/auth/reset-password";
-      const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, { redirectTo });
+      // Return to the same host that initiated the reset. This keeps production
+      // and preview certification flows isolated and preserves the destination.
+      const redirect = new URL("/auth/reset-password", window.location.origin);
+      redirect.searchParams.set("next", next);
+      const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
+        redirectTo: redirect.toString(),
+      });
       if (resetError) throw resetError;
       setMessage("If an account exists for that email, a password-reset link has been sent. Check your inbox and spam folder.");
     } catch (err) {
