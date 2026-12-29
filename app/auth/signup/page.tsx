@@ -5,7 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
 
 export default function SignupPage() {
-  const [next, setNext] = useState("/dashboard/command-center");
+  const [next, setNext] = useState("/workspace");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
