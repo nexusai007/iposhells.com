@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { Buffer } from "node:buffer";
 import Stripe from "stripe";
 
 export const runtime = "nodejs";
@@ -16,8 +15,6 @@ const ENABLED_EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
   "customer.subscription.deleted",
   "customer.subscription.paused",
   "customer.subscription.resumed",
-  "customer.subscription.collection_paused",
-  "customer.subscription.collection_resumed",
   "customer.subscription.pending_update_applied",
   "customer.subscription.pending_update_expired",
   "invoice.paid",
@@ -30,8 +27,10 @@ const ENABLED_EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
 export async function GET(request: Request) {
   const supplied = new URL(request.url).searchParams.get("token") || "";
   const expected = process.env.TEMP_STRIPE_WEBHOOK_SETUP_TOKEN || "";
-  if (!expected || supplied.length !== expected.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+  const suppliedBytes = new TextEncoder().encode(supplied);
+  const expectedBytes = new TextEncoder().encode(expected);
+  if (!expected || suppliedBytes.length !== expectedBytes.length ||
+      !timingSafeEqual(suppliedBytes, expectedBytes)) {
     return NextResponse.json({ error: "Not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
