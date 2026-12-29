@@ -101,3 +101,23 @@ Current isolated TEST database security and data state:
 Release decision remains **PARTIAL / HOLD**. The QuickBooks adapter and synthetic seven-entity fixture are tested, but no real OAuth callback, provider import, signed provider webhook, or token-refresh lifecycle has been demonstrated. Do not request or enter a payment card or paid QuickBooks plan. Keep the connector inactive if Intuit requires paid access.
 
 The existing homepage video remains unchanged. The new 5.0 video is a separate creative deliverable and must not be published or substituted until its script is approved. Homepage redesign and video publication remain post-backend tasks.
+
+## 2026-12-29 — Operational CSV bridge and warning-engine extension
+
+Latest application commit: `69c03b6b7a400f1ba9fd0d188e00d67c9c16f73d`. READY Preview deployment: `dpl_9vx1nt8QkqTEQAokL6FEJv224cWU` at https://iposhells-site-ri17jdpt0-richs-projects-bbfddc43.vercel.app.
+
+Additional backend work now present in Preview:
+- Existing authenticated CSV upload flow invokes a separate 5.0 operational-feed importer after the legacy screening report is created.
+- The importer recognizes a deliberately narrow operations schema (`record_id`, `status`, `updated_at`; owner/department/team optional), creates tenant-scoped CSV source connection/sync run, immutable source records and versions, operational-record/responsible-party graph entities, observations and `assigned_to` relationships.
+- Repeated identical rows are deduplicated. Conflicting duplicate IDs, invalid timestamps and unsupported schemas are rejected/quarantined; arbitrary columns are not guessed and no financial amount or savings is inferred.
+- The 5.0 Command Centre API now reads imported operational CSV records and emits deterministic, source-referenced status, unassigned-owner and stale-record warnings. Each warning is marked as a review-required rule-based indicator, not a diagnosis or forecast.
+- Digital Twin source-version coverage now includes observed graph entities and relationships as well as financial source transactions, so a verified operational-only graph is not incorrectly reported as having zero source coverage.
+- Unit tests cover the synthetic operations feed (six rows, five unique records, one exact duplicate), eight graph entities, four evidence-linked assignments, nine observations, quarantine cases, operational warnings and source coverage.
+
+Latest validation for this application commit:
+- All four PR workflows completed successfully: backend certification, production CI, production integration validation and build.
+- Backend certification: **168 tests passed, 0 failed**; build and TypeScript checks passed; dependency audit found **0 vulnerabilities**.
+- Latest Preview pages `/workspace`, `/dashboard/command-center`, `/auth/login` and `/auth/forgot-password` returned HTTP 200. Protected intelligence API returned HTTP 401 without a session; the new import endpoint is POST-only (GET returns HTTP 405). No Preview runtime error/fatal logs were found in the last 30 minutes.
+- The two previously uploaded synthetic operations CSV assets remain in isolated TEST, but the new importer has not yet been executed through an authenticated session. The TEST graph/source tables therefore still require the signed-in import proof; unit tests are not represented as database end-to-end certification.
+
+Release decision remains **PARTIAL / HOLD**. Required remaining proof includes an authenticated import against isolated TEST, fresh customer signup/login/recovery, two-tenant isolation, Stripe TEST checkout/webhook/subscription lifecycle, private report retrieval, real provider authorization/sync if available without paid access, leaked-password protection, and a full backup/data-restore rehearsal. Production still lacks the 5.0 migrations; none have been applied. Do not merge/promote until these gates pass.
