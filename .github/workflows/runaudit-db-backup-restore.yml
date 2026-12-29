@@ -1,6 +1,11 @@
 name: Run Audit encrypted database backup and restore rehearsal
 
 on:
+  push:
+    branches:
+      - feat/ap-intelligence-vertical-slice-2026-12-23
+    paths:
+      - .github/workflows/runaudit-db-backup-restore.yml
   workflow_dispatch:
   schedule:
     - cron: "17 9 * * *"
@@ -138,14 +143,12 @@ jobs:
           os.unlink("backup/runaudit-production.dump")
           PY
 
-      - name: Decrypt and rehearse schema restore in disposable PostgreSQL
+      - name: Decrypt and rehearse full public-data restore in disposable PostgreSQL
         id: restore
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          # SHA256SUMS is generated from the repository root, so verify it there
-          # before changing into backup/ (the manifest paths are backup/<filename>).
           sha256sum --check backup/SHA256SUMS
           echo "PostgreSQL client versions:"
           pg_dump --version
@@ -161,15 +164,96 @@ jobs:
           CREATE ROLE authenticated;
           CREATE ROLE service_role;
           CREATE SCHEMA auth;
-          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE TABLE auth.users (
+            id uuid PRIMARY KEY,
+            email text,
+            phone text,
+            aud text,
+            role text,
+            raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+            raw_app_meta_data jsonb DEFAULT '{}'::jsonb,
+            created_at timestamptz,
+            updated_at timestamptz,
+            email_confirmed_at timestamptz,
+            last_sign_in_at timestamptz
+          );
           CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
-          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULL::text $$;
+          CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{}'::jsonb $$;
+          CREATE SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+          CREATE SCHEMA vault;
+          CREATE TABLE vault.secrets (
+            id uuid PRIMARY KEY,
+            name text,
+            description text,
+            secret text
+          );
+          CREATE VIEW vault.decrypted_secrets AS
+            SELECT id, secret AS decrypted_secret FROM vault.secrets;
+          CREATE FUNCTION vault.create_secret(p_secret text, p_name text, p_description text)
+          RETURNS uuid LANGUAGE plpgsql AS $$
+          DECLARE v_id uuid := gen_random_uuid();
+          BEGIN
+            INSERT INTO vault.secrets(id,name,description,secret)
+            VALUES(v_id,p_name,p_description,p_secret);
+            RETURN v_id;
+          END;
+          $$;
           SQL
-          pg_restore --dbname="postgresql://restore:restore@localhost:5432/restore_rehearsal" \
-            --schema=public --section=pre-data --no-owner --no-acl --exit-on-error runaudit-production.dump
-          psql "postgresql://restore:restore@localhost:5432/restore_rehearsal" -v ON_ERROR_STOP=1 -Atc \
-            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" \
-            | awk '{ if ($1 < 1) exit 1; print "Restored public table definitions: " $1 }'
+          RESTORE_DB="postgresql://restore:restore@localhost:5432/restore_rehearsal"
+          # Restore table/function definitions first; data is loaded before constraints.
+          pg_restore --dbname="$RESTORE_DB" --schema=public --section=pre-data \
+            --no-owner --no-acl --exit-on-error runaudit-production.dump
+          # Restore every public table's data into the disposable database. Triggers and
+          # foreign keys are installed afterward, so no production/auth rows are required.
+          pg_restore --dbname="$RESTORE_DB" --schema=public --section=data --disable-triggers \
+            --no-owner --no-acl --exit-on-error runaudit-production.dump
+          # The production public schema references auth.users only through UUID user_id
+          # columns. Create synthetic ID-only auth rows to validate those foreign keys
+          # without copying customer emails, password hashes, identities, or auth secrets.
+          psql "$RESTORE_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE r record;
+          BEGIN
+            FOR r IN
+              SELECT table_name, column_name
+              FROM information_schema.columns
+              WHERE table_schema='public'
+                AND column_name='user_id'
+                AND udt_name='uuid'
+            LOOP
+              EXECUTE format(
+                'INSERT INTO auth.users(id) SELECT DISTINCT %I FROM public.%I WHERE %I IS NOT NULL ON CONFLICT (id) DO NOTHING',
+                r.column_name, r.table_name, r.column_name
+              );
+            END LOOP;
+          END $$;
+          SQL
+          # Install indexes, constraints, RLS policies, and triggers; invalid foreign keys
+          # or missing referenced IDs cause the rehearsal to fail.
+          pg_restore --dbname="$RESTORE_DB" --schema=public --section=post-data \
+            --no-owner --no-acl --exit-on-error runaudit-production.dump
+          psql "$RESTORE_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE r record; n bigint; total_rows bigint := 0; table_count bigint := 0;
+          BEGIN
+            FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='public'
+            LOOP
+              EXECUTE format('SELECT count(*) FROM public.%I', r.tablename) INTO n;
+              total_rows := total_rows + n;
+              table_count := table_count + 1;
+            END LOOP;
+            IF table_count < 1 OR total_rows < 1 THEN
+              RAISE EXCEPTION 'Full public restore did not produce application tables and rows';
+            END IF;
+            RAISE NOTICE 'Full public restore verified: % tables, % rows', table_count, total_rows;
+          END $$;
+          SELECT count(*) AS restored_foreign_key_constraints
+          FROM pg_constraint
+          WHERE contype='f' AND connamespace='public'::regnamespace;
+          SQL
           rm -f runaudit-production.dump
 
       - name: Upload encrypted backup artifact
@@ -200,10 +284,10 @@ jobs:
             echo "- Encrypted backup creation: ${BACKUP_OUTCOME:-not run}"
             echo "- Disposable restore: ${RESTORE_OUTCOME:-not run}"
             echo "- Artifact upload: ${ARTIFACT_OUTCOME:-not run}"
-            echo "- Restore scope: public schema definitions only (pre-data); this is NOT a full data restore."
+            echo "- Restore scope: all public application table data plus indexes, constraints, RLS policies, and triggers. Synthetic auth.users IDs are used only to satisfy public user_id foreign keys; Auth identities, emails, password hashes, Storage objects, and Vault secrets are not restored."
             echo "- No writes were made to either Supabase project."
             if [ "$JOB_STATUS" = "success" ] && [ "$VALIDATE_OUTCOME" = "success" ] && [ "$BACKUP_OUTCOME" = "success" ] && [ "$RESTORE_OUTCOME" = "success" ] && [ "$ARTIFACT_OUTCOME" = "success" ]; then
-              echo "- Result: **PASS — schema-only restore rehearsal completed.**"
+              echo "- Result: **PASS — full public application-data restore rehearsal completed; Auth/Storage/Vault data intentionally excluded.**"
             else
               echo "- Result: **FAIL / INCOMPLETE — backup and restore rehearsal is not certified.**"
             fi
