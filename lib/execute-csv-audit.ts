@@ -632,22 +632,27 @@ export async function executeCsvAudit(args: {
     }
     await markFailed(error);
     if (reportGenerationStarted) {
-      const since = new Date(Date.now() - REPORT_FAILURE_ALERT_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-      const { data: recentFailures, error: failureLookupError } = await admin.from("audit_runs")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("status", "failed")
-        .gte("created_at", since)
-        .limit(3);
-      const alert = !failureLookupError ? buildReportFailureAlert((recentFailures || []).length) : null;
-      await admin.from("automation_events").insert({
-        user_id: userId,
-        event_type: alert?.eventType || "executive_report.generation_failed",
-        payload: {
-          audit_run_id: run.id,
-          ...(alert?.payload || { alert_threshold: 3, window_hours: REPORT_FAILURE_ALERT_WINDOW_HOURS })
-        }
-      });
+      // Alert telemetry must never mask the original customer-visible failure or rollback result.
+      try {
+        const since = new Date(Date.now() - REPORT_FAILURE_ALERT_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+        const { data: recentFailures, error: failureLookupError } = await admin.from("audit_runs")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("status", "failed")
+          .gte("created_at", since)
+          .limit(3);
+        const alert = !failureLookupError ? buildReportFailureAlert((recentFailures || []).length) : null;
+        await admin.from("automation_events").insert({
+          user_id: userId,
+          event_type: alert?.eventType || "executive_report.generation_failed",
+          payload: {
+            audit_run_id: run.id,
+            ...(alert?.payload || { alert_threshold: 3, window_hours: REPORT_FAILURE_ALERT_WINDOW_HOURS })
+          }
+        });
+      } catch {
+        // The failed audit remains recorded; alert telemetry is best-effort and non-blocking.
+      }
     }
     throw error;
   }
