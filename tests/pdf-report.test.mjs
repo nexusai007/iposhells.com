@@ -40,3 +40,45 @@ test("RunAudit 6.0 report enforces a three-page executive layout and JSON leak g
   assert.match(text, /EVIDENCE & METHODOLOGY/i);
   assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
 });
+
+test("measured-width tables wrap long cells and repeat appendix headers after page breaks", () => {
+  const pdf = generateExecutivePdf({
+    title: "RunAudit 6.0",
+    subtitle: "Executive evidence standard",
+    reportId: "table-fixture-001",
+    sections: [
+      { heading: "Page 1 | Executive Decision Brief", lines: [
+        { columns: ["Measure", "Current assessment"], columnWidths: [170, 346], kind: "tableHeader" },
+        { columns: ["Unique Records Flagged for Review", "18 records; this value is the union of overlapping threshold-qualified screening signals."], columnWidths: [170, 346], kind: "tableRow" },
+        "Boardroom summary follows the scoreboard."
+      ] },
+      { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: [
+        { columns: ["Category", "Records", "Severity", "Finding"], columnWidths: [118, 58, 62, 278], kind: "tableHeader" },
+        { columns: ["Operational exceptions", "11", "HIGH", "A detailed exception description that wraps within its assigned column and remains fully visible."], columnWidths: [118, 58, 62, 278], kind: "tableRow" }
+      ] },
+      { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: [
+        { columns: ["Ref", "Evidence and methodology"], columnWidths: [45, 471], kind: "tableHeader" },
+        ...Array.from({ length: 90 }, (_, index) => ({
+          columns: [`E${index + 1}`, `Source evidence item ${index + 1}: complete methodology text is retained and wrapped within the appendix table.`],
+          columnWidths: [45, 471],
+          kind: "tableRow"
+        }))
+      ] }
+    ]
+  });
+  const text = extractPdfText(pdf);
+  assert.match(text, /Unique Records Flagged for Review/);
+  assert.match(text, /detailed exception description/);
+  assert.match(text, /Source evidence item 90/);
+  assert.ok((text.match(/Evidence and methodology/g) || []).length > 1, "appendix table header repeats after pagination");
+  assert.doesNotMatch(text, /[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/);
+});
+
+test("executive pages fail closed on overflow instead of shrinking fonts or clipping content", () => {
+  const lines = Array.from({ length: 100 }, (_, index) => `Long executive metric ${index + 1}: content that must not be silently omitted or moved to the next page.`);
+  assert.throws(() => generateExecutivePdf({
+    title: "RunAudit 6.0",
+    subtitle: "Executive evidence standard",
+    sections: [{ heading: "Page 1 | Executive Decision Brief", lines }]
+  }), /exceeds its single-page executive layout/);
+});
