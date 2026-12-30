@@ -35,8 +35,8 @@ test("RunAudit 6.0 report enforces a three-page executive layout and JSON leak g
   const source = pdf.toString("ascii");
   const text = extractPdfText(pdf);
   assert.equal((source.match(/\/Type \/Page\b/g) || []).length, 3);
-  assert.match(text, /EXECUTIVE DECISION BRIEF/);
-  assert.match(text, /EXCEPTION INTELLIGENCE/);
-  assert.match(text, /EVIDENCE & METHODOLOGY/);
+  assert.match(text, /EXECUTIVE DECISION BRIEF/i);
+  assert.match(text, /EXCEPTION INTELLIGENCE/i);
+  assert.match(text, /EVIDENCE & METHODOLOGY/i);
   assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
 });

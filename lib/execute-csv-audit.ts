@@ -110,12 +110,16 @@ export async function executeCsvAudit(args: {
     }
     resultsPersisted = true;
 
+    const deploymentOrigin = args.siteUrl || (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.NEXT_PUBLIC_SITE_URL || "https://runaudit.io");
+    const parsedOrigin = new URL(deploymentOrigin);
+    if (parsedOrigin.protocol !== "https:") throw new Error("Executive report links must use the secure HTTPS deployment origin.");
+    const siteUrl = parsedOrigin.origin;
     const completedAt = new Date().toISOString();
     const workspaceUrl = siteUrl + "/dashboard";
     const policyUrl = siteUrl + "/dashboard/policies#labor-baseline";
-    const reportUrl = siteUrl + "/api/reports/" + reportId;
     const periodLabel = new Date(completedAt).toISOString();
-    const evidenceRef = `asset:${assetId} | run:${run.id}`;
     const policyChecks = (Array.isArray(result.summary.policyChecks) ? result.summary.policyChecks : []) as Array<{ name: string; status: string; rule: string }>;
     const exceptionLines = result.findings
       .filter((finding) => finding.category === "operational_exceptions")
@@ -132,7 +136,6 @@ export async function executeCsvAudit(args: {
         return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
       })
     ].slice(0, 10);
-    const siteUrl = (args.siteUrl || process.env.NEXT_PUBLIC_SITE_URL || "https://runaudit.io").replace(/\/$/, "");
     const topActions = [...result.findings]
       .sort((left, right) => {
         const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };

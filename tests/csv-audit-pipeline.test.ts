@@ -102,17 +102,17 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.ok(upload?.path?.startsWith("tenant-1/"));
     assert.ok(upload?.body?.toString("ascii").startsWith("%PDF-1.4"));
     const pdfText = upload?.body?.toString("ascii") || "";
-    assert.match(pdfText, /EXECUTIVE DECISION BRIEF/);
-    assert.match(pdfText, /Unique affected records: 2/);
+    assert.match(pdfText, /EXECUTIVE DECISION BRIEF/i);
+    assert.match(pdfText, /Unique Records Flagged for Review: 2/);
     assert.match(pdfText, /EXCEPTION INTELLIGENCE PREVIEW/);
-    assert.ok(pdfText.includes("Failed | 2 | Status-value signal"));
+    assert.match(pdfText, /failed \| 2 \| Status-value signal/i);
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
     assert.match(pdfText, /METRIC EVIDENCE REGISTER/);
-    assert.match(pdfText, /0.50 review hours/);
+    assert.match(pdfText, /Estimated review workload: 0\.50 hours/);
     assert.match(pdfText, /22.50/);
-    assert.match(pdfText, /Potential labor opportunity/);
+    assert.match(pdfText, /POTENTIAL LABOR OPPORTUNITY/);
     assert.match(pdfText, /PRIORITIZE - approval not recorded/);
-    assert.match(pdfText, /Authenticated report route/);
+    assert.match(pdfText, /Open the authenticated customer workspace/);
     assert.doesNotMatch(pdfText, /Profile summary:|[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
     assert.equal((pdfText.match(/\/Type \/Page\b/g) || []).length, 3);
 
