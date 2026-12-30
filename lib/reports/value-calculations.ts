@@ -7,7 +7,7 @@ export type ApprovedLaborBaseline = {
 };
 
 function scaled(value: number | string, places: number): bigint {
-  const match = /^(-?)(\\d+)(?:\\.(\\d+))?$/.exec(String(value).trim());
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value).trim());
   if (!match) throw new Error("Invalid decimal baseline value.");
   const sign = match[1] === "-" ? -1n : 1n;
   const fraction = match[3] || "";
