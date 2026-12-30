@@ -212,7 +212,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       policyScreeningType: "customer_configurable_csv_policy_screening",
       appliedCustomerPolicies: policies,
       policyChecks,
-      complianceDisclaimer: "Baseline screening rules only. Customer-specific legal, regulatory and contractual obligations are not evaluated.",
+      complianceDisclaimer: "Configured operational screening thresholds only. Customer-specific legal, regulatory, accounting and contractual obligations are not evaluated.",
       limitations: "Automated screening of the uploaded CSV only; findings require business context and do not constitute assurance, compliance certification, or verified financial savings.",
       columnStats
     }
