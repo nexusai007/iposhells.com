@@ -157,7 +157,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     {
       policy_id: "duplicate_records",
       name: "Duplicate record screening",
-      status: duplicateRows > 0 ? "review" : "pass",
+      status: duplicateRows > 0 && duplicateRate >= policies.duplicatePercent ? "review" : "pass",
       rule: `Review exact duplicate rows across all uploaded columns when the duplicate rate reaches ${policies.duplicatePercent}%.`,
       evidence: { duplicate_rows: duplicateRows, total_rows: records.length }
     },
