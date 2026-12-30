@@ -24,7 +24,7 @@ test("CSV screening applies customer-specific thresholds to findings and report 
 
 
 test("zero-percent policy thresholds still require an actual exception",()=>{
-  const csv=["id,status,updated_at,owner","1,complete,2026-12-15,team-a","2,complete,2026-12-14,team-a","3,complete,2026-12-13,team-a","4,complete,2026-12-12,team-a","5,complete,2026-12-11,team-a"].join("\\n");
+  const csv=["id,status,updated_at,owner","1,complete,2026-12-15,team-a","2,complete,2026-12-14,team-a","3,complete,2026-12-13,team-a","4,complete,2026-12-12,team-a","5,complete,2026-12-11,team-a"].join("\n");
   const result=analyzeCsv(csv,{missingValuePercent:0,duplicatePercent:0,statusExceptionPercent:0,staleRecordPercent:0,staleDays:1});
   assert.equal(result.findings.some(f=>f.title.startsWith("Missing values in ")),false);
   assert.equal(result.findings.some(f=>f.category==="operational_exceptions"),false);
