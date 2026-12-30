@@ -66,7 +66,7 @@ const common = [
   ]}
 ];
 const fixtures = [
-  { name: "original-30-record-assessment", sections: common, expected: ["Records analyzed: 30", "Unique Records Flagged for Review: 8"] },
+  { name: "original-30-record-assessment", sections: common, expected: ["Records analyzed", "30", "Unique Records Flagged for Review", "8 (26.7%)"] },
   { name: "zero-findings", sections: [
     { heading: "Page 1 | Executive Decision Brief", lines: ["Assessment Complete: No Exceptions Detected", "RunAudit analyzed the supplied records using the configured screening checks.", "No exceptions were identified under those rules.", "Continue periodic screening to monitor for new issues as operational data changes.", "Work Completed Receipt: 30 records screened; 4 checks evaluated."] },
     { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: ["No exceptions detected under the configured screening rules.", "No priority action generated."] },
