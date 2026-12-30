@@ -1,0 +1,127 @@
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { generateExecutivePdf } from "../lib/reports/pdf.ts";
+
+const root = "artifacts/runaudit6-pdf-regression";
+mkdirSync(root, { recursive: true });
+const common = [
+  { heading: "Page 1 | Executive Decision Brief", lines: [
+    "Customer organization: Example School District",
+    "Reporting period: 2026-12-30 | Assessment type: initial CSV upload",
+    "CUSTOMER VALUE SCOREBOARD",
+    "Records analyzed: 30",
+    "Screening checks completed: 4",
+    "Unique Records Flagged for Review: 8 (26.7%)",
+    "Improvement opportunities identified: 3",
+    "Highest-priority recommendation: HIGH: Triage recurring operational exceptions",
+    "Labor measurement status: Approved estimate only; no measured release",
+    "Financial verification status: Not established",
+    "BOARDROOM SUMMARY",
+    "RunAudit analyzed the supplied records and identified eight unique records flagged for review. These are screening signals, not confirmed issues or verified savings.",
+    "CUSTOMER VALUE RECEIPT",
+    "Automated screening completed: 4 checks evaluated; 0 not evaluated.",
+    "Screening findings identified: 3; recommendations prepared: 3. Findings are screening signals, not confirmed issues.",
+    "CUSTOMER VALUE STATUS",
+    "Assessment completed: YES",
+    "Opportunities identified: YES - 3 screening opportunities",
+    "Actions prioritized: YES - 3 recommendations presented; approval not implied",
+    "Improvements implemented: 0 recorded completed interventions",
+    "Labor impact measured: NOT ESTABLISHED",
+    "Financial benefit verified: NOT ESTABLISHED",
+    "NEXT CUSTOMER ACTION",
+    "Review the highest-priority recommendation and upload the next comparable source export."
+  ]},
+  { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: [
+    "OPERATIONAL FINDINGS BY CATEGORY",
+    "Category | Supporting record count | Severity | Finding",
+    "operational exceptions | 4 | HIGH | Rejected or failed status values",
+    "data quality | 2 | MEDIUM | Missing required owner values",
+    "data quality | 2 | LOW | Exact duplicate rows",
+    "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
+    "Priority indicates suggested sequencing. PRIORITIZE is not approval.",
+    "1. HIGH: Triage recurring operational exceptions",
+    "Owner: Unassigned - customer to designate | Status: PRIORITIZE - approval not recorded",
+    "Open the related ticket in your authenticated RunAudit workspace"
+  ]},
+  { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: [
+    "RUN IDENTIFIERS AND SOURCE REFERENCES",
+    "Audit run UUID: 00000000-0000-4000-8000-000000000001",
+    "Report UUID: 00000000-0000-4000-8000-000000000002",
+    "Source asset UUID: 00000000-0000-4000-8000-000000000003",
+    "METRIC EVIDENCE REGISTER",
+    "E1 | Unique Records Flagged for Review | Source row numbers unioned within this ingestion run only.",
+    "RECORD IDENTITY AND PERIOD COMPARABILITY",
+    "No cross-upload transaction identity is claimed without tenant, source system, entity type and stable business key.",
+    "CUSTOMER SCREENING RULES",
+    "[PASS] Data completeness | [REVIEW] Operational status exceptions | [NOT EVALUATED] Source-system connector sync",
+    "CALCULATION ASSUMPTIONS AND VALUE CLASSIFICATIONS",
+    "Estimated workload is not measured time released or verified financial benefit.",
+    "COMPLIANCE AND USE DISCLAIMER",
+    "This report is an operational management aid, not an audit opinion, assurance engagement, compliance certification, legal advice or accounting advice."
+  ]}
+];
+const fixtures = [
+  { name: "original-30-record-assessment", sections: common, expected: ["Records analyzed: 30", "Unique Records Flagged for Review: 8"] },
+  { name: "zero-findings", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Assessment Complete: No Exceptions Detected", "RunAudit analyzed the supplied records using the configured screening checks.", "No exceptions were identified under those rules.", "Continue periodic screening to monitor for new issues as operational data changes.", "Work Completed Receipt: 30 records screened; 4 checks evaluated."] },
+    { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: ["No exceptions detected under the configured screening rules.", "No priority action generated."] },
+    { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: ["Evidence and methodology appendix."] }
+  ], expected: ["Assessment Complete: No Exceptions Detected", "No priority action generated"] },
+  { name: "missing-labor-baseline", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Estimated review workload: Not established because there is no complete approved labor baseline.", "Potential avoidable effort: Not established.", "Calculate My Labor Opportunity"] },
+    ...common.slice(1)
+  ], expected: ["Not established because there is no complete approved labor baseline", "Calculate My Labor Opportunity"] },
+  { name: "negative-measured-savings", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Operational Efficiency Requires Attention", "Measured processing effort increased compared with the approved baseline.", "Measured hours released: -0.75 hours.", "Preserve negative results; do not relabel negative outcomes as savings."] },
+    ...common.slice(1)
+  ], expected: ["Measured hours released: -0.75 hours", "Operational Efficiency Requires Attention"] },
+  { name: "overlapping-findings", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Status exceptions: 11", "Freshness signals: 15", "Unique Records Flagged for Review: 18", "The unique count is a set union, not a sum of overlapping categories."] },
+    ...common.slice(1)
+  ], expected: ["Unique Records Flagged for Review: 18", "set union"] },
+  { name: "large-assessment", sections: [
+    ...common.slice(0, 2),
+    { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: Array.from({ length: 150 }, (_, i) => `Evidence row ${i + 1}: source record reference, rule outcome, verification state and methodology description retained in full.`) }
+  ], expected: ["Evidence row 150: source record reference"] },
+  { name: "long-customer-name-and-description", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Customer organization: The Metropolitan Regional School District for Advanced Applied Sciences and Community Learning", "AveryLongIdentifierWithoutAnySpacesThatMustStillWrapInsideThePageMargin_1234567890123456789012345678901234567890", "A long operational description that must wrap across multiple lines without truncation, omission, or overlap. ".repeat(12)] },
+    ...common.slice(1)
+  ], expected: ["Metropolitan Regional School District", "AveryLongIdentifierWithoutAnySpaces"] },
+  { name: "unicode-and-currency", sections: [
+    { heading: "Page 1 | Executive Decision Brief", lines: ["Unicode typography: — – • → ✓ ✗ …", "Currency: CAD $1,234.56 | EUR €1,234.56 | GBP £1,234.56", "Customer name: Société École — Montréal"] },
+    ...common.slice(1)
+  ], expected: ["CAD $1,234.56", "EUR EUR 1,234.56", "Societe"] }
+];
+const summary = [];
+for (const fixture of fixtures) {
+  const pdf = generateExecutivePdf({
+    title: "RunAudit 6.0 | Customer Value & Operational Improvement Report",
+    subtitle: "Executive evidence standard | Preview fixture",
+    reportId: `golden-${fixture.name}`,
+    sections: fixture.sections
+  });
+  const pdfPath = join(root, `${fixture.name}.pdf`);
+  writeFileSync(pdfPath, pdf);
+  const text = execFileSync("pdftotext", ["-layout", pdfPath, "-"], { encoding: "utf8" });
+  for (const marker of fixture.expected) {
+    if (!text.includes(marker)) throw new Error(`Fixture ${fixture.name} lost expected content: ${marker}`);
+  }
+  if (/[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/.test(text)) throw new Error(`Fixture ${fixture.name} contains JSON or broken-glyph markers.`);
+  const info = execFileSync("pdfinfo", [pdfPath], { encoding: "utf8" });
+  const pages = Number(info.match(/^Pages:\s+(\\d+)/m)?.[1] || 0);
+  if (pages < 3) throw new Error(`Fixture ${fixture.name} generated only ${pages} pages.`);
+  const prefix = join(root, fixture.name);
+  execFileSync("pdftoppm", ["-png", "-r", "120", pdfPath, prefix]);
+  const images = readdirSync(root).filter((name) => name.startsWith(fixture.name + "-") && name.endsWith(".png"));
+  if (images.length !== pages) throw new Error(`Fixture ${fixture.name}: expected ${pages} rendered pages, got ${images.length}.`);
+  for (const imageName of images) {
+    const image = readFileSync(join(root, imageName));
+    const width = image.readUInt32BE(16);
+    const height = image.readUInt32BE(20);
+    if (width < 900 || height < 1100 || image.length < 5000) throw new Error(`Fixture ${fixture.name} produced an invalid or blank page image: ${imageName}`);
+  }
+  summary.push({ fixture: fixture.name, pages, renderedImages: images.length, pdfBytes: pdf.length, visualReferenceComparison: "pending approved baseline" });
+}
+writeFileSync(join(root, "regression-summary.json"), JSON.stringify(summary, null, 2));
+console.log(JSON.stringify(summary, null, 2));
