@@ -153,10 +153,8 @@ export async function executeCsvAudit(args: {
     const parsedOrigin = new URL(deploymentOrigin);
     if (parsedOrigin.protocol !== "https:") throw new Error("Executive report links must use the secure HTTPS deployment origin.");
     const siteUrl = parsedOrigin.origin;
-    const completedAt = new Date().toISOString();
     const workspaceUrl = siteUrl + "/dashboard";
     const policyUrl = siteUrl + "/dashboard/policies#labor-baseline";
-    const periodLabel = new Date(completedAt).toISOString();
     const policyChecks = (Array.isArray(result.summary.policyChecks) ? result.summary.policyChecks : []) as Array<{ name: string; status: string; rule: string }>;
     const exceptionLines = result.findings
       .filter((finding) => finding.category === "operational_exceptions")
