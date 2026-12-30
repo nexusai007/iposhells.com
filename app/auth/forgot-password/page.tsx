@@ -5,6 +5,8 @@ import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
 
+const CANONICAL_SITE_ORIGIN = "https://runaudit.io";
+
 export default function ForgotPasswordPage() {
   const [next, setNext] = useState("/dashboard/command-center");
   const [email, setEmail] = useState("");
@@ -22,9 +24,10 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
-      // Return to the same host that initiated the reset. This keeps production
-      // and preview certification flows isolated and preserves the destination.
-      const redirect = new URL("/auth/reset-password", window.location.origin);
+      // All recovery emails, including those requested from previews, return
+      // to the single production customer domain. Preview hosts are not used
+      // as recovery destinations and do not need to be on Supabase's allowlist.
+      const redirect = new URL("/auth/reset-password", CANONICAL_SITE_ORIGIN);
       redirect.searchParams.set("next", next);
       const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
         redirectTo: redirect.toString(),
