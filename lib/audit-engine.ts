@@ -52,10 +52,12 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
   const manualReviewRowIndexes = new Set<number>();
   let missingCells = 0;
   const columnStats = columns.map((column) => {
-    const missing = records.reduce((count, row, index) => { if (blank(row[column])) { manualReviewRowIndexes.add(index); return count + 1; } return count; }, 0);
+    const missingIndexes = records.map((row, index) => blank(row[column]) ? index : -1).filter((index) => index >= 0);
+    const missing = missingIndexes.length;
     missingCells += missing;
     const rate = pct(missing, records.length);
     if (missing > 0 && rate >= policies.missingValuePercent) {
+      missingIndexes.forEach((index) => manualReviewRowIndexes.add(index));
       const severity = rate >= 30 ? "high" : rate >= 15 ? "medium" : "low";
       findings.push({
         severity,
@@ -75,6 +77,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
   });
 
   const seen = new Map<string, number>();
+  const duplicateGroupIndexes = new Set<number>();
   let duplicateRows = 0;
   for (const [rowIndex, row] of records.entries()) {
     const canonical = columns.map((column) => String(row[column] ?? "").trim()).join(String.fromCharCode(31));
@@ -82,15 +85,14 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     const firstIndex = seen.get(key);
     if (firstIndex !== undefined) {
       duplicateRows += 1;
-      manualReviewRowIndexes.add(firstIndex);
-      manualReviewRowIndexes.add(rowIndex);
+      duplicateGroupIndexes.add(firstIndex);
+      duplicateGroupIndexes.add(rowIndex);
     } else seen.set(key, rowIndex);
   }
 
   const duplicateRate = pct(duplicateRows, records.length);
-  // Source row numbers are stable only inside this exact ingestion run (header is row 1).
-  const flaggedSourceRowNumbers = [...manualReviewRowIndexes].sort((a, b) => a - b).map((index) => index + 2);
   if (duplicateRows && duplicateRate >= policies.duplicatePercent) {
+    duplicateGroupIndexes.forEach((index) => manualReviewRowIndexes.add(index));
     findings.push({
       severity: duplicateRate >= 10 ? "high" : "medium",
       category: "data_quality",
@@ -111,9 +113,13 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     /(^|_)(status|outcome|result)$/i.test(column)
   );
   if (statusColumn) {
-    const failed = records.reduce((count, row, index) => { if (/fail|error|reject|overdue|blocked|exception/i.test(String(row[statusColumn] || ""))) { manualReviewRowIndexes.add(index); return count + 1; } return count; }, 0);
+    const statusExceptionIndexes = records.map((row, index) =>
+      /fail|error|reject|overdue|blocked|exception/i.test(String(row[statusColumn] || "")) ? index : -1
+    ).filter((index) => index >= 0);
+    const failed = statusExceptionIndexes.length;
     const failureRate = pct(failed, records.length);
     if (failed && failureRate >= policies.statusExceptionPercent) {
+      statusExceptionIndexes.forEach((index) => manualReviewRowIndexes.add(index));
       findings.push({
         severity: failureRate >= 15 ? "high" : failureRate >= 5 ? "medium" : "low",
         category: "operational_exceptions",
@@ -151,10 +157,10 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     const valid = records.map((row) => Date.parse(String(row[dateColumn] || ""))).filter(Number.isFinite);
     const staleIndexes = records.map((row, index) => ({ index, date: Date.parse(String(row[dateColumn] || "")) })).filter((entry) => Number.isFinite(entry.date) && entry.date < now - policies.staleDays * 86400000);
     const stale = staleIndexes.length;
-    for (const entry of staleIndexes) manualReviewRowIndexes.add(entry.index);
     const staleRate = pct(stale, valid.length);
     freshnessEvaluated = valid.length >= Math.max(5, Math.floor(records.length * 0.25));
     if (freshnessEvaluated && stale > 0 && staleRate >= policies.staleRecordPercent) {
+      staleIndexes.forEach((entry) => manualReviewRowIndexes.add(entry.index));
       findings.push({
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
@@ -217,6 +223,10 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       }
     });
   }
+
+  // Source row numbers are scoped to this ingestion run only; they are not
+  // stable cross-upload business identities.
+  const flaggedSourceRowNumbers = [...manualReviewRowIndexes].sort((a, b) => a - b).map((index) => index + 2);
 
   return {
     rowCount: records.length,
