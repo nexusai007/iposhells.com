@@ -23,6 +23,7 @@ export type CsvAuditResult = {
   missingCells: number;
   duplicateRows: number;
   manualReviewRows: number;
+  flaggedSourceRowNumbers: number[];
   findings: AuditFinding[];
   summary: Record<string, unknown>;
 };
