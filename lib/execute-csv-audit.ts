@@ -338,27 +338,30 @@ export async function executeCsvAudit(args: {
     const periodLabel = new Date(completedAt).toISOString();
     const customerOrganization = (args.customerOrganization || "Customer organization").slice(0, 120);
     const assessmentPeriod = new Date(completedAt).toLocaleDateString("en-CA");
-    const laborLines = laborBaseline && estimatedReviewHours !== null
-      ? [
+    const laborLines = [
+      ...(laborBaseline && estimatedReviewHours !== null
+        ? [
           `Estimated review workload: ${eligibleReviewCount} eligible records x ${Number(laborBaseline.average_review_minutes).toFixed(2)} customer-approved minutes / 60 = ${hoursText(reviewHoursHundredths)} hours.`,
           `Potential avoidable effort: ${hoursText(avoidableHoursHundredths)} hours, using the approved ${Number(laborBaseline.potential_avoidable_percent).toFixed(1)}% avoidable-effort assumption.`,
           `Estimated value of potential time: ${formatMinor(potentialAvoidableValueMinorUnits, laborBaseline.currency)} at the approved loaded labor rate. This is estimated capacity value, not realized savings.`,
-          `Estimated workload cost equivalent: ${formatMinor(reviewCostMinorUnits, laborBaseline.currency)}. This is not a cost incurred, avoided, or saved.`,
-          `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleasedDisplay + " hours" : "Not established - no verified, comparable baseline and follow-up measurement pair."}`,
-          `Value of measured time released: ${valueOfMeasuredTimeReleasedDisplay || "Not established"}; negative time release is preserved as an increase in effort.`,
-          ...verifiedSavingsLines,
-          `Verified net financial benefit: Not established - incremental costs and RunAudit fees are not reconciled in this report.`,
-          { text: "Review or update your approved labor baseline", url: policyUrl }
+          `Estimated workload cost equivalent: ${formatMinor(reviewCostMinorUnits, laborBaseline.currency)}. This is not a cost incurred, avoided, or saved.`
         ]
-      : [
+        : [
           "Estimated review workload: Not established because there is no complete, customer-approved labor baseline.",
-          "Potential avoidable effort: Not established. Flagged records are not automatically eligible for manual review or avoidable.",
-          "Measured hours released: Not established. A comparable baseline and follow-up measurement are required.",
-          "Verified financial benefit: Not established. Only customer-approved, source-backed verified evidence may be reported.",
+          "Potential avoidable effort: Not established. Flagged records are not automatically eligible for manual review or avoidable."
+        ]),
+      `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleasedDisplay + " hours" : "Not established - no verified, comparable baseline and follow-up measurement pair."}`,
+      `Value of measured time released: ${valueOfMeasuredTimeReleasedDisplay || "Not established"}; negative time release is preserved as an increase in effort.`,
+      ...verifiedSavingsLines,
+      "Verified net financial benefit: Not established - incremental costs and RunAudit fees are not reconciled in this report.",
+      ...(laborBaseline
+        ? [{ text: "Review or update your approved labor baseline", url: policyUrl }]
+        : [
           "Discover Your Potential Labor Savings",
           "Enter your organization's loaded hourly labor cost, eligible review share, average review time and avoidable-effort assumption to estimate administrative capacity.",
           { text: "Calculate My Labor Opportunity", url: policyUrl }
-        ];
+        ])
+    ];
     const zeroFindings = signalFindings.length === 0;
     const statusRows = [
       `Assessment completed: YES - audit run ${run.id} completed after report registration.`,
@@ -450,7 +453,8 @@ export async function executeCsvAudit(args: {
               `Estimated workload cost equivalent: ${formatMinor(reviewCostMinorUnits, laborBaseline.currency)}. Not actual expense or realized savings.`
             ]
             : ["No workload calculation performed; an approved versioned baseline is required."]),
-          `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleased.toFixed(2) + " hours" : "Not established"}.`,
+          `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleasedDisplay + " hours" : "Not established"}.`,
+          ...measuredTimeReleaseByPeriod.map((item) => `Measured time release period ${item.periodStart} to ${item.periodEnd}: ${item.hours} hours; ${item.valueDisplay}; ${item.interventionCount} verified intervention(s).`),
           ...verifiedSavingsLines,
           "Potential avoidable effort is not a verified saving. It remains an estimate based on the approved customer assumption.",
           "Net verified financial benefit is not established unless verified realized savings, incremental costs and RunAudit fees are all reconciled without double-counting.",
