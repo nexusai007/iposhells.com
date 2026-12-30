@@ -377,20 +377,10 @@ export async function POST(request: Request) {
       packageId = plan.id;
       interval = choice.interval;
 
-      subscription = await stripe.subscriptions.update(subscription.id, {
-        metadata: {
-          ...subscription.metadata,
-          supabase_user_id: accountId,
-          plan_id: packageId,
-          plan_name: plan.name,
-          billing_interval: interval
-        }
-      });
-
-      // Atomically bind the verified paid Session to its one-time checkout reference
-      // BEFORE granting the subscription entitlement. If this claim fails, no local
-      // subscription is activated. If a later database write fails, Stripe's retry
-      // can safely reclaim the same Session because the Session ID remains identical.
+      // Claim the exact one-time checkout reference BEFORE writing account metadata
+      // to Stripe. Otherwise a failed claim could leave a subscription carrying trusted
+      // RunAudit metadata; a later subscription.updated event could then grant access
+      // despite the checkout reference never having been consumed successfully.
       const { data: claimedCheckout, error: checkoutClaimError } = await admin.from("pending_checkouts")
         .update({
           stripe_checkout_session_id: session.id,
@@ -408,6 +398,18 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (checkoutClaimError) throw checkoutClaimError;
       if (!claimedCheckout) throw new Error("The one-time checkout reference could not be safely claimed.");
+
+      // If metadata update or the subsequent entitlement write fails, Stripe retries
+      // the same event. The same Session/Subscription claim is idempotently reusable.
+      subscription = await stripe.subscriptions.update(subscription.id, {
+        metadata: {
+          ...subscription.metadata,
+          supabase_user_id: accountId,
+          plan_id: packageId,
+          plan_name: plan.name,
+          billing_interval: interval
+        }
+      });
     } else if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const eventSubscription = event.data.object as Stripe.Subscription;
       // Always retrieve the latest state. Stripe can deliver lifecycle events out of order;
