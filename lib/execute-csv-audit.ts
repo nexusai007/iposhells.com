@@ -277,7 +277,7 @@ export async function executeCsvAudit(args: {
     const executiveSummary = zeroFindings
       ? "Assessment Complete: No Exceptions Detected. RunAudit analyzed the supplied records using the configured screening checks. No exceptions were identified under those rules. Continue periodic screening to monitor for new issues as operational data changes."
       : `RunAudit analyzed ${result.rowCount.toLocaleString()} records and identified ${currentManualReviewRows.toLocaleString()} unique records flagged for review. The signals and recommended next actions are summarized below; flagged records are not confirmed issues or verified savings.`;
-    const sections = [
+    const sections: Parameters<typeof generateExecutivePdf>[0]["sections"] = [
       {
         heading: "Page 1 | Executive Decision Brief",
         lines: [
