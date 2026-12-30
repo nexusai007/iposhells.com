@@ -1,4 +1,4 @@
-type ReportLine = { text: string; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" };
+type ReportLine = { text: string; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" | "metric" };
 type PositionedLine = ReportLine & { x: number; y: number; width: number; page: number };
 
 const PAGE = { width: 612, height: 792, left: 48, right: 48, top: 48, bottom: 48 };
@@ -93,19 +93,21 @@ function styleFor(line: ReportLine) {
   if (line.kind === "subtitle") return { size: FONT.subtitle, leading: LEADING.subtitle, bold: false };
   if (line.kind === "label") return { size: line.size || FONT.label, leading: LEADING.label, bold: true };
   if (line.kind === "muted") return { size: line.size || FONT.footer, leading: LEADING.footer, bold: false };
+  if (line.kind === "metric") return { size: 10, leading: 14, bold: true };
   return { size: line.size || FONT.body, leading: LEADING.body, bold: Boolean(line.bold) };
 }
 
 export function generateExecutivePdf(args: {
   title: string;
   subtitle: string;
-  sections: Array<{ heading: string; lines: Array<string | { text: string; url?: string; kind?: "label" | "muted" }>; pageBreakBefore?: boolean }>;
+  sections: Array<{ heading: string; lines: Array<string | { text: string; url?: string; kind?: "label" | "muted" | "metric" }>; pageBreakBefore?: boolean }>;
+  reportId?: string;
 }): Buffer {
   const pages: PositionedLine[][] = [[]];
-  const pageBottom = PAGE.bottom + 20;
+  const pageBottom = PAGE.bottom + 28;
   let page = 0;
-  let y = PAGE.height - PAGE.top;
-  const newPage = () => { page += 1; pages.push([]); y = PAGE.height - PAGE.top; };
+  let y = PAGE.height - PAGE.top - 18;
+  const newPage = () => { page += 1; pages.push([]); y = PAGE.height - PAGE.top - 18; };
   const place = (line: ReportLine, reserveAfter = 0) => {
     const style = styleFor(line);
     const width = PAGE.width - PAGE.left - PAGE.right;
@@ -151,26 +153,51 @@ export function generateExecutivePdf(args: {
   for (const pageLines of nonEmptyPages) {
     const pageId = nextId++, contentId = nextId++;
     pageIds.push(pageId);
-    const commands = ["BT"];
+    const commands = [
+      "q",
+      "0.94 0.95 0.96 rg",
+      `48 758 ${PAGE.width - 96} 1 re f`,
+      "Q",
+      "BT",
+      "/F2 8 Tf",
+      "0.10 0.16 0.22 rg",
+      "1 0 0 1 48 766 Tm",
+      "(RUN AUDIT 6.0 | CUSTOMER VALUE AND OPERATIONAL IMPROVEMENT) Tj",
+      "ET",
+      "BT"
+    ];
     for (const line of pageLines) {
       const style = styleFor(line);
       const font = style.bold ? "F2" : "F1";
       commands.push(`/${font} ${style.size} Tf`);
-      commands.push(`1 0 0 1 ${line.x} ${line.y} Tm`);
       if (line.url) commands.push("0.05 0.25 0.58 rg");
+      else if (line.kind === "title") commands.push("0.10 0.16 0.22 rg");
+      else if (line.kind === "label" || line.kind === "metric") commands.push("0.48 0.34 0.12 rg");
+      else if (line.kind === "muted") commands.push("0.38 0.43 0.49 rg");
+      else commands.push("0.12 0.16 0.20 rg");
+      commands.push(`1 0 0 1 ${line.x} ${line.y} Tm`);
       commands.push(`(${escapePdf(line.text)}) Tj`);
-      if (line.url) commands.push("0 0 0 rg");
     }
     commands.push("ET");
-    // Footer is deliberately outside the content area and includes only pagination.
-    commands.push("BT", "/F1 7 Tf", `1 0 0 1 ${PAGE.width - PAGE.right - 70} 24 Tm`, `(Page ${pageIds.length}) Tj`, "ET");
+    const reportRef = args.reportId ? ascii(args.reportId).slice(0, 8) : "draft";
+    commands.push(
+      "BT", "/F1 7 Tf", "0.38 0.43 0.49 rg",
+      `1 0 0 1 48 24 Tm`,
+      `(CONFIDENTIAL | RunAudit report ${escapePdf(reportRef)}) Tj`,
+      `1 0 0 1 ${PAGE.width - PAGE.right - 82} 24 Tm`,
+      `(Page ${pageIds.length} of ${nonEmptyPages.length}) Tj`,
+      "ET"
+    );
     const stream = commands.join("\n");
     const linkedLines = pageLines.filter((line) => line.url);
     const annotationIds: number[] = [];
     for (const line of linkedLines) {
       let target: URL;
       try { target = new URL(line.url!); } catch { throw new Error("PDF action link must be an absolute URL."); }
-      if (!["https:", "http:"].includes(target.protocol)) throw new Error("PDF action link protocol is not allowed.");
+      if (target.protocol !== "https:") throw new Error("PDF action links must use HTTPS.");
+      if (["token", "access_token", "refresh_token", "code", "secret", "key", "session"].some((key) => target.searchParams.has(key))) {
+        throw new Error("PDF action links must not contain credentials or session tokens.");
+      }
       const annotationId = nextId++;
       annotationIds.push(annotationId);
       const style = styleFor(line);

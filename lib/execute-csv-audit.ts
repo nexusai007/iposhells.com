@@ -370,6 +370,7 @@ export async function executeCsvAudit(args: {
     const pdf = generateExecutivePdf({
       title: "RunAudit 6.0 | Executive Decision Brief",
       subtitle: "Customer value, evidence and prioritized action plan",
+      reportId,
       sections
     });
     if (pdf.byteLength > 9 * 1024 * 1024) {
