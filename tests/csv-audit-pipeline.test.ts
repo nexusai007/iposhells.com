@@ -105,16 +105,16 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /EXECUTIVE DECISION BRIEF/);
     assert.match(pdfText, /Unique affected records: 2/);
     assert.match(pdfText, /EXCEPTION INTELLIGENCE PREVIEW/);
-    assert.match(pdfText, /Failed \\| 2 \\| Status-value signal/);
+    assert.ok(pdfText.includes("Failed | 2 | Status-value signal"));
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
-    assert.match(pdfText, /EVIDENCE REGISTER/);
+    assert.match(pdfText, /METRIC EVIDENCE REGISTER/);
     assert.match(pdfText, /0.50 review hours/);
     assert.match(pdfText, /22.50/);
     assert.match(pdfText, /Potential labor opportunity/);
     assert.match(pdfText, /PRIORITIZE - approval not recorded/);
     assert.match(pdfText, /Authenticated report route/);
-    assert.doesNotMatch(pdfText, /Profile summary:|[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/);
-    assert.equal((pdfText.match(/\\/Type \\/Page\\b/g) || []).length, 3);
+    assert.doesNotMatch(pdfText, /Profile summary:|[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
+    assert.equal((pdfText.match(/\/Type \/Page\b/g) || []).length, 3);
 
     const report = calls.find((call) => call.table === "executive_reports" && call.action === "insert");
     assert.equal((report?.payload as { status?: string }).status, "ready");
