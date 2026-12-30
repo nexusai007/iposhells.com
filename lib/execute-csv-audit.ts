@@ -546,6 +546,7 @@ export async function executeCsvAudit(args: {
           valueOfMeasuredTimeReleasedMinorUnits: valueOfMeasuredTimeReleasedMinorUnits?.toString() ?? null,
           measuredTimeReleaseByPeriod,
           verifiedSavings: verifiedSavingsByPeriod,
+          verifiedNetBenefit: verifiedNetBenefitByPeriod,
           customerValueStatus: statusRows,
           nextMilestone
         }
@@ -574,6 +575,7 @@ export async function executeCsvAudit(args: {
         valueOfMeasuredTimeReleasedMinorUnits: valueOfMeasuredTimeReleasedMinorUnits?.toString() ?? null,
         measuredTimeReleaseByPeriod,
         verifiedSavings: verifiedSavingsByPeriod,
+          verifiedNetBenefit: verifiedNetBenefitByPeriod,
         customerValueStatus: statusRows,
         reportPayload: {
           customerOrganization,
@@ -593,6 +595,7 @@ export async function executeCsvAudit(args: {
           valueOfMeasuredTimeReleasedMinorUnits: valueOfMeasuredTimeReleasedMinorUnits?.toString() ?? null,
           measuredTimeReleaseByPeriod,
           verifiedSavings: verifiedSavingsByPeriod,
+          verifiedNetBenefit: verifiedNetBenefitByPeriod,
           customerValueStatus: statusRows,
           nextMilestone
         }
