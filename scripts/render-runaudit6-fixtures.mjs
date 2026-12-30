@@ -107,9 +107,9 @@ for (const fixture of fixtures) {
   for (const marker of fixture.expected) {
     if (!text.includes(marker)) throw new Error(`Fixture ${fixture.name} lost expected content: ${marker}`);
   }
-  if (/[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/.test(text)) throw new Error(`Fixture ${fixture.name} contains JSON or broken-glyph markers.`);
+  if (/[{}]|PASS\?|REVIEW\?|\.\.\.|\?/.test(text)) throw new Error(`Fixture ${fixture.name} contains JSON or broken-glyph markers.`);
   const info = execFileSync("pdfinfo", [pdfPath], { encoding: "utf8" });
-  const pages = Number(info.match(/^Pages:\s+(\\d+)/m)?.[1] || 0);
+  const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0);
   if (pages < 3) throw new Error(`Fixture ${fixture.name} generated only ${pages} pages.`);
   const prefix = join(root, fixture.name);
   execFileSync("pdftoppm", ["-png", "-r", "120", pdfPath, prefix]);
