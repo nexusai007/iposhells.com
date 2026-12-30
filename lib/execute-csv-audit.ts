@@ -119,16 +119,23 @@ export async function executeCsvAudit(args: {
       resultsPersisted = true;
       const findingIds = persistedFindings.map((finding) => finding.id).filter(Boolean);
       if (findingIds.length) {
-        // Tickets are created by the finding trigger. Only use a ticket that is
-        // linked to this exact finding, audit run, and tenant.
-        const { data: linkedTickets, error: ticketLookupError } = await admin.from("operational_tickets")
-          .select("id,finding_id")
-          .eq("user_id", userId)
-          .eq("audit_run_id", run.id)
-          .in("finding_id", findingIds);
-        if (!ticketLookupError) {
-          for (const ticket of (linkedTickets || []) as Array<{ id: string; finding_id: string }>) {
-            if (findingIds.includes(ticket.finding_id)) ticketByFindingId.set(ticket.finding_id, ticket.id);
+        const { data: entitlement } = await admin.from("subscriptions")
+          .select("status,workflow_ids").eq("user_id", userId).maybeSingle();
+        const ticketWorkflowAllowed = entitlement?.status === "active"
+          && Array.isArray(entitlement.workflow_ids)
+          && entitlement.workflow_ids.includes("ticket-triage-routing");
+        if (ticketWorkflowAllowed) {
+          // Tickets are created by the finding trigger. Only use a ticket linked
+          // to this exact finding, audit run, tenant and entitled workflow.
+          const { data: linkedTickets, error: ticketLookupError } = await admin.from("operational_tickets")
+            .select("id,finding_id")
+            .eq("user_id", userId)
+            .eq("audit_run_id", run.id)
+            .in("finding_id", findingIds);
+          if (!ticketLookupError) {
+            for (const ticket of (linkedTickets || []) as Array<{ id: string; finding_id: string }>) {
+              if (findingIds.includes(ticket.finding_id)) ticketByFindingId.set(ticket.finding_id, ticket.id);
+            }
           }
         }
       }
