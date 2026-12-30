@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 type Policies={missingValuePercent:number;duplicatePercent:number;statusExceptionPercent:number;staleRecordPercent:number;staleDays:number;laborCostPerHour:number|null;minutesPerException:number|null;laborCostCurrency:string|null};
 const defaults:Policies={missingValuePercent:5,duplicatePercent:0,statusExceptionPercent:5,staleRecordPercent:20,staleDays:90,laborCostPerHour:null,minutesPerException:null,laborCostCurrency:null};
-const fields:{key:keyof Policies;label:string;help:string;max:number;step:number;unit:string}[]=[
+const fields:{key:"missingValuePercent"|"duplicatePercent"|"statusExceptionPercent"|"staleRecordPercent"|"staleDays";label:string;help:string;max:number;step:number;unit:string}[]=[
  {key:"missingValuePercent",label:"Missing-value threshold",help:"Flag a column when at least this share of records is blank.",max:100,step:1,unit:"%"},
  {key:"duplicatePercent",label:"Exact-duplicate threshold",help:"Flag duplicate rows when the duplicate share reaches this level. Set 0 to flag any duplicate.",max:100,step:0.1,unit:"%"},
  {key:"statusExceptionPercent",label:"Operational exception threshold",help:"Flag recognized failure, rejection, overdue, blocked or exception statuses at this rate.",max:100,step:1,unit:"%"},
