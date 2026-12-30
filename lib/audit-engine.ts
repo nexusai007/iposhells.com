@@ -123,6 +123,20 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     }
   }
 
+  const statusExceptionBreakdown = new Map<string, number>();
+  if (statusColumn) {
+    for (const row of records) {
+      const rawStatus = String(row[statusColumn] || "").trim();
+      if (!/fail|error|reject|overdue|blocked|exception/i.test(rawStatus)) continue;
+      const category = /overdue/i.test(rawStatus) ? "Overdue"
+        : /reject/i.test(rawStatus) ? "Rejected"
+        : /fail|error/i.test(rawStatus) ? "Failed"
+        : /blocked/i.test(rawStatus) ? "Blocked"
+        : "Exception";
+      statusExceptionBreakdown.set(category, (statusExceptionBreakdown.get(category) || 0) + 1);
+    }
+  }
+
   const dateColumn = columns.find((column) => /(date|time|created|updated|modified|timestamp)/i.test(column));
   let freshnessEvaluated = false;
   if (dateColumn) {
@@ -214,6 +228,8 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       manualReviewRows: manualReviewRowIndexes.size,
       manualReviewPercent: pct(manualReviewRowIndexes.size, records.length),
       duplicatePercent: duplicateRate,
+      statusColumn: statusColumn || null,
+      statusExceptionBreakdown: [...statusExceptionBreakdown.entries()].map(([category, count]) => ({ category, count })),
       checksRun: 4,
       analysisType: "deterministic_csv_profile",
       policyScreeningType: "customer_configurable_csv_policy_screening",
