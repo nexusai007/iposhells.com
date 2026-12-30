@@ -50,3 +50,17 @@ The feature branch is 298 commits ahead and 2 commits behind main and has diverg
 - Do not apply 5.0 migrations to Production before certification and explicit release approval.
 - Do not modify the legacy Supabase test project.
 - Do not claim a test passed unless the exact deployed build, test account, event/session IDs and results are recorded.
+
+
+## Verification update — 2026-12-30, 14:47 UTC
+
+- Feature branch was reconciled with latest `main`. The only file changed on main since the merge base was `app/auth/forgot-password/page.tsx`; its canonical-domain behavior was retained while preserving the 5.0 PKCE callback and invalid-link retry flow.
+- PR #52 now reports mergeable; branch comparison is ahead 300 / behind 0. It remains Draft because external/customer gates are open.
+- Exact PR head `26b7ac56a7c45fb71de6b7de677c9736f6e3a433` passed all four GitHub Actions workflows: backend certification, production CI, build, and integration validation.
+- Backend certification recorded 207 full regression tests and 158 focused 5.0 tests, all passing; production build and TypeScript validation passed; dependency audit reported 0 vulnerabilities.
+- The protected Preview API security probe ran through the deployment protection bypass and returned HTTP 401 for unauthenticated checkout and HTTP 400 for an unsigned Stripe webhook. This proves the unauthenticated guards on those two endpoints only; it does not prove authenticated customer journeys.
+- The exact-head Vercel Preview deployment `dpl_8WUVUCUKULhjBPJ2dLGhrmBNQ6ZX` reached READY. Its checked error/fatal runtime log window returned no entries.
+- The protected stable Preview alias was re-assigned and verified to point to this exact READY deployment.
+- Intuit Preview Client ID, Client Secret and webhook verifier token were checked by presence only (secret values were not exposed); all three are empty. Real QuickBooks OAuth cannot proceed until valid sandbox credentials are securely populated in the correct Preview branch.
+- Remaining customer/provider gates are unchanged: guest checkout and post-payment account claim; six hosted TEST payments; real QuickBooks OAuth/sync/webhook; authenticated two-customer upload/private PDF ownership; full Auth/Storage/Vault recovery; real mailbox password-recovery delivery/click; and the Free-plan leaked-password-protection limitation.
+- No LIVE Stripe catalog/settings/charge, Production database migration/data write, or Production deployment was performed.
