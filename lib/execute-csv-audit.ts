@@ -4,14 +4,6 @@ import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
 import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
-function safeJson(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2).slice(0, 8000);
-  } catch {
-    return "Evidence could not be serialized.";
-  }
-}
-
 export async function executeCsvAudit(args: {
   admin: SupabaseClient;
   userId: string;
@@ -131,11 +123,15 @@ export async function executeCsvAudit(args: {
         const evidence = finding.evidence as Record<string, unknown>;
         return `Status exception signal | ${String(evidence.exceptionRecords ?? "n/a")} records | ${String(evidence.exceptionPercent ?? "n/a")}% | ${finding.title}`;
       });
-    const categoryLines = result.findings.map((finding) => {
-      const evidence = finding.evidence as Record<string, unknown>;
-      const count = evidence.exceptionRecords ?? evidence.missingRecords ?? evidence.duplicateRows ?? evidence.olderThan90Days ?? "See finding evidence";
-      return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
-    }).slice(0, 8);
+    const statusBreakdown = (Array.isArray(result.summary.statusExceptionBreakdown) ? result.summary.statusExceptionBreakdown : []) as Array<{ category: string; count: number }>;
+    const categoryLines = [
+      ...statusBreakdown.map((item) => `${item.category} | ${item.count} | Status-value signal | Source column: ${String(result.summary.statusColumn || "status field")}`),
+      ...result.findings.map((finding) => {
+        const evidence = finding.evidence as Record<string, unknown>;
+        const count = evidence.exceptionRecords ?? evidence.missingRecords ?? evidence.duplicateRows ?? evidence.olderThan90Days ?? "See finding evidence";
+        return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
+      })
+    ].slice(0, 10);
     const topActions = [...result.findings]
       .sort((left, right) => {
         const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -171,6 +167,7 @@ export async function executeCsvAudit(args: {
         lines: [
           "RUN AUDIT 6.0 | EXECUTIVE DECISION BRIEF",
           `Unique affected records: ${currentManualReviewRows.toLocaleString()} of ${result.rowCount.toLocaleString()} reviewed (${result.summary.manualReviewPercent}%). Source=${assetId}; calculation=distinct row indexes triggering at least one rule; period=${periodLabel}; verification=screening-derived; evidence=${run.id}.`,
+          `Records reviewed: ${result.rowCount.toLocaleString()}. Source=${assetId}; calculation=parsed data-row count excluding header and blank lines; period=${periodLabel}; verification=parsed input; evidence=${run.id}.`,
           `Screening findings: ${result.findings.length}. Source=screening engine; calculation=generated finding count; period=${periodLabel}; verification=deterministic rule output, not independently confirmed; evidence=${run.id}.`,
           `Missing cells: ${result.missingCells}. Source=${assetId}; calculation=blank cells across parsed columns; period=${periodLabel}; verification=screening-derived; evidence=${run.id}.`,
           `Exact duplicate rows: ${result.duplicateRows}. Source=${assetId}; calculation=matching SHA-256 row fingerprints; period=${periodLabel}; verification=exact-match screening; evidence=${run.id}.`,
