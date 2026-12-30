@@ -35,7 +35,7 @@ export async function PUT(request: Request) {
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "A valid JSON body is required." }, { status: 400 }); }
   const policies = validateCustomerScreeningPolicies(body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).policies : null);
-  if (!policies) return NextResponse.json({ error: "Policy values are invalid. Percentages must be 0–100 and stale days must be 1–3650." }, { status: 400 });
+  if (!policies) return NextResponse.json({ error: "Policy values are invalid. Percentages must be 0–100, stale days 1–3650, and optional labor inputs must be positive with a three-letter currency code." }, { status: 400 });
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.from("customer_screening_policies").upsert({
     user_id: auth.user.id, policy_values: policies, updated_at: new Date().toISOString()
