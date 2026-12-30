@@ -5,7 +5,7 @@ function ascii(value: unknown): string {
     "—": " - ", "–": "-", "‑": "-", "−": "-", "•": "* ",
     "→": "->", "←": "<-", "↑": "^", "↓": "v",
     "“": '"', "”": '"', "‘": "'", "’": "'",
-    "…": "...", "·": " | ", "✓": "PASS", "✗": "REVIEW",
+    "…": " (continued) ", "·": " | ", "✓": "PASS", "✗": "REVIEW",
     "≥": ">=", "≤": "<=", "≠": "!=", "≈": "about ",
   };
   return String(value ?? "").replace(/[\r\n\t]+/g, " ").replace(/[—–‑−•→←↑↓“”‘’…·✓✗≥≤≠≈]/g, (character) => replacements[character] || "")
@@ -34,18 +34,12 @@ export function generateExecutivePdf(args: {
   subtitle: string;
   sections: Array<{ heading: string; lines: string[]; pageBreakBefore?: boolean }>;
 }): Buffer {
-  const reportLines: ReportLine[] = [
+  const pages: ReportLine[][] = [[
     { text: args.title, bold: true, size: 18 },
     { text: args.subtitle, size: 10 },
     { text: "CONFIDENTIAL - CUSTOMER WORKSPACE", size: 8 },
     { text: "" }
-  ];
-  for (const section of args.sections) {
-    reportLines.push({ text: section.heading.toUpperCase(), bold: true, size: 12 });
-    for (const line of section.lines) for (const wrapped of wrap(line)) reportLines.push({ text: wrapped });
-    reportLines.push({ text: "" });
-  }
-  const pages: ReportLine[][] = [[]];
+  ]];
   for (const section of args.sections) {
     if (section.pageBreakBefore && pages[pages.length - 1].length) pages.push([]);
     const page = pages[pages.length - 1];
@@ -56,7 +50,6 @@ export function generateExecutivePdf(args: {
   for (const page of pages) {
     if (page.length > 48) throw new Error("Executive report page content exceeds the controlled layout limit.");
   }
-  if (!pages.length) pages.push([{ text: "RunAudit Executive Report", bold: true }]);
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
