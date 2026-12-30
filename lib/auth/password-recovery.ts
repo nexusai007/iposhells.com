@@ -9,3 +9,14 @@ export function passwordRecoveryRedirectUrl(): string {
   callback.searchParams.set("next", "/auth/reset-password");
   return callback.toString();
 }
+
+/**
+ * Resolve callback destinations without ever falling back to the marketing
+ * homepage. A failed recovery exchange must remain in the recovery journey.
+ */
+export function passwordRecoveryCallbackDestination(next: string, exchangeSucceeded: boolean): string {
+  if (exchangeSucceeded) return next;
+  return next === "/auth/reset-password"
+    ? "/auth/forgot-password?error=reset_link_invalid"
+    : "/auth/login?error=confirmation";
+}
