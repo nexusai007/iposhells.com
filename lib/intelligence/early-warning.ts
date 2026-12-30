@@ -116,6 +116,8 @@ export type OperationalCsvWarningRecord = {
   source_version_id: string | null;
   status: string;
   owner: string | null;
+  reason_code?: string | null;
+  source_system?: string | null;
   source_updated_at: string | null;
   observed_at: string | null;
 };
@@ -141,6 +143,52 @@ export function buildOperationalCsvWarnings(input: {
     exception: "medium",
   };
   const completedStatuses = new Set(["complete", "completed", "closed", "resolved", "done"]);
+
+  // Cluster repeated exception signatures using only fields explicitly supplied
+  // by the source. A cluster is an investigation lead, never an asserted cause.
+  const exceptionGroups = new Map<string, { reasonCode: string | null; status: string; source: string; owner: string | null; records: OperationalCsvWarningRecord[] }>();
+  for (const record of input.records) {
+    const status = record.status.trim().toLowerCase();
+    if (!exceptionSeverity[status]) continue;
+    const reasonCode = record.reason_code?.trim() || null;
+    const source = record.source_system?.trim() || record.connection_id;
+    const owner = record.owner?.trim() || null;
+    const key = reasonCode
+      ? "reason:" + reasonCode.toLowerCase()
+      : ["signature", status, source.toLowerCase(), (owner || "unassigned").toLowerCase()].join("|");
+    const group = exceptionGroups.get(key) || { reasonCode, status, source, owner, records: [] };
+    group.records.push(record);
+    exceptionGroups.set(key, group);
+  }
+  for (const [key, group] of exceptionGroups) {
+    if (group.records.length < 2) continue;
+    const records = group.records.slice(0, 50);
+    const sourceRefs = records.map((record) => ({
+      connection_id: record.connection_id,
+      source_record_id: record.source_record_id,
+      source_version_id: record.source_version_id,
+    }));
+    warnings.push({
+      id: stableId(["csv-operational-pattern", key]),
+      category: "operational_exceptions",
+      severity: records.some((record) => ["failed", "error", "blocked"].includes(record.status.trim().toLowerCase())) ? "high" : "medium",
+      title: group.reasonCode
+        ? "Recurring exception pattern: " + group.reasonCode
+        : "Recurring exception pattern: " + group.status + " · " + group.source + " · " + (group.owner || "unassigned"),
+      summary: group.reasonCode
+        ? records.length + " source records share the source-provided reason code " + group.reasonCode + ". Review the underlying cases and confirm whether they have a common cause."
+        : records.length + " source records share the same status, source and owner signature. This is a grouping for investigation, not a confirmed root-cause diagnosis.",
+      trigger: group.reasonCode
+        ? "The uploaded source contains the same non-empty reason_code/error_code on multiple exception records."
+        : "Multiple exception records share a status, source-system label and owner value.",
+      confidence: "deterministic",
+      classification: "rule_based_indicator",
+      review_required: true,
+      source_refs: sourceRefs,
+      observed_at: observedAt,
+      rule_version: "csv-operations-early-warning-v1",
+    });
+  }
 
   for (const record of input.records) {
     const status = record.status.trim().toLowerCase();
