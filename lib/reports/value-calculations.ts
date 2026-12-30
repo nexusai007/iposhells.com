@@ -144,3 +144,97 @@ export function summarizeVerifiedRealizedSavings(entries: FinancialEvidenceInput
       classification: item.amount > 0n ? "verified_benefit" : item.amount < 0n ? "verified_negative_outcome" : "verified_zero_outcome"
     }));
 }
+
+export type NetFinancialEvidenceInput = FinancialEvidenceInput & {
+  methodology?: Record<string, unknown> | null;
+};
+
+export function summarizeVerifiedNetFinancialBenefit(
+  entries: NetFinancialEvidenceInput[],
+  sources: FinancialEvidenceSourceInput[]
+) {
+  const supersededIds = new Set(entries.map((entry) => entry.supersedes_entry_id).filter((id): id is string => Boolean(id)));
+  const eligible = entries.filter((entry) => {
+    if (entry.verification_status !== "verified" || supersededIds.has(entry.id)) return false;
+    if (entry.evidence_kind === "realized_savings") return true;
+    if (entry.evidence_kind !== "observed_cost") return false;
+    const component = entry.methodology?.cost_component;
+    return component === "incremental_cost" || component === "runaudit_fee";
+  });
+  const sourcesByEntry = new Map<string, Set<string>>();
+  const sourceUseCount = new Map<string, number>();
+  for (const source of sources) {
+    const ids = sourcesByEntry.get(source.evidence_entry_id) || new Set<string>();
+    ids.add(source.source_version_id);
+    sourcesByEntry.set(source.evidence_entry_id, ids);
+  }
+  for (const entry of eligible) {
+    for (const sourceId of sourcesByEntry.get(entry.id) || []) {
+      sourceUseCount.set(sourceId, (sourceUseCount.get(sourceId) || 0) + 1);
+    }
+  }
+
+  type PeriodTotal = {
+    currency: string;
+    periodStart: string;
+    periodEnd: string;
+    realizedSavings: bigint;
+    incrementalCosts: bigint;
+    runAuditFees: bigint;
+    hasSavingsEvidence: boolean;
+    hasIncrementalCostEvidence: boolean;
+    hasRunAuditFeeEvidence: boolean;
+    sourceCount: number;
+  };
+  const totals = new Map<string, PeriodTotal>();
+  for (const entry of eligible) {
+    const sourceIds = [...(sourcesByEntry.get(entry.id) || [])];
+    if (!sourceIds.length || sourceIds.some((id) => sourceUseCount.get(id) !== 1)) continue;
+    const key = `${entry.currency}|${entry.period_start}|${entry.period_end}`;
+    const current = totals.get(key) || {
+      currency: entry.currency,
+      periodStart: entry.period_start,
+      periodEnd: entry.period_end,
+      realizedSavings: 0n,
+      incrementalCosts: 0n,
+      runAuditFees: 0n,
+      hasSavingsEvidence: false,
+      hasIncrementalCostEvidence: false,
+      hasRunAuditFeeEvidence: false,
+      sourceCount: 0
+    };
+    const amount = BigInt(entry.amount_minor_units);
+    if (entry.evidence_kind === "realized_savings") {
+      current.realizedSavings += amount;
+      current.hasSavingsEvidence = true;
+    } else if (entry.methodology?.cost_component === "incremental_cost" && amount > 0n) {
+      current.incrementalCosts += amount;
+      current.hasIncrementalCostEvidence = true;
+    } else if (entry.methodology?.cost_component === "runaudit_fee" && amount > 0n) {
+      current.runAuditFees += amount;
+      current.hasRunAuditFeeEvidence = true;
+    } else {
+      continue;
+    }
+    current.sourceCount += sourceIds.length;
+    totals.set(key, current);
+  }
+
+  return [...totals.values()]
+    .filter((item) => item.hasSavingsEvidence && item.hasIncrementalCostEvidence && item.hasRunAuditFeeEvidence)
+    .sort((a, b) => a.currency.localeCompare(b.currency) || a.periodStart.localeCompare(b.periodStart) || a.periodEnd.localeCompare(b.periodEnd))
+    .map((item) => {
+      const net = item.realizedSavings - item.incrementalCosts - item.runAuditFees;
+      return {
+        currency: item.currency,
+        periodStart: item.periodStart,
+        periodEnd: item.periodEnd,
+        realizedSavingsMinorUnits: item.realizedSavings.toString(),
+        incrementalCostsMinorUnits: item.incrementalCosts.toString(),
+        runAuditFeesMinorUnits: item.runAuditFees.toString(),
+        netBenefitMinorUnits: net.toString(),
+        sourceCount: item.sourceCount,
+        classification: net > 0n ? "verified_net_benefit" : net < 0n ? "verified_net_negative_outcome" : "verified_net_zero_outcome"
+      };
+    });
+}
