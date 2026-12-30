@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
+import { generateExecutivePdf as generateLegacyExecutivePdf } from "./reports/legacy-pdf.ts";
 import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
 export async function executeCsvAudit(args: {
@@ -367,12 +368,22 @@ export async function executeCsvAudit(args: {
       }
     ];
 
-    const pdf = generateExecutivePdf({
-      title: "RunAudit 6.0 | Executive Decision Brief",
-      subtitle: "Customer value, evidence and prioritized action plan",
-      reportId,
-      sections
-    });
+    const reportV6Enabled = process.env.ENABLE_RUNAUDIT_6_REPORT !== "false";
+    const pdf = reportV6Enabled
+      ? generateExecutivePdf({
+          title: "RunAudit 6.0 | Executive Decision Brief",
+          subtitle: "Customer value, evidence and prioritized action plan",
+          reportId,
+          sections
+        })
+      : generateLegacyExecutivePdf({
+          title: "RunAudit Executive Report (Rollback Mode)",
+          subtitle: "Legacy PDF renderer active; report payload and evidence records are unchanged",
+          sections: sections.map((section) => ({
+            heading: section.heading,
+            lines: section.lines.map((line) => typeof line === "string" ? line : line.text)
+          }))
+        });
     if (pdf.byteLength > 9 * 1024 * 1024) {
       throw new Error("The generated report exceeds the secure report size limit. Reduce the CSV size or column count and retry.");
     }
@@ -392,8 +403,9 @@ export async function executeCsvAudit(args: {
       status: "ready",
       report_format: "application/pdf",
       metadata: {
-        report_version: "6.0.1",
+        report_version: reportV6Enabled ? "6.0.1" : "5.0-rollback",
         calculation_version: "runaudit-value-v1",
+        pdf_renderer: reportV6Enabled ? "executive-v6" : "legacy-rollback",
         analysis_type: "deterministic_csv_profile",
         findings_count: signalFindings.length,
         source_records_reviewed: result.rowCount,
