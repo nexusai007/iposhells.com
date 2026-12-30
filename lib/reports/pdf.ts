@@ -14,7 +14,7 @@ function ascii(value: unknown): string {
 function escapePdf(value: string): string {
   return ascii(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
-function wrap(value: unknown, width = 88): string[] {
+function wrap(value: unknown, width = 112): string[] {
   const words = ascii(value).split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
@@ -43,12 +43,12 @@ export function generateExecutivePdf(args: {
   for (const section of args.sections) {
     if (section.pageBreakBefore && pages[pages.length - 1].length) pages.push([]);
     const page = pages[pages.length - 1];
-    page.push({ text: section.heading.toUpperCase(), bold: true, size: 12 });
+    page.push({ text: section.heading.toUpperCase(), bold: true, size: 11 });
     for (const line of section.lines) for (const wrapped of wrap(line)) page.push({ text: wrapped });
     page.push({ text: "" });
   }
   for (const page of pages) {
-    if (page.length > 48) throw new Error("Executive report page content exceeds the controlled layout limit.");
+    if (page.length > 65) throw new Error("Executive report page " + (pages.indexOf(page) + 1) + " exceeds the controlled layout limit (" + page.length + " lines).");
   }
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -59,9 +59,9 @@ export function generateExecutivePdf(args: {
   for (const pageLines of pages) {
     const pageId = nextId++, contentId = nextId++;
     pageIds.push(pageId);
-    const commands = ["BT", "/F1 10 Tf", "48 748 Td", "14 TL"];
+    const commands = ["BT", "/F1 8 Tf", "48 748 Td", "11 TL"];
     for (const line of pageLines) {
-      commands.push(`/${line.bold ? "F2" : "F1"} ${line.size || 9} Tf`);
+      commands.push(`/${line.bold ? "F2" : "F1"} ${line.size || 8} Tf`);
       commands.push(`(${escapePdf(line.text)}) Tj`);
       commands.push("T*");
     }
