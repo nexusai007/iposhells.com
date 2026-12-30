@@ -388,7 +388,7 @@ export async function executeCsvAudit(args: {
           "CUSTOMER VALUE SCOREBOARD",
           { columns: ["Measure", "Current assessment"], columnWidths: [170, 346], kind: "tableHeader" },
           { columns: ["Records analyzed", result.rowCount.toLocaleString()], columnWidths: [170, 346], kind: "tableRow" },
-          { columns: ["Screening checks completed", String(policyChecks.length)], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Screening checks completed", String(screeningChecksCompleted)], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Unique Records Flagged for Review", `${currentManualReviewRows.toLocaleString()} (${result.rowCount ? (currentManualReviewRows / result.rowCount * 100).toFixed(1) : "0.0"}%)`], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Improvement opportunities identified", String(signalFindings.length)], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Highest-priority recommendation", priorityAction], columnWidths: [170, 346], kind: "tableRow" },
