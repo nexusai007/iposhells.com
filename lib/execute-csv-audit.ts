@@ -6,7 +6,7 @@ import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } f
 
 function safeJson(value: unknown): string {
   try {
-    return JSON.stringify(value).slice(0, 1200);
+    return JSON.stringify(value, null, 2).slice(0, 8000);
   } catch {
     return "Evidence could not be serialized.";
   }
@@ -56,6 +56,33 @@ export async function executeCsvAudit(args: {
 
   try {
     const result = analyzeCsv(csvText, args.policies || DEFAULT_CUSTOMER_SCREENING_POLICIES);
+    const { data: previousRun } = await admin.from("audit_runs")
+      .select("id,summary,completed_at")
+      .eq("user_id", userId)
+      .eq("source_type", "csv_upload")
+      .eq("status", "completed")
+      .neq("id", run.id)
+      .order("completed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const previousSummary = previousRun?.summary && typeof previousRun.summary === "object"
+      ? previousRun.summary as Record<string, unknown> : null;
+    const previousManualReviewRows = typeof previousSummary?.manualReviewRows === "number"
+      ? previousSummary.manualReviewRows : null;
+    const previousRowCount = typeof previousSummary?.rows === "number" ? previousSummary.rows : null;
+    const policies = args.policies || DEFAULT_CUSTOMER_SCREENING_POLICIES;
+    const currentManualReviewRows = result.manualReviewRows;
+    const laborInputsComplete = typeof policies.laborCostPerHour === "number"
+      && typeof policies.minutesPerException === "number"
+      && typeof policies.laborCostCurrency === "string";
+    const estimatedReviewHours = laborInputsComplete
+      ? currentManualReviewRows * policies.minutesPerException! / 60 : null;
+    const estimatedLaborExposure = estimatedReviewHours !== null
+      ? estimatedReviewHours * policies.laborCostPerHour! : null;
+    const formatLabor = (amount: number, currency: string) => {
+      try { return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount); }
+      catch { return amount.toFixed(2) + " " + currency; }
+    };
     const findingRows = result.findings.map((finding) => ({
       audit_run_id: run.id,
       user_id: userId,
@@ -88,48 +115,83 @@ export async function executeCsvAudit(args: {
     const completedAt = new Date().toISOString();
     const sections = [
       {
+        heading: "Customer value receipt",
+        lines: [
+          `Records reviewed this period: ${result.rowCount.toLocaleString()}`,
+          `Records requiring manual review: ${currentManualReviewRows.toLocaleString()} (${result.summary.manualReviewPercent}%)`,
+          ...(estimatedReviewHours !== null ? [`Estimated review effort at your configured assumptions: ${estimatedReviewHours.toFixed(1)} hours`, `Estimated labor exposure at your configured rate: ${formatLabor(estimatedLaborExposure!, policies.laborCostCurrency!)}`] : ["Labor effort and cost estimates are not configured. Add your organization's review minutes, hourly labor cost and currency in Screening Policies to enable this estimate."]),
+          ...(previousManualReviewRows !== null && previousRowCount ? [
+            `Previous completed review: ${previousManualReviewRows.toLocaleString()} of ${previousRowCount.toLocaleString()} records required review (${(previousManualReviewRows / previousRowCount * 100).toFixed(1)}%).`,
+            `Current versus previous review workload: ${currentManualReviewRows - previousManualReviewRows > 0 ? "+" : ""}${(currentManualReviewRows - previousManualReviewRows).toLocaleString()} records requiring review. This is a workload comparison, not a verified count of actions resolved.`,
+          ] : ["This report establishes the first comparable manual-review workload baseline for this account."]),
+          "Labor figures are planning estimates based on customer-supplied assumptions. They are not verified savings, accounting losses, or guaranteed cost reductions.",
+        ]
+      },
+      {
         heading: "Executive summary",
         lines: [
-          `Audit reference: ${run.id}`,
-          `Source file asset: ${assetId}`,
-          `Records reviewed: ${result.rowCount}`,
-          `Columns reviewed: ${result.columnCount}`,
-          `Findings generated: ${result.findings.length}`,
-          `Missing cells: ${result.missingCells}`,
-          `Exact duplicate rows: ${result.duplicateRows}`,
-          `Profile summary: ${safeJson(result.summary)}`,
+          `Review reference: ${run.id}`,
+          `Source file: ${assetId}`,
+          `Records reviewed: ${result.rowCount.toLocaleString()} across ${result.columnCount} fields`,
+          `Screening findings: ${result.findings.length}`,
+          `Unique records requiring review: ${currentManualReviewRows.toLocaleString()}`,
+          `Missing data cells: ${result.missingCells.toLocaleString()}`,
+          `Exact duplicate rows: ${result.duplicateRows.toLocaleString()}`,
           `Report generated: ${completedAt}`
         ]
       },
       {
-        heading: "Customer screening policy results",
+        heading: "Customer policy results",
         lines: [
-          "These are customer-configured screening thresholds for this run. They are operational review rules, not legal, regulatory, accounting, or contractual compliance tests.",
+          "Results against the operating thresholds configured by your organization.",
           ...((Array.isArray(result.summary.policyChecks) ? result.summary.policyChecks : []) as Array<{ name: string; status: string; rule: string; evidence: Record<string, unknown> }>).map((check) =>
-            `${check.name}: ${check.status.toUpperCase()} — ${check.rule} Evidence: ${safeJson(check.evidence)}`
+            `${check.name}: ${check.status === "pass" ? "PASS" : check.status === "review" ? "REVIEW REQUIRED" : "NOT EVALUATED"} - ${check.rule}`
           )
         ]
       },
       {
-        heading: "Findings and recommendations",
+        heading: "Priority findings and recommended actions",
         lines: result.findings.flatMap((finding, index) => [
           `${index + 1}. ${finding.title} [${finding.severity.toUpperCase()}]`,
           finding.description,
-          `Evidence: ${safeJson(finding.evidence)}`,
           `Recommended action: ${finding.recommendation.title}`,
           finding.recommendation.description,
-          `Expected outcome: ${finding.recommendation.expected_outcome}`,
+          `Expected operational outcome: ${finding.recommendation.expected_outcome}`,
           ""
         ])
       },
       {
+        heading: "Run-over-run performance",
+        lines: previousManualReviewRows !== null && previousRowCount ? [
+          `Previous review: ${previousManualReviewRows} records requiring review out of ${previousRowCount}.`,
+          `Current review: ${currentManualReviewRows} records requiring review out of ${result.rowCount}.`,
+          `Change in review workload count: ${currentManualReviewRows - previousManualReviewRows > 0 ? "+" : ""}${currentManualReviewRows - previousManualReviewRows} records.`,
+          "A lower count is an encouraging screening trend, but it does not by itself prove corrective actions were completed or that the same underlying issues were resolved.",
+        ] : ["A previous comparable completed review is not available. This report establishes the baseline for the next review cycle."]
+      },
+      {
+        heading: "Evidence appendix",
+        lines: [
+          "Structured screening metrics and source evidence are retained here for operational review.",
+          "Profile metrics: " + safeJson({
+            rows: result.rowCount, columns: result.columnCount, missingCells: result.missingCells,
+            duplicateRows: result.duplicateRows, manualReviewRows: result.manualReviewRows,
+            manualReviewPercent: result.summary.manualReviewPercent, appliedCustomerPolicies: policies,
+          }),
+          ...result.findings.flatMap((finding, index) => [
+            `Finding ${index + 1}: ${finding.title}`, safeJson(finding.evidence),
+          ]),
+          "Policy check evidence: " + safeJson(result.summary.policyChecks),
+        ]
+      },
+      {
         heading: "Methodology and limitations",
         lines: [
-          "This report is a deterministic screening of the CSV file supplied by the customer.",
-          "Checks cover missing values, exact duplicate rows, recognized status exceptions, and date freshness.",
-          "The screening does not verify source-system completeness, underlying transactions, business context, control design, or management assertions.",
-          "This report is not an audit opinion, assurance engagement, compliance certification, or legal/accounting advice.",
-          "Findings are indicators for customer review. They do not establish root cause, loss, recoverability, or verified financial savings."
+          "RunAudit screens the CSV export supplied by the customer for missing values, exact duplicate rows, recognized status exceptions and record freshness.",
+          "Manual-review workload counts unique rows that triggered at least one configured screening signal; a row flagged by multiple checks is counted once.",
+          "The labor estimate multiplies flagged records by the customer-entered average review minutes and hourly labor cost. Actual handling time and outcomes may differ.",
+          "The screening does not independently verify source-system completeness, transaction validity, business context, root cause, control effectiveness, or financial outcomes.",
+          "This report is an operational screening and management aid. It is not an audit opinion, assurance engagement, compliance certification, or legal/accounting advice."
         ]
       }
     ];
@@ -171,7 +233,7 @@ export async function executeCsvAudit(args: {
       status: "completed",
       row_count: result.rowCount,
       findings_count: result.findings.length,
-      summary: result.summary,
+      summary: { ...result.summary, manualReviewRows: result.manualReviewRows, previousManualReviewRows, estimatedReviewHours, estimatedLaborExposure, laborCostCurrency: policies.laborCostCurrency, previousAuditRunId: previousRun?.id || null },
       completed_at: completedAt
     }).eq("id", run.id).eq("user_id", userId);
     if (finishError) throw new Error("Unable to finalize the audit run.");
