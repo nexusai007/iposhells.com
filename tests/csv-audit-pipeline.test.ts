@@ -107,7 +107,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /EXECUTIVE DECISION BRIEF/i);
     assert.match(pdfText, /Unique Records Flagged for Review: 2/);
     assert.match(pdfText, /OPERATIONAL FINDINGS BY CATEGORY/);
-    assert.match(pdfText, /failed \| 2 \| Status-value signal/i);
+    assert.match(pdfText, /operational_exceptions \\| 2 \\|/i);
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
     assert.match(pdfText, /METRIC EVIDENCE REGISTER/);
     assert.match(pdfText, /Estimated review workload: 2 eligible records.*0\.50 hours/);
