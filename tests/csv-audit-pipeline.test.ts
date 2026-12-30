@@ -111,6 +111,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.equal(upload?.bucket, "executive-reports");
     assert.ok(upload?.path?.startsWith("tenant-1/"));
     assert.ok(upload?.body?.toString("ascii").startsWith("%PDF-1.4"));
+    const pdfSource = upload?.body?.toString("ascii") || "";
     const pdfText = upload?.body ? extractPdfText(upload.body) : "";
     assert.match(pdfText, /EXECUTIVE DECISION BRIEF/i);
     assert.match(pdfText, /Unique Records Flagged for Review/);
@@ -129,7 +130,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /PRIORITIZ(?:E|ED) - approval not recorded/);
     assert.match(pdfText, /Open the authenticated customer workspace/);
     assert.doesNotMatch(pdfText, /Profile summary:|[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
-    assert.ok((pdfText.match(/\/Type \/Page\b/g) || []).length >= 3);
+    assert.ok((pdfSource.match(/\/Type \/Page\b/g) || []).length >= 3);
 
     const report = calls.find((call) => call.table === "executive_reports" && call.action === "insert");
     assert.equal((report?.payload as { status?: string }).status, "ready");
