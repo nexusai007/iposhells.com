@@ -1,4 +1,4 @@
-type ReportLine = { text: string; bold?: boolean; size?: number; kind?: "title" | "subtitle" | "label" | "body" | "muted" };
+type ReportLine = { text: string; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" };
 type PositionedLine = ReportLine & { x: number; y: number; width: number; page: number };
 
 const PAGE = { width: 612, height: 792, left: 48, right: 48, top: 48, bottom: 48 };
@@ -99,7 +99,7 @@ function styleFor(line: ReportLine) {
 export function generateExecutivePdf(args: {
   title: string;
   subtitle: string;
-  sections: Array<{ heading: string; lines: string[]; pageBreakBefore?: boolean }>;
+  sections: Array<{ heading: string; lines: Array<string | { text: string; url?: string; kind?: "label" | "muted" }>; pageBreakBefore?: boolean }>;
 }): Buffer {
   const pages: PositionedLine[][] = [[]];
   const pageBottom = PAGE.bottom + 20;
@@ -110,9 +110,9 @@ export function generateExecutivePdf(args: {
     const style = styleFor(line);
     const width = PAGE.width - PAGE.left - PAGE.right;
     const wrapped = wrapMeasured(line.text, width, style.size, style.bold);
-    const required = wrapped.length * style.leading + reserveAfter;
-    if (y - required < pageBottom) newPage();
+    if (reserveAfter && y - LEADING.label - reserveAfter < pageBottom) newPage();
     for (const text of wrapped) {
+      if (y - style.leading < pageBottom) newPage();
       pages[page].push({ ...line, text, x: PAGE.left, y, width, page });
       y -= style.leading;
     }
@@ -127,7 +127,7 @@ export function generateExecutivePdf(args: {
     // Keep section heading with at least its first content line.
     if (y - LEADING.label - LEADING.body < pageBottom) newPage();
     place({ text: ascii(section.heading), kind: "label" }, LEADING.body);
-    for (const line of section.lines) place({ text: line, kind: "body" });
+    for (const line of section.lines) place(typeof line === "string" ? { text: line, kind: "body" } : { ...line, kind: line.kind || "body" });
     y -= 5;
   }
 
@@ -157,13 +157,27 @@ export function generateExecutivePdf(args: {
       const font = style.bold ? "F2" : "F1";
       commands.push(`/${font} ${style.size} Tf`);
       commands.push(`1 0 0 1 ${line.x} ${line.y} Tm`);
+      if (line.url) commands.push("0.05 0.25 0.58 rg");
       commands.push(`(${escapePdf(line.text)}) Tj`);
+      if (line.url) commands.push("0 0 0 rg");
     }
     commands.push("ET");
     // Footer is deliberately outside the content area and includes only pagination.
     commands.push("BT", "/F1 7 Tf", `1 0 0 1 ${PAGE.width - PAGE.right - 70} 24 Tm`, `(Page ${pageIds.length}) Tj`, "ET");
     const stream = commands.join("\n");
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+    const linkedLines = pageLines.filter((line) => line.url);
+    const annotationIds: number[] = [];
+    for (const line of linkedLines) {
+      let target: URL;
+      try { target = new URL(line.url!); } catch { throw new Error("PDF action link must be an absolute URL."); }
+      if (!["https:", "http:"].includes(target.protocol)) throw new Error("PDF action link protocol is not allowed.");
+      const annotationId = nextId++;
+      annotationIds.push(annotationId);
+      const style = styleFor(line);
+      const linkWidth = Math.min(textWidth(line.text, style.size, style.bold), line.width);
+      objects[annotationId] = `<< /Type /Annot /Subtype /Link /Rect [${line.x} ${line.y - 2} ${line.x + linkWidth} ${line.y + style.size + 2}] /Border [0 0 0] /A << /S /URI /URI (${escapePdf(target.toString())}) >> >>`;
+    }
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R${annotationIds.length ? ` /Annots [${annotationIds.map((id) => `${id} 0 R`).join(" ")}]` : ""} >>`;
     objects[contentId] = `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`;
   }
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
