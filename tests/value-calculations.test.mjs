@@ -95,3 +95,48 @@ test("verified realized savings require unique source evidence and are grouped b
   assert.deepEqual(result.map((item) => item.periodStart), ["2026-01-01", "2026-02-01"]);
   assert.equal(result[0].sourceCount, 2);
 });
+
+test("net financial benefit requires verified savings, incremental costs, RunAudit fees and unique evidence", () => {
+  const period = { currency: "CAD", period_start: "2026-01-01", period_end: "2026-01-31", verification_status: "verified" };
+  const entries = [
+    { id: "benefit", evidence_kind: "realized_savings", amount_minor_units: "10000", supersedes_entry_id: null, ...period },
+    { id: "incremental", evidence_kind: "observed_cost", amount_minor_units: "2500", supersedes_entry_id: null, methodology: { cost_component: "incremental_cost" }, ...period },
+    { id: "fee", evidence_kind: "observed_cost", amount_minor_units: "1000", supersedes_entry_id: null, methodology: { cost_component: "runaudit_fee" }, ...period }
+  ];
+  const sources = [
+    { evidence_entry_id: "benefit", source_version_id: "benefit-source" },
+    { evidence_entry_id: "incremental", source_version_id: "incremental-source" },
+    { evidence_entry_id: "fee", source_version_id: "fee-source" }
+  ];
+  const result = summarizeVerifiedNetFinancialBenefit(entries, sources);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].realizedSavingsMinorUnits, "10000");
+  assert.equal(result[0].incrementalCostsMinorUnits, "2500");
+  assert.equal(result[0].runAuditFeesMinorUnits, "1000");
+  assert.equal(result[0].netBenefitMinorUnits, "6500");
+  assert.equal(result[0].classification, "verified_net_benefit");
+});
+
+test("net financial benefit preserves negative outcomes and refuses missing or reused evidence", () => {
+  const period = { currency: "CAD", period_start: "2026-02-01", period_end: "2026-02-28", verification_status: "verified" };
+  const entries = [
+    { id: "benefit", evidence_kind: "realized_savings", amount_minor_units: "1000", supersedes_entry_id: null, ...period },
+    { id: "incremental", evidence_kind: "observed_cost", amount_minor_units: "1500", supersedes_entry_id: null, methodology: { cost_component: "incremental_cost" }, ...period },
+    { id: "fee", evidence_kind: "observed_cost", amount_minor_units: "500", supersedes_entry_id: null, methodology: { cost_component: "runaudit_fee" }, ...period }
+  ];
+  const uniqueSources = [
+    { evidence_entry_id: "benefit", source_version_id: "benefit-source" },
+    { evidence_entry_id: "incremental", source_version_id: "incremental-source" },
+    { evidence_entry_id: "fee", source_version_id: "fee-source" }
+  ];
+  const negative = summarizeVerifiedNetFinancialBenefit(entries, uniqueSources);
+  assert.equal(negative[0].netBenefitMinorUnits, "-1000");
+  assert.equal(negative[0].classification, "verified_net_negative_outcome");
+  assert.deepEqual(summarizeVerifiedNetFinancialBenefit(entries.slice(0, 2), uniqueSources), []);
+  const reusedSources = [
+    { evidence_entry_id: "benefit", source_version_id: "shared-source" },
+    { evidence_entry_id: "incremental", source_version_id: "shared-source" },
+    uniqueSources[2]
+  ];
+  assert.deepEqual(summarizeVerifiedNetFinancialBenefit(entries, reusedSources), []);
+});
