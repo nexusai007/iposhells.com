@@ -114,8 +114,15 @@ test("executive brief heading is visually separated from the confidentiality mas
     sections: [{ heading: "Page 1 | Executive Decision Brief", lines: ["Boardroom summary."] }]
   });
   const source = pdf.toString("ascii");
-  const confidentialY = Number(source.match(/1 0 0 1 48 ([\\d.]+) Tm\\n[(]CONFIDENTIAL - CUSTOMER WORKSPACE[)]/)?.[1]);
-  const headingY = Number(source.match(/1 0 0 1 48 ([\\d.]+) Tm\\n[(]Page 1 [|] Executive Decision Brief[)]/)?.[1]);
+  const baselineFor = (label) => {
+    const labelIndex = source.indexOf(`(${label}) Tj`);
+    if (labelIndex < 0) return Number.NaN;
+    const priorCommands = source.slice(0, labelIndex);
+    const baselines = [...priorCommands.matchAll(/1 0 0 1 48 ([\\d.]+) Tm/g)];
+    return Number(baselines.at(-1)?.[1]);
+  };
+  const confidentialY = baselineFor("CONFIDENTIAL - CUSTOMER WORKSPACE");
+  const headingY = baselineFor("Page 1 | Executive Decision Brief");
   assert.ok(Number.isFinite(confidentialY) && Number.isFinite(headingY));
   assert.ok(confidentialY - headingY >= 15, "masthead and first section heading must not collide");
 });
