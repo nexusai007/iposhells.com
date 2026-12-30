@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getPrivateReportForUser } from "@/lib/reports/tenant-access";
 
 export const runtime = "nodejs";
 
@@ -18,13 +19,8 @@ export async function GET(
   if (authError || !user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   const admin = createSupabaseAdminClient();
-  const { data: report, error } = await admin.from("executive_reports")
-    .select("id,storage_path")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .eq("status", "ready")
-    .maybeSingle();
-  if (error || !report) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  const { data: report, error } = await getPrivateReportForUser(admin, id, user.id);
+  if (error || !report || !report.storage_path.startsWith(`${user.id}/`) || report.storage_path.includes("..")) return NextResponse.json({ error: "Report not found." }, { status: 404 });
 
   const { data: file, error: downloadError } = await admin.storage.from("executive-reports").download(report.storage_path);
   if (downloadError || !file) return NextResponse.json({ error: "Report file is unavailable." }, { status: 404 });
