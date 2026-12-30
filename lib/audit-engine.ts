@@ -73,16 +73,22 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     return { column, missing, missingPercent: rate };
   });
 
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   let duplicateRows = 0;
   for (const [rowIndex, row] of records.entries()) {
     const canonical = columns.map((column) => String(row[column] ?? "").trim()).join(String.fromCharCode(31));
     const key = createHash("sha256").update(canonical).digest("hex");
-    if (seen.has(key)) { duplicateRows += 1; manualReviewRowIndexes.add(rowIndex); }
-    else seen.add(key);
+    const firstIndex = seen.get(key);
+    if (firstIndex !== undefined) {
+      duplicateRows += 1;
+      manualReviewRowIndexes.add(firstIndex);
+      manualReviewRowIndexes.add(rowIndex);
+    } else seen.set(key, rowIndex);
   }
 
   const duplicateRate = pct(duplicateRows, records.length);
+  // Source row numbers are stable only inside this exact ingestion run (header is row 1).
+  const flaggedSourceRowNumbers = [...manualReviewRowIndexes].sort((a, b) => a - b).map((index) => index + 2);
   if (duplicateRows && duplicateRate >= policies.duplicatePercent) {
     findings.push({
       severity: duplicateRate >= 10 ? "high" : "medium",
@@ -218,6 +224,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     missingCells,
     duplicateRows,
     manualReviewRows: manualReviewRowIndexes.size,
+    flaggedSourceRowNumbers,
     findings,
     summary: {
       rows: records.length,
@@ -226,6 +233,8 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       missingPercent: pct(missingCells, records.length * columns.length),
       duplicateRows,
       manualReviewRows: manualReviewRowIndexes.size,
+      flaggedSourceRowNumbers,
+      recordIdentityScope: "ingestion_run_and_csv_source_row_number",
       manualReviewPercent: pct(manualReviewRowIndexes.size, records.length),
       duplicatePercent: duplicateRate,
       statusColumn: statusColumn || null,
