@@ -370,15 +370,18 @@ export async function executeCsvAudit(args: {
       `Opportunities identified: ${signalFindings.length ? "YES - " + signalFindings.length + " screening opportunities" : "NO - no exceptions detected under the configured screening rules"}.`,
       `Actions prioritized: ${topActions.length ? "YES - " + topActions.length + " recommendations presented; approval not implied" : "NO - no priority action generated"}.`,
       `Improvements implemented: ${completedInterventions.length} recorded completed intervention(s).`,
-      `Labor impact measured: ${hasMeasuredLaborImpact ? "YES - approved intervention with source-backed, comparable baseline and follow-up review_hours measurements" : "NOT ESTABLISHED"}.`,
+      `Labor impact measured: ${negativeMeasuredEfficiency ? "YES - processing effort increased compared with the approved baseline" : hasMeasuredLaborImpact ? "YES - approved intervention with source-backed, comparable baseline and follow-up review_hours measurements" : "NOT ESTABLISHED"}.`,
       `Financial benefit verified: ${verifiedSavingsEstablished ? "YES - positive source-backed realized-savings evidence exists; net benefit not established" : "NOT ESTABLISHED"}.`
     ];
     const nextMilestone = optimization?.status === "active" && optimization.next_run_at
       ? `Next scheduled optimization milestone: ${new Date(optimization.next_run_at).toLocaleString("en-CA")} (cadence ${optimization.cadence_days} days). This CSV assessment itself was initiated by a manual upload; scheduled execution must not be confused with automatic source-system refresh.`
       : "Next improvement milestone: Review and disposition prioritized actions, then upload the next comparable CSV export. No active scheduled optimization milestone is recorded.";
-    const executiveSummary = zeroFindings
-      ? "Assessment Complete: No Exceptions Detected. RunAudit analyzed the supplied records using the configured screening checks. No exceptions were identified under those rules. Continue periodic screening to monitor for new issues as operational data changes."
-      : `RunAudit analyzed ${result.rowCount.toLocaleString()} records and identified ${currentManualReviewRows.toLocaleString()} unique records flagged for review. The signals and recommended next actions are summarized below; flagged records are not confirmed issues or verified savings.`;
+    const negativeMeasuredEfficiency = hasMeasuredLaborImpact && measuredHoursReleasedHundredths < 0n;
+    const executiveSummary = negativeMeasuredEfficiency
+      ? "Operational Efficiency Requires Attention. Measured processing effort increased compared with the approved baseline. Review the available evidence and priority recommendations to determine the contributing factors."
+      : zeroFindings
+        ? "Assessment Complete: No Exceptions Detected. RunAudit analyzed the supplied records using the configured screening checks. No exceptions were identified under those rules. Continue periodic screening to monitor for new issues as operational data changes."
+        : `RunAudit analyzed ${result.rowCount.toLocaleString()} records and identified ${currentManualReviewRows.toLocaleString()} unique records flagged for review. The signals and recommended next actions are summarized below; flagged records are not confirmed issues or verified savings.`;
     const sections: Parameters<typeof generateExecutivePdf>[0]["sections"] = [
       {
         heading: "Page 1 | Executive Decision Brief",
@@ -392,7 +395,7 @@ export async function executeCsvAudit(args: {
           { columns: ["Unique Records Flagged for Review", `${currentManualReviewRows.toLocaleString()} (${result.rowCount ? (currentManualReviewRows / result.rowCount * 100).toFixed(1) : "0.0"}%)`], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Improvement opportunities identified", String(signalFindings.length)], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Highest-priority recommendation", priorityAction], columnWidths: [170, 346], kind: "tableRow" },
-          { columns: ["Labor measurement status", hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Labor measurement status", negativeMeasuredEfficiency ? "Measured - processing effort increased" : hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Financial verification status", verifiedSavingsEstablished ? "Verified realized-savings evidence exists" : "Not established"], columnWidths: [170, 346], kind: "tableRow" },
           "BOARDROOM SUMMARY",
           executiveSummary,
@@ -404,9 +407,11 @@ export async function executeCsvAudit(args: {
           "POTENTIAL LABOR OPPORTUNITY",
           ...laborLines,
           "NEXT CUSTOMER ACTION",
-          zeroFindings
-            ? "Continue periodic screening to monitor for new issues as operational data changes."
-            : `Review the highest-priority recommendation: ${priorityAction}`,
+          negativeMeasuredEfficiency
+            ? "Review the measured-effort evidence and priority recommendations to identify the factors associated with increased processing effort."
+            : zeroFindings
+              ? "Continue periodic screening to monitor for new issues as operational data changes."
+              : `Review the highest-priority recommendation: ${priorityAction}`,
           nextMilestone
         ]
       },
