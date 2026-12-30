@@ -31,17 +31,18 @@ function validate(value: unknown): BaselineInput | null {
     || !percent(v.eligibleReviewPercent) || !percent(v.potentialAvoidablePercent)
     || typeof v.currency !== "string" || !/^[A-Z]{3}$/.test(v.currency)
     || typeof v.source !== "string" || v.source.trim().length < 3 || v.source.trim().length > 500
+    || typeof v.periodStart !== "string" || typeof v.periodEnd !== "string"
     || !date(v.periodStart) || !date(v.periodEnd) || v.periodEnd < v.periodStart
     || typeof v.approved !== "boolean") return null;
   return {
-    loadedHourlyRate: v.loadedHourlyRate,
-    averageReviewMinutes: v.averageReviewMinutes,
-    eligibleReviewPercent: v.eligibleReviewPercent,
-    potentialAvoidablePercent: v.potentialAvoidablePercent,
-    currency: v.currency,
-    source: v.source.trim(),
-    periodStart: v.periodStart,
-    periodEnd: v.periodEnd,
+    loadedHourlyRate: v.loadedHourlyRate as number,
+    averageReviewMinutes: v.averageReviewMinutes as number,
+    eligibleReviewPercent: v.eligibleReviewPercent as number,
+    potentialAvoidablePercent: v.potentialAvoidablePercent as number,
+    currency: v.currency as string,
+    source: (v.source as string).trim(),
+    periodStart: v.periodStart as string,
+    periodEnd: v.periodEnd as string,
     approved: v.approved
   };
 }
