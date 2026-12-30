@@ -6,6 +6,7 @@ import { executeCsvAudit } from "../lib/execute-csv-audit.ts";
 type Options = {
   reportInsertError?: Error | null;
   reportUploadError?: Error | null;
+  laborBaseline?: Record<string, unknown> | null;
 };
 
 function fakeAdmin(options: Options = {}) {
@@ -18,9 +19,10 @@ function fakeAdmin(options: Options = {}) {
         select() { return builder; },
         eq() { return builder; },
         neq() { return builder; },
+        in() { return builder; },
         order() { return builder; },
         limit() { return builder; },
-        maybeSingle: async () => ({ data: null, error: null }),
+        maybeSingle: async () => ({ data: table === "customer_labor_baselines" ? options.laborBaseline ?? null : null, error: null }),
         insert(value: unknown) {
           action = "insert";
           payload = value;
@@ -82,7 +84,7 @@ const sampleCsv = [
 
 describe("CSV audit persistence and private PDF delivery pipeline", () => {
   it("persists findings, creates a ready PDF report, and completes the audit run", async () => {
-    const { admin, calls } = fakeAdmin();
+    const { admin, calls } = fakeAdmin({ laborBaseline: { id: "baseline-1", version: 1, loaded_hourly_rate: "45.0000", average_review_minutes: "15.00", eligible_review_percent: "100.00", potential_avoidable_percent: "50.00", currency: "CAD", baseline_source: "Approved time study", measurement_period_start: "2026-01-01", measurement_period_end: "2026-01-31", approval_status: "approved", approved_at: "2026-02-01T00:00:00Z" } });
     const result = await executeCsvAudit({
       admin,
       userId: "tenant-1",
@@ -109,7 +111,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
     assert.match(pdfText, /METRIC EVIDENCE REGISTER/);
     assert.match(pdfText, /Estimated review workload: 0\.50 hours/);
-    assert.match(pdfText, /22.50/);
+    assert.match(pdfText, /22.50/);\n    assert.match(pdfText, /Potential avoidable effort: 0.25 hours/);\n    assert.match(pdfText, /11.25/);\n    assert.match(pdfText, /Baseline version 1 approved/);
     assert.match(pdfText, /POTENTIAL LABOR OPPORTUNITY/);
     assert.match(pdfText, /PRIORITIZE - approval not recorded/);
     assert.match(pdfText, /Open the authenticated customer workspace/);

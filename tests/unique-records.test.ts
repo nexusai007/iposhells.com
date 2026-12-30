@@ -29,7 +29,7 @@ test("unique flagged records are the union of threshold-qualified row signals", 
 });
 
 test("freshness does not inflate unique flagged records when its threshold is not met", () => {
-  const csv = ["id,updated_at", ...Array.from({length: 6}, (_, i) => `${i + 1},2020-01-01`)].join("\\n");
+  const csv = ["id,updated_at", ...Array.from({length: 5}, (_, i) => `${i + 1},2020-01-01`), "6,2026-12-30"].join("\\n");
   const result = analyzeCsv(csv, { ...noLabor, staleRecordPercent: 100, staleDays: 1 });
   assert.equal(result.manualReviewRows, 0);
   assert.deepEqual(result.flaggedSourceRowNumbers, []);
