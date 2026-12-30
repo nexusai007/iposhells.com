@@ -13,7 +13,7 @@ test("reports baseline policy screening outcomes for operational exceptions and 
   ].join("\n");
   const result = analyzeCsv(csv);
   const checks = result.summary.policyChecks as Array<{ policy_id: string; status: string }>;
-  assert.equal(result.summary.policyScreeningType, "baseline_csv_policy_screening");
+  assert.equal(result.summary.policyScreeningType, "customer_configurable_csv_policy_screening");
   assert.equal(checks.find((item) => item.policy_id === "status_exceptions")?.status, "review");
   assert.equal(checks.find((item) => item.policy_id === "record_freshness")?.status, "review");
   assert.equal(checks.find((item) => item.policy_id === "duplicate_records")?.status, "pass");
