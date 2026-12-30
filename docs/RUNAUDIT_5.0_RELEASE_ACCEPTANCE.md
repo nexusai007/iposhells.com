@@ -238,3 +238,14 @@ Latest verified application/CI branch commit: `824b6732ff05bd93dc7108f1dfaadbdab
 - A read-only check confirms an existing email-confirmed account in isolated TEST has an active Enterprise Suite monthly entitlement. The currently signed-in LIVE `runaudit.io` session is a separate canceled Core Ops & Controls subscription. Use the stable 5.0 Preview alias for certification; do not reset the existing password or change LIVE billing to work around the environment difference.
 
 **Release status remains PARTIAL / HOLD.** Automated regression and build gates are now stronger and green. The remaining release blockers are live authenticated customer journey proof, Stripe TEST paid lifecycle/reconciliation and cancellation/renewal/downgrade proof, actual Intuit sandbox OAuth/token exchange/import and signed webhook replay, cross-customer private upload/PDF denial tests, and a full data-level restore rehearsal. The isolated TEST graph and integration tables still have zero provider-backed rows.
+
+
+## 2026-12-29 — Stripe webhook claim-order hardening
+
+A code review of the paid-checkout webhook found an ordering hazard: the handler wrote trusted RunAudit account/package metadata onto the Stripe subscription before atomically claiming the one-time pending checkout reference. If that claim failed, a later subscription lifecycle event could potentially resolve the newly written metadata and activate an entitlement despite the checkout-reference claim having failed.
+
+The handler now atomically claims the exact pending checkout reference first, then writes the verified account/package metadata to the Stripe subscription. A retry of the same signed event can reuse the same Session/Subscription claim idempotently if the metadata update or subsequent entitlement write fails. A regression test asserts that the claim operation remains before the Stripe metadata mutation, and the test is included in the focused 5.0 suite.
+
+Commit: `0916fd1be8f9db4c232f7138c967f9a7355ea949` (handler), followed by regression-test commits. CI has not yet reported a run for the latest branch head at the time of this addendum. This is a code-level hardening change, not proof of a completed hosted TEST checkout or production release.
+
+Release remains **PARTIAL / HOLD** until all mandatory authenticated customer, Stripe TEST, tenant isolation, private-report and provider integration gates are evidenced.
