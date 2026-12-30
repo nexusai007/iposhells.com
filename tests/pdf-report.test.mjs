@@ -82,3 +82,27 @@ test("executive pages fail closed on overflow instead of shrinking fonts or clip
     sections: [{ heading: "Page 1 | Executive Decision Brief", lines }]
   }), /exceeds its single-page executive layout/);
 });
+
+test("oversized appendix table cells paginate without losing content", () => {
+  const longEvidence = Array.from({ length: 700 }, (_, index) =>
+    `EvidenceFragment${index + 1} remains part of the audit record and must be preserved.`
+  ).join(" ");
+  const pdf = generateExecutivePdf({
+    title: "RunAudit 6.0",
+    subtitle: "Long appendix pagination fixture",
+    sections: [
+      { heading: "Page 1 | Executive Decision Brief", lines: ["Executive summary."] },
+      { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: ["Prioritized actions."] },
+      { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: [
+        { columns: ["Ref", "Metric", "Evidence"], columnWidths: [34, 132, 350], kind: "tableHeader" },
+        { columns: ["E-LONG", "Long evidence", longEvidence], columnWidths: [34, 132, 350], kind: "tableRow" }
+      ] }
+    ]
+  });
+  const source = pdf.toString("ascii");
+  const text = extractPdfText(pdf);
+  assert.ok((source.match(/\/Type \/Page\\b/g) || []).length > 3, "long table cell should paginate beyond the three executive pages");
+  assert.match(text, /EvidenceFragment1/);
+  assert.match(text, /EvidenceFragment700/);
+  assert.ok((text.match(/Evidence/g) || []).length > 1, "table header or evidence content must be preserved across continuation pages");
+});
