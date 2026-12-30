@@ -42,9 +42,20 @@ export function generateExecutivePdf(args: {
   ]];
   for (const section of args.sections) {
     if (section.pageBreakBefore && pages[pages.length - 1].length) pages.push([]);
-    const page = pages[pages.length - 1];
+    let page = pages[pages.length - 1];
     page.push({ text: section.heading.toUpperCase(), bold: true, size: 11 });
-    for (const line of section.lines) for (const wrapped of wrap(line)) page.push({ text: wrapped });
+    for (const line of section.lines) {
+      for (const wrapped of wrap(line)) {
+        if (page.length >= 65) {
+          if (section.pageBreakBefore) {
+            throw new Error("Executive report section exceeds its assigned page layout.");
+          }
+          pages.push([{ text: "CONTINUED", bold: true, size: 10 }]);
+          page = pages[pages.length - 1];
+        }
+        page.push({ text: wrapped });
+      }
+    }
     page.push({ text: "" });
   }
   for (const page of pages) {
