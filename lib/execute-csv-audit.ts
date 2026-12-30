@@ -326,7 +326,6 @@ export async function executeCsvAudit(args: {
         "; " + item.sourceCount + " unique immutable source version(s).";
     });
     const verifiedSavingsEstablished = verifiedSavingsByPeriod.some((item) => item.classification === "verified_benefit");
-    const verifiedSavingsEvidenceExists = verifiedSavingsByPeriod.length > 0;
     const completedInterventions = interventions.filter((item) => item.status === "completed" && item.completed_at);
     const highestPriority = topActions[0];
     const priorityAction = highestPriority
