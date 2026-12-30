@@ -18,6 +18,7 @@ export async function executeCsvAudit(args: {
   assetId: string;
   csvText: string;
   policies?: CustomerScreeningPolicies;
+  siteUrl?: string;
 }) {
   const { admin, userId, assetId, csvText } = args;
   const { data: run, error: runError } = await admin.from("audit_runs").insert({
@@ -117,7 +118,7 @@ export async function executeCsvAudit(args: {
     resultsPersisted = true;
 
     const completedAt = new Date().toISOString();
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://runaudit.io").replace(/\/$/, "");
+    const siteUrl = (args.siteUrl || process.env.NEXT_PUBLIC_SITE_URL || "https://runaudit.io").replace(/\/$/, "");
     const workspaceUrl = siteUrl + "/dashboard";
     const policyUrl = siteUrl + "/dashboard/policies";
     const reportUrl = siteUrl + "/api/reports/" + reportId;
@@ -169,8 +170,10 @@ export async function executeCsvAudit(args: {
         heading: "Page 1 | Executive Decision Brief",
         lines: [
           "RUN AUDIT 6.0 | EXECUTIVE DECISION BRIEF",
-          `Unique affected records: ${currentManualReviewRows.toLocaleString()} of ${result.rowCount.toLocaleString()} reviewed (${result.summary.manualReviewPercent}%).`,
-          `Screening findings: ${result.findings.length} | Missing cells: ${result.missingCells} | Exact duplicate rows: ${result.duplicateRows}.`,
+          `Unique affected records: ${currentManualReviewRows.toLocaleString()} of ${result.rowCount.toLocaleString()} reviewed (${result.summary.manualReviewPercent}%). Source=${assetId}; calculation=distinct row indexes triggering at least one rule; period=${periodLabel}; verification=screening-derived; evidence=${run.id}.`,
+          `Screening findings: ${result.findings.length}. Source=screening engine; calculation=generated finding count; period=${periodLabel}; verification=deterministic rule output, not independently confirmed; evidence=${run.id}.`,
+          `Missing cells: ${result.missingCells}. Source=${assetId}; calculation=blank cells across parsed columns; period=${periodLabel}; verification=screening-derived; evidence=${run.id}.`,
+          `Exact duplicate rows: ${result.duplicateRows}. Source=${assetId}; calculation=matching SHA-256 row fingerprints; period=${periodLabel}; verification=exact-match screening; evidence=${run.id}.`,
           `Boardroom Summary: RunAudit screened ${result.rowCount.toLocaleString()} records from the customer-provided file and identified ${currentManualReviewRows.toLocaleString()} unique records requiring review. The findings below are screening signals for management prioritization; they do not establish root cause, completed remediation, or verified financial savings.`,
           "WORK COMPLETED RECEIPT",
           `Actions performed: parsed ${result.rowCount} data rows across ${result.columnCount} columns; screened completeness, exact duplicates, recognized status exceptions and record freshness where evaluable; applied ${policyChecks.length} customer screening rules.`,
