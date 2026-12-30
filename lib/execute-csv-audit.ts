@@ -79,9 +79,9 @@ export async function executeCsvAudit(args: {
     const formatMinor = (minor: bigint | null, currency: string) =>
       minor === null ? "Not established" : formatCurrencyMinorUnits(minor, currency);
     const estimatedReviewHours = reviewHoursHundredths === null ? null : Number(reviewHoursHundredths) / 100;
-    const estimatedLaborExposure = reviewCostMinorUnits === null ? null : formatMinor(reviewCostMinorUnits, laborBaseline.currency);
+    const estimatedLaborExposure = reviewCostMinorUnits === null || !laborBaseline ? null : formatMinor(reviewCostMinorUnits, laborBaseline.currency);
     const potentialAvoidableHours = avoidableHoursHundredths === null ? null : Number(avoidableHoursHundredths) / 100;
-    const potentialAvoidableValue = potentialAvoidableValueMinorUnits === null ? null : formatMinor(potentialAvoidableValueMinorUnits, laborBaseline.currency);
+    const potentialAvoidableValue = potentialAvoidableValueMinorUnits === null || !laborBaseline ? null : formatMinor(potentialAvoidableValueMinorUnits, laborBaseline.currency);
 
     const findingRows = result.findings.map((finding) => ({
       audit_run_id: run.id,
@@ -289,13 +289,13 @@ export async function executeCsvAudit(args: {
           hours: formatHundredths(item.hoursHundredths),
           interventionCount: item.interventionCount,
           valueMinorUnits,
-          valueDisplay: valueMinorUnits === null ? "Not established" : formatCurrencyMinorUnits(valueMinorUnits, laborBaseline.currency)
+          valueDisplay: valueMinorUnits === null || !laborBaseline ? "Not established" : formatCurrencyMinorUnits(valueMinorUnits, laborBaseline.currency)
         };
       });
     const valueOfMeasuredTimeReleasedMinorUnits = hasMeasuredLaborImpact && laborBaseline
       ? calculateValueOfMeasuredTimeReleased(measuredHoursReleasedHundredths, laborBaseline.loaded_hourly_rate, laborBaseline.currency)
       : null;
-    const valueOfMeasuredTimeReleasedDisplay = valueOfMeasuredTimeReleasedMinorUnits === null
+    const valueOfMeasuredTimeReleasedDisplay = valueOfMeasuredTimeReleasedMinorUnits === null || !laborBaseline
       ? null
       : formatCurrencyMinorUnits(valueOfMeasuredTimeReleasedMinorUnits, laborBaseline.currency);
 
