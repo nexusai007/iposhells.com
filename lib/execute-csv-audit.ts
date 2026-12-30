@@ -416,7 +416,7 @@ export async function executeCsvAudit(args: {
           { columns: ["Category", "Records", "Severity", "Finding"], columnWidths: [118, 58, 62, 278], kind: "tableHeader" },
           ...(categoryLines.length ? categoryLines : [{ columns: ["No exceptions detected", "0", "INFO", "No screening findings"], columnWidths: [118, 58, 62, 278], kind: "tableRow" as const }]),
           { text: "Open the authenticated customer workspace to review record-level evidence", url: workspaceUrl },
-          "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
+          "EXECUTIVE ACTION PLAN | PRIORITY RECOMMENDATIONS",
           "Priority indicates suggested sequencing. PRIORITIZE is not approval. Owners remain customer-designated; no action is represented as approved or completed without an authorized disposition.",
           ...actionLines,
           "Ticket links are displayed only when a ticket is linked to this exact finding and audit run for this tenant. The destination requires authentication and tenant authorization. If a ticket is unavailable, no action link is shown.",
