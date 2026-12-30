@@ -214,7 +214,7 @@ export function generateExecutivePdf(args: {
       "ET"
     ];
     for (const line of pageLines) {
-      if (!line.drawRowBackground) continue;
+      if (!line.drawRowBackground || line.rowX === undefined || line.rowY === undefined || line.rowWidth === undefined || line.rowHeight === undefined) continue;
       commands.push("q");
       if (line.rowBackground === "navy") commands.push("0.10 0.16 0.22 rg");
       else commands.push("0.97 0.98 0.99 rg");
