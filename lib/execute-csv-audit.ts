@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
+import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
 function safeJson(value: unknown): string {
   try {
@@ -16,6 +17,7 @@ export async function executeCsvAudit(args: {
   userId: string;
   assetId: string;
   csvText: string;
+  policies?: CustomerScreeningPolicies;
 }) {
   const { admin, userId, assetId, csvText } = args;
   const { data: run, error: runError } = await admin.from("audit_runs").insert({
@@ -53,7 +55,7 @@ export async function executeCsvAudit(args: {
   };
 
   try {
-    const result = analyzeCsv(csvText);
+    const result = analyzeCsv(csvText, args.policies || DEFAULT_CUSTOMER_SCREENING_POLICIES);
     const findingRows = result.findings.map((finding) => ({
       audit_run_id: run.id,
       user_id: userId,
