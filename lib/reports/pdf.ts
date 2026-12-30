@@ -8,7 +8,7 @@ function ascii(value: unknown): string {
     "…": "...", "·": " | ", "✓": "PASS", "✗": "REVIEW",
     "≥": ">=", "≤": "<=", "≠": "!=", "≈": "about ",
   };
-  return String(value ?? "").replace(/[\\r\\n\\t]+/g, " ").replace(/[—–‑−•→←↑↓“”‘’…·✓✗≥≤≠≈]/g, (character) => replacements[character] || "")
+  return String(value ?? "").replace(/[\r\n\t]+/g, " ").replace(/[—–‑−•→←↑↓“”‘’…·✓✗≥≤≠≈]/g, (character) => replacements[character] || "")
     .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
 }
 function escapePdf(value: string): string {
