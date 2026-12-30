@@ -298,11 +298,7 @@ export async function executeCsvAudit(args: {
           `Automated screening completed: ${policyChecks.filter((item) => item.status !== "not_evaluated").length} checks evaluated; ${policyChecks.filter((item) => item.status === "not_evaluated").length} not evaluated due to missing or insufficient source fields.`,
           `Screening findings identified: ${signalFindings.length}; recommendations prepared: ${topActions.length}. Findings are screening signals, not confirmed issues.`,
           "CUSTOMER VALUE STATUS",
-          { columns: ["Milestone", "Backend-recorded status"], columnWidths: [170, 346], kind: "tableHeader" },
-          ...statusRows.map((row) => {
-            const separator = row.indexOf(": ");
-            return { columns: [row.slice(0, separator), row.slice(separator + 2)], columnWidths: [170, 346], kind: "tableRow" as const };
-          }),
+          ...statusRows,
           "POTENTIAL LABOR OPPORTUNITY",
           ...laborLines,
           "NEXT CUSTOMER ACTION",
