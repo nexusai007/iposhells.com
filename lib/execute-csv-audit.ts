@@ -337,7 +337,9 @@ export async function executeCsvAudit(args: {
     const completedAt = new Date().toISOString();
     const periodLabel = new Date(completedAt).toISOString();
     const customerOrganization = (args.customerOrganization || "Customer organization").slice(0, 120);
-    const assessmentPeriod = new Date(completedAt).toLocaleDateString("en-CA");
+    const assessmentDate = new Date(completedAt).toLocaleDateString("en-CA");
+    const reportingPeriod = "Not established from the uploaded source data";
+    const screeningChecksCompleted = policyChecks.filter((item) => item.status !== "not_evaluated").length;
     const laborLines = [
       ...(laborBaseline && estimatedReviewHours !== null
         ? [
@@ -382,7 +384,7 @@ export async function executeCsvAudit(args: {
         heading: "Page 1 | Executive Decision Brief",
         lines: [
           `Customer organization: ${customerOrganization}`,
-          `Reporting period: ${assessmentPeriod} | Assessment type: initial CSV upload`,
+          `Reporting period: ${reportingPeriod} | Assessment date: ${assessmentDate} | Assessment type: initial CSV upload`,
           "CUSTOMER VALUE SCOREBOARD",
           { columns: ["Measure", "Current assessment"], columnWidths: [170, 346], kind: "tableHeader" },
           { columns: ["Records analyzed", result.rowCount.toLocaleString()], columnWidths: [170, 346], kind: "tableRow" },
@@ -514,9 +516,11 @@ export async function executeCsvAudit(args: {
         source_columns_reviewed: result.columnCount,
         report_payload: {
           customerOrganization,
-          reportingPeriod: assessmentPeriod,
+          reportingPeriod,
+          assessmentDate,
           recordsAnalyzed: result.rowCount,
-          screeningChecksCompleted: policyChecks.length,
+          screeningChecksCompleted,
+          screeningChecksNotEvaluated: policyChecks.length - screeningChecksCompleted,
           uniqueRecordsFlaggedForReview: currentManualReviewRows,
           improvementOpportunitiesIdentified: signalFindings.length,
           estimatedReviewHours,
@@ -559,9 +563,11 @@ export async function executeCsvAudit(args: {
         customerValueStatus: statusRows,
         reportPayload: {
           customerOrganization,
-          reportingPeriod: assessmentPeriod,
+          reportingPeriod,
+          assessmentDate,
           recordsAnalyzed: result.rowCount,
-          screeningChecksCompleted: policyChecks.length,
+          screeningChecksCompleted,
+          screeningChecksNotEvaluated: policyChecks.length - screeningChecksCompleted,
           uniqueRecordsFlaggedForReview: currentManualReviewRows,
           improvementOpportunitiesIdentified: signalFindings.length,
           estimatedReviewHours,
