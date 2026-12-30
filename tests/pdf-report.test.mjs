@@ -71,7 +71,7 @@ test("measured-width tables wrap long cells and repeat appendix headers after pa
   assert.match(text, /detailed exception description/);
   assert.match(text, /Source evidence item 90/);
   assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
-  assert.doesNotMatch(text, /[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/);
+  assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
 });
 
 test("executive pages fail closed on overflow instead of shrinking fonts or clipping content", () => {
