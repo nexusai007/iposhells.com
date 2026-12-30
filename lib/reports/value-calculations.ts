@@ -31,7 +31,7 @@ export function formatHundredths(value: bigint): string {
 export function currencyMinorUnitScale(currency: string): bigint {
   try {
     const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
-    return 10n ** BigInt(digits);
+    return 10n ** BigInt(digits ?? 2);
   } catch {
     throw new Error("Unsupported ISO currency in labor baseline.");
   }
