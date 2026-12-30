@@ -118,7 +118,7 @@ test("executive brief heading is visually separated from the confidentiality mas
     const labelIndex = source.indexOf(`(${label}) Tj`);
     if (labelIndex < 0) return Number.NaN;
     const priorCommands = source.slice(0, labelIndex);
-    const baselines = [...priorCommands.matchAll(/1 0 0 1 48 ([\\d.]+) Tm/g)];
+    const baselines = [...priorCommands.matchAll(/1 0 0 1 48 ([\d.]+) Tm/g)];
     return Number(baselines.at(-1)?.[1]);
   };
   const confidentialY = baselineFor("CONFIDENTIAL - CUSTOMER WORKSPACE");
