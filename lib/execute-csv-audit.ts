@@ -119,12 +119,12 @@ export async function executeCsvAudit(args: {
         lines: [
           `Records reviewed this period: ${result.rowCount.toLocaleString()}`,
           `Records requiring manual review: ${currentManualReviewRows.toLocaleString()} (${result.summary.manualReviewPercent}%)`,
-          ...(estimatedReviewHours !== null ? [`Estimated review effort at your configured assumptions: ${estimatedReviewHours.toFixed(1)} hours`, `Estimated labor exposure at your configured rate: ${formatLabor(estimatedLaborExposure!, policies.laborCostCurrency!)}`] : ["Labor effort and cost estimates are not configured. Add your organization's review minutes, hourly labor cost and currency in Screening Policies to enable this estimate."]),
+          ...(estimatedReviewHours !== null ? [`Estimated review effort at your configured assumptions: ${estimatedReviewHours.toFixed(1)} hours`, `Estimated active labor exposure remaining at your configured rate: ${formatLabor(estimatedLaborExposure!, policies.laborCostCurrency!)}`] : ["Labor effort and cost estimates are not configured. Add your organization's review minutes, hourly labor cost and currency in Screening Policies to enable this estimate."]),
           ...(previousManualReviewRows !== null && previousRowCount ? [
             `Previous completed review: ${previousManualReviewRows.toLocaleString()} of ${previousRowCount.toLocaleString()} records required review (${(previousManualReviewRows / previousRowCount * 100).toFixed(1)}%).`,
             `Current versus previous review workload: ${currentManualReviewRows - previousManualReviewRows > 0 ? "+" : ""}${(currentManualReviewRows - previousManualReviewRows).toLocaleString()} records requiring review. This is a workload comparison, not a verified count of actions resolved.`,
           ] : ["This report establishes the first comparable manual-review workload baseline for this account."]),
-          "Labor figures are planning estimates based on customer-supplied assumptions. They are not verified savings, accounting losses, or guaranteed cost reductions.",
+          "Exceptions confirmed resolved since the previous run: Not measurable from a CSV snapshot alone; confirmed closure requires tracked action dispositions.",\n          "Labor figures are planning estimates based on customer-supplied assumptions. They are not verified savings, accounting losses, or guaranteed cost reductions.",
         ]
       },
       {
