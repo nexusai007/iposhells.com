@@ -21,7 +21,7 @@ async function authorizedUser() {
 
 export async function GET() {
   const auth = await authorizedUser();
-  if (!auth.user) return auth.response;
+  if (!auth.user) return auth.response || NextResponse.json({ error: "Sign in to manage screening policies." }, { status: 401 });
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.from("customer_screening_policies")
     .select("policy_values,updated_at").eq("user_id", auth.user.id).maybeSingle();
