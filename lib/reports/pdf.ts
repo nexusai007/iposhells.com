@@ -122,34 +122,50 @@ export function generateExecutivePdf(args: {
       const cellLines = line.columns.map((value, index) => wrapMeasured(value, columnWidths[index] - 10, style.size, style.bold));
       const lineCount = Math.max(...cellLines.map((items) => items.length));
       const rowHeight = lineCount * style.leading + 8;
-      if (y - rowHeight < pageBottom) {
-        newPage();
-        if (repeatHeader && line.kind === "tableRow" && lastTableHeader) place(lastTableHeader, 0, false);
+      if (line.kind === "tableHeader" && rowHeight > PAGE.height - PAGE.top - pageBottom) {
+        throw new Error("Executive report table header exceeds the printable page height.");
       }
-      const rowTop = y;
-      const rowBottom = y - rowHeight;
-      let x = PAGE.left;
-      for (let column = 0; column < cellLines.length; column += 1) {
-        for (let index = 0; index < cellLines[column].length; index += 1) {
-          pages[page].push({
-            ...line,
-            text: cellLines[column][index],
-            x: x + 5,
-            y: rowTop - 6 - index * style.leading,
-            width: columnWidths[column] - 10,
-            page,
-            rowBackground: line.kind === "tableHeader" ? "navy" : "white",
-            rowX: PAGE.left,
-            rowY: rowBottom,
-            rowWidth: width,
-            rowHeight,
-            drawRowBackground: column === 0 && index === 0
-          });
-        }
-        x += columnWidths[column];
-      }
-      y = rowBottom - 2;
       if (line.kind === "tableHeader") lastTableHeader = line;
+      let offset = 0;
+      while (offset < lineCount) {
+        let availableLines = Math.floor((y - pageBottom - 8) / style.leading);
+        if (availableLines < 1) {
+          newPage();
+          if (repeatHeader && line.kind === "tableRow" && lastTableHeader) place(lastTableHeader, 0, false);
+          availableLines = Math.floor((y - pageBottom - 8) / style.leading);
+        }
+        const chunkLines = Math.min(lineCount - offset, availableLines);
+        if (chunkLines < 1) throw new Error("Executive report table row cannot fit within the printable page area.");
+        const chunkHeight = chunkLines * style.leading + 8;
+        const rowTop = y;
+        const rowBottom = y - chunkHeight;
+        let x = PAGE.left;
+        for (let column = 0; column < cellLines.length; column += 1) {
+          for (let index = offset; index < Math.min(offset + chunkLines, cellLines[column].length); index += 1) {
+            pages[page].push({
+              ...line,
+              text: cellLines[column][index],
+              x: x + 5,
+              y: rowTop - 6 - (index - offset) * style.leading,
+              width: columnWidths[column] - 10,
+              page,
+              rowBackground: line.kind === "tableHeader" ? "navy" : "white",
+              rowX: PAGE.left,
+              rowY: rowBottom,
+              rowWidth: width,
+              rowHeight: chunkHeight,
+              drawRowBackground: column === 0 && index === offset
+            });
+          }
+          x += columnWidths[column];
+        }
+        y = rowBottom - 2;
+        offset += chunkLines;
+        if (offset < lineCount) {
+          newPage();
+          if (repeatHeader && line.kind === "tableRow" && lastTableHeader) place(lastTableHeader, 0, false);
+        }
+      }
       return;
     }
     const wrapped = wrapMeasured(line.text, width, style.size, style.bold);
@@ -172,8 +188,12 @@ export function generateExecutivePdf(args: {
     if (y - LEADING.label - LEADING.body < pageBottom) newPage();
     place({ text: ascii(section.heading), kind: "label" }, LEADING.body);
     for (const line of section.lines) {
-      if (typeof line === "string") place({ text: line, kind: "body" });
-      else place({ ...line, ...(line.columns ? {} : { text: line.text || "" }), kind: line.kind || "body" });
+      if (typeof line === "string") {
+        const isSubheading = line.length < 90 && line === line.toUpperCase() && /[A-Z]/.test(line);
+        place({ text: line, kind: isSubheading ? "label" : "body" }, isSubheading ? LEADING.body + 8 : 0);
+      } else {
+        place({ ...line, ...(line.columns ? {} : { text: line.text || "" }), kind: line.kind || "body" }, line.kind === "label" ? LEADING.body + 8 : 0);
+      }
     }
     if ((section.heading.startsWith("Page 1") || section.heading.startsWith("Page 2")) && page !== sectionStartPage) {
       throw new Error(`${section.heading} exceeds its single-page executive layout. Reflow the content; do not shrink the report font.`);
