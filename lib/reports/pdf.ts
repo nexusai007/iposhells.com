@@ -32,7 +32,7 @@ function wrap(value: unknown, width = 88): string[] {
 export function generateExecutivePdf(args: {
   title: string;
   subtitle: string;
-  sections: Array<{ heading: string; lines: string[] }>;
+  sections: Array<{ heading: string; lines: string[]; pageBreakBefore?: boolean }>;
 }): Buffer {
   const reportLines: ReportLine[] = [
     { text: args.title, bold: true, size: 18 },
@@ -45,8 +45,17 @@ export function generateExecutivePdf(args: {
     for (const line of section.lines) for (const wrapped of wrap(line)) reportLines.push({ text: wrapped });
     reportLines.push({ text: "" });
   }
-  const pages: ReportLine[][] = [];
-  for (let i = 0; i < reportLines.length; i += 48) pages.push(reportLines.slice(i, i + 48));
+  const pages: ReportLine[][] = [[]];
+  for (const section of args.sections) {
+    if (section.pageBreakBefore && pages[pages.length - 1].length) pages.push([]);
+    const page = pages[pages.length - 1];
+    page.push({ text: section.heading.toUpperCase(), bold: true, size: 12 });
+    for (const line of section.lines) for (const wrapped of wrap(line)) page.push({ text: wrapped });
+    page.push({ text: "" });
+  }
+  for (const page of pages) {
+    if (page.length > 48) throw new Error("Executive report page content exceeds the controlled layout limit.");
+  }
   if (!pages.length) pages.push([{ text: "RunAudit Executive Report", bold: true }]);
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
