@@ -180,6 +180,8 @@ export function generateExecutivePdf(args: {
   place({ text: ascii(args.title), kind: "title" }, 4);
   place({ text: ascii(args.subtitle), kind: "subtitle" }, 4);
   place({ text: "CONFIDENTIAL - CUSTOMER WORKSPACE", kind: "muted" }, 14);
+  // Keep the first section heading visually distinct from the confidentiality line.
+  y -= 8;
 
   for (const section of args.sections) {
     if (section.pageBreakBefore && pages[page].length) newPage();
