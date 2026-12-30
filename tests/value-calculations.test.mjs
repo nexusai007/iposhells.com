@@ -67,7 +67,7 @@ test("invalid baseline values and unsupported currencies are rejected", () => {
     average_review_minutes: "10",
     eligible_review_percent: "100",
     potential_avoidable_percent: "100",
-    currency: "BAD"
+    currency: "ZZZZ"
   }));
 });
 
