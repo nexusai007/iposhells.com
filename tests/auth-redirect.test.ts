@@ -14,3 +14,13 @@ test("safeNext rejects external, protocol-relative and backslash redirects", () 
   assert.equal(safeNext("/\\evil.example/path"), "/dashboard/command-center");
   assert.equal(safeNext(null), "/dashboard/command-center");
 });
+
+import { passwordRecoveryRedirectUrl } from "../lib/auth/password-recovery.ts";
+
+test("password recovery always returns to the canonical reset screen, not the homepage or preview", () => {
+  const redirect = new URL(passwordRecoveryRedirectUrl());
+  assert.equal(redirect.origin, "https://runaudit.io");
+  assert.equal(redirect.pathname, "/auth/callback");
+  assert.equal(redirect.searchParams.get("next"), "/auth/reset-password");
+  assert.notEqual(redirect.pathname, "/");
+});
