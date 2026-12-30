@@ -1,0 +1,52 @@
+# RunAudit 5.0 release gate closure
+
+Updated: 2026-12-30
+Release decision: HOLD — do not merge or promote until every mandatory gate has evidence.
+
+## Gate 1 — Guest checkout and post-payment account claim
+Status: NOT IMPLEMENTED / NOT CERTIFIED.
+Required customer journey: visitor selects a package, pays in Stripe Checkout, then creates/verifies an account and securely claims exactly the paid subscription. The current checkout route requires a signed-in Supabase user and writes a user-bound pending checkout before Stripe. Do not describe this as the agreed guest-first journey.
+Closure requirements:
+- Add a durable, high-entropy, single-use checkout intent that is not bound to a pre-existing user.
+- Store only a hash of the claim secret; enforce expiry, one-time use, package/price/session/account binding, and replay protection.
+- On verified payment, require email ownership verification before attaching entitlement to the new/existing account.
+- Prevent account enumeration, duplicate subscriptions, cross-tenant claims, and claim of a session with mismatched price, currency, amount, interval, customer email, or metadata.
+- Test completed, abandoned, expired, duplicate, concurrent, mismatched and refunded sessions.
+No LIVE charge or production data mutation is permitted during implementation.
+
+## Gate 2 — Six hosted Stripe TEST payment journeys
+Status: WEBHOOK LIFECYCLE PROBES PASS; HOSTED CHECKOUT COMPLETIONS NOT DONE.
+The six approved TEST sessions were created but left unpaid. Run one actual TEST card completion for each package/interval only after the account-claim flow is ready. Verify webhook delivery, idempotent entitlement creation, account binding, invoice, cancellation and renewal/failure handling. Preserve the six existing LIVE payment links, prices, taxes and terms.
+
+## Gate 3 — QuickBooks Sandbox provider-backed OAuth and sync
+Status: ADAPTER/SYNTHETIC TESTS PASS; REAL PROVIDER AUTH NOT DONE.
+Preview branch lacks a usable Intuit Sandbox Client ID and Client Secret. Set them securely in Vercel Preview environment settings for this feature branch; do not paste credentials into chat or source control. Then test real OAuth consent, token exchange and Vault storage, initial sync, pagination, refresh, signed webhook verification, replay handling and disconnect. No paid QuickBooks plan or card is needed. Production Intuit credentials remain a separate go-live configuration gate.
+
+## Gate 4 — Authenticated two-customer data isolation and private report delivery
+Status: AUTOMATED TENANT PROBES PASS; DEPLOYED CUSTOMER JOURNEY NOT PROVEN.
+Use two separately authenticated TEST accounts. Upload distinct customer data to each, generate reports, retrieve each private PDF using its authenticated account, and attempt cross-tenant asset/report IDs. Verify denial without leaking filenames, metadata, object keys or report content. Include expired sessions and signed URL expiry. Do not use real customer data.
+
+## Gate 5 — Backup and restore scope
+Status: PUBLIC DATABASE RESTORE REHEARSAL PASS; FULL PROJECT RECOVERY NOT CERTIFIED.
+The rehearsal restored 23 public tables and 90 rows. It does not prove recovery of Supabase Auth identities, Storage objects, Vault secrets or provider-managed configuration. Document recoverable vs non-recoverable items, retention, key custody and restore order; perform a disposable full-scope rehearsal where platform capabilities permit. Never claim full-project recovery from the public-schema rehearsal alone.
+
+## Gate 6 — Password security and email/authentication
+Status: PASSWORD RECOVERY ROUTING TESTS PASS; REAL DELIVERY/CLICK NOT PROVEN.
+Password recovery must always land on the dedicated reset form on the canonical RunAudit domain; invalid/expired links return to recovery retry, never the marketing homepage. Verify real email delivery and click-through using an authorized TEST mailbox. Supabase leaked-password protection is unavailable on the current Free plan; record this as an explicit accepted limitation or obtain separate authorization for a paid-plan change. Do not silently upgrade.
+
+## Gate 7 — Merge, exact-head CI, migration and production release
+Status: BLOCKED.
+The feature branch is 298 commits ahead and 2 commits behind main and has diverged from the merge base. GitHub currently reports the PR as not mergeable. Reconcile main without force-pushing over work, review conflicts, then require passing Actions on the exact final head (full tests, focused 5.0 suite, production build/type checks, dependency audit and security probes). Recheck production migration preflight, backup and rollback plan. Only then consider production migrations and deployment with explicit release approval.
+
+## External prerequisites — no secret values in chat
+- Intuit Sandbox Client ID and Client Secret configured in the correct Vercel Preview branch environment.
+- Authorized TEST mailbox for email delivery/click verification.
+- Two disposable authenticated TEST accounts.
+- A human-controlled Stripe TEST card completion step, if no supported automation is available.
+- Explicit decision on the Free-plan leaked-password-protection limitation.
+
+## Non-negotiable safety boundaries
+- Do not modify LIVE Stripe links, prices, tax configuration, subscriptions or charge a real card.
+- Do not apply 5.0 migrations to Production before certification and explicit release approval.
+- Do not modify the legacy Supabase test project.
+- Do not claim a test passed unless the exact deployed build, test account, event/session IDs and results are recorded.
