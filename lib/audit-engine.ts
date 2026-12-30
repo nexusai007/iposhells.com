@@ -22,6 +22,7 @@ export type CsvAuditResult = {
   columns: string[];
   missingCells: number;
   duplicateRows: number;
+  manualReviewRows: number;
   findings: AuditFinding[];
   summary: Record<string, unknown>;
 };
@@ -47,9 +48,10 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
   if (columns.length > 250) throw new Error("This CSV exceeds the 250-column analysis limit. Split it into smaller files.");
 
   const findings: AuditFinding[] = [];
+  const manualReviewRowIndexes = new Set<number>();
   let missingCells = 0;
   const columnStats = columns.map((column) => {
-    const missing = records.reduce((count, row) => count + (blank(row[column]) ? 1 : 0), 0);
+    const missing = records.reduce((count, row, index) => { if (blank(row[column])) { manualReviewRowIndexes.add(index); return count + 1; } return count; }, 0);
     missingCells += missing;
     const rate = pct(missing, records.length);
     if (missing > 0 && rate >= policies.missingValuePercent) {
@@ -73,10 +75,10 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
 
   const seen = new Set<string>();
   let duplicateRows = 0;
-  for (const row of records) {
+  for (const [rowIndex, row] of records.entries()) {
     const canonical = columns.map((column) => String(row[column] ?? "").trim()).join(String.fromCharCode(31));
     const key = createHash("sha256").update(canonical).digest("hex");
-    if (seen.has(key)) duplicateRows += 1;
+    if (seen.has(key)) { duplicateRows += 1; manualReviewRowIndexes.add(rowIndex); }
     else seen.add(key);
   }
 
@@ -102,7 +104,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     /(^|_)(status|outcome|result)$/i.test(column)
   );
   if (statusColumn) {
-    const failed = records.filter((row) => /fail|error|reject|overdue|blocked|exception/i.test(String(row[statusColumn] || ""))).length;
+    const failed = records.reduce((count, row, index) => { if (/fail|error|reject|overdue|blocked|exception/i.test(String(row[statusColumn] || ""))) { manualReviewRowIndexes.add(index); return count + 1; } return count; }, 0);
     const failureRate = pct(failed, records.length);
     if (failed && failureRate >= policies.statusExceptionPercent) {
       findings.push({
@@ -126,7 +128,9 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
   if (dateColumn) {
     const now = Date.now();
     const valid = records.map((row) => Date.parse(String(row[dateColumn] || ""))).filter(Number.isFinite);
-    const stale = valid.filter((date) => date < now - policies.staleDays * 86400000).length;
+    const staleIndexes = records.map((row, index) => ({ index, date: Date.parse(String(row[dateColumn] || "")) })).filter((entry) => Number.isFinite(entry.date) && entry.date < now - policies.staleDays * 86400000);
+    const stale = staleIndexes.length;
+    for (const entry of staleIndexes) manualReviewRowIndexes.add(entry.index);
     const staleRate = pct(stale, valid.length);
     freshnessEvaluated = valid.length >= Math.max(5, Math.floor(records.length * 0.25));
     if (freshnessEvaluated && stale > 0 && staleRate >= policies.staleRecordPercent) {
@@ -134,7 +138,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
         title: "Older records may need review",
-        description: `${stale} of ${valid.length} parseable dates in ${dateColumn} (${staleRate}%) are more than 90 days old. Whether this is an issue depends on the dataset's intended retention and refresh cycle.`,
+        description: `${stale} of ${valid.length} parseable dates in ${dateColumn} (${staleRate}%) are more than ${policies.staleDays} days old. Whether this is an issue depends on the dataset's intended retention and refresh cycle.`,
         evidence: { dateColumn, olderThan90Days: stale, parseableDates: valid.length, olderPercent: staleRate },
         recommendation: {
           priority: staleRate >= 60 ? "high" : "medium",
@@ -152,7 +156,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       name: "Data completeness",
       status: findings.some((finding) => finding.title.startsWith("Missing values in ")) ? "review" : "pass",
       rule: `Review any column with at least ${policies.missingValuePercent}% missing values.`,
-      evidence: { columns_reviewed: columnStats.length, columns_flagged: columnStats.filter((column) => column.missingPercent >= 5).length }
+      evidence: { columns_reviewed: columnStats.length, columns_flagged: columnStats.filter((column) => column.missing > 0 && column.missingPercent >= policies.missingValuePercent).length }
     },
     {
       policy_id: "duplicate_records",
@@ -199,6 +203,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     columns,
     missingCells,
     duplicateRows,
+    manualReviewRows: manualReviewRowIndexes.size,
     findings,
     summary: {
       rows: records.length,
@@ -206,6 +211,8 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
       missingCells,
       missingPercent: pct(missingCells, records.length * columns.length),
       duplicateRows,
+      manualReviewRows: manualReviewRowIndexes.size,
+      manualReviewPercent: pct(manualReviewRowIndexes.size, records.length),
       duplicatePercent: duplicateRate,
       checksRun: 4,
       analysisType: "deterministic_csv_profile",
