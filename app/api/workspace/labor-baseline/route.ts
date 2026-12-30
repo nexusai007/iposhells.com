@@ -22,7 +22,11 @@ function validate(value: unknown): BaselineInput | null {
   const v = value as Record<string, unknown>;
   const positive = (n: unknown, max: number) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= max;
   const percent = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
-  const date = (n: unknown) => typeof n === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(n) && !Number.isNaN(Date.parse(n));
+  const date = (n: unknown) => {
+    if (typeof n !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(n)) return false;
+    const parsed = new Date(\`\${n}T00:00:00.000Z\`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === n;
+  };
   if (!positive(v.loadedHourlyRate, 1000000) || !positive(v.averageReviewMinutes, 100000)
     || !percent(v.eligibleReviewPercent) || !percent(v.potentialAvoidablePercent)
     || typeof v.currency !== "string" || !/^[A-Z]{3}$/.test(v.currency)
