@@ -11,6 +11,7 @@ export async function executeCsvAudit(args: {
   csvText: string;
   policies?: CustomerScreeningPolicies;
   siteUrl?: string;
+  customerOrganization?: string;
 }) {
   const { admin, userId, assetId, csvText } = args;
   const { data: run, error: runError } = await admin.from("audit_runs").insert({
@@ -51,13 +52,41 @@ export async function executeCsvAudit(args: {
     const result = analyzeCsv(csvText, args.policies || DEFAULT_CUSTOMER_SCREENING_POLICIES);
     const policies = args.policies || DEFAULT_CUSTOMER_SCREENING_POLICIES;
     const currentManualReviewRows = result.manualReviewRows;
-    const laborInputsComplete = typeof policies.laborCostPerHour === "number"
-      && typeof policies.minutesPerException === "number"
-      && typeof policies.laborCostCurrency === "string";
-    const estimatedReviewHours = laborInputsComplete
-      ? currentManualReviewRows * policies.minutesPerException! / 60 : null;
-    const estimatedLaborExposure = estimatedReviewHours !== null
-      ? estimatedReviewHours * policies.laborCostPerHour! : null;
+    const signalFindings = result.findings.filter((finding) => finding.severity !== "info");
+    const baselineResult = await admin.from("customer_labor_baselines")
+      .select("id,version,loaded_hourly_rate,average_review_minutes,eligible_review_percent,potential_avoidable_percent,currency,baseline_source,measurement_period_start,measurement_period_end,approval_status,approved_at")
+      .eq("user_id", userId).eq("approval_status", "approved")
+      .order("version", { ascending: false }).limit(1).maybeSingle();
+    // Missing baseline schema in an older preview is fail-closed: no estimate is shown.
+    const laborBaseline = baselineResult.error ? null : baselineResult.data;
+    const eligibleReviewCount = laborBaseline
+      ? Math.round(currentManualReviewRows * Number(laborBaseline.eligible_review_percent) / 100) : null;
+    const roundDiv = (numerator: bigint, denominator: bigint) =>
+      (numerator + denominator / 2n) / denominator;
+    const rateTenThousand = laborBaseline
+      ? BigInt(Math.round(Number(laborBaseline.loaded_hourly_rate) * 10000)) : null;
+    const minutesHundredths = laborBaseline
+      ? BigInt(Math.round(Number(laborBaseline.average_review_minutes) * 100)) : null;
+    const reviewHoursHundredths = laborBaseline && eligibleReviewCount !== null && minutesHundredths !== null
+      ? roundDiv(BigInt(eligibleReviewCount) * minutesHundredths, 60n) : null;
+    const avoidableHoursHundredths = reviewHoursHundredths !== null && laborBaseline
+      ? roundDiv(reviewHoursHundredths * BigInt(Math.round(Number(laborBaseline.potential_avoidable_percent) * 100)), 10000n) : null;
+    const reviewCostMinorUnits = reviewHoursHundredths !== null && rateTenThousand !== null
+      ? roundDiv(reviewHoursHundredths * rateTenThousand, 10000n) : null;
+    const potentialAvoidableValueMinorUnits = avoidableHoursHundredths !== null && rateTenThousand !== null
+      ? roundDiv(avoidableHoursHundredths * rateTenThousand, 10000n) : null;
+    const hoursText = (hundredths: bigint | null) => hundredths === null
+      ? "Not established" : `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, "0")}`;
+    const formatMinor = (minor: bigint | null, currency: string) => {
+      if (minor === null) return "Not established";
+      const major = Number(minor) / 100;
+      try { return new Intl.NumberFormat("en", { style: "currency", currency }).format(major); }
+      catch { return `${major.toFixed(2)} ${currency}`; }
+    };
+    const estimatedReviewHours = reviewHoursHundredths === null ? null : Number(reviewHoursHundredths) / 100;
+    const estimatedLaborExposure = reviewCostMinorUnits === null ? null : Number(reviewCostMinorUnits) / 100;
+    const potentialAvoidableHours = avoidableHoursHundredths === null ? null : Number(avoidableHoursHundredths) / 100;
+    const potentialAvoidableValue = potentialAvoidableValueMinorUnits === null ? null : Number(potentialAvoidableValueMinorUnits) / 100;
     const formatLabor = (amount: number, currency: string) => {
       try { return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount); }
       catch { return amount.toFixed(2) + " " + currency; }
@@ -104,9 +133,11 @@ export async function executeCsvAudit(args: {
         }
       }
     }
+    let persistedRecommendations: Array<{ id: string }> = [];
     if (recommendationRows.length) {
-      const { error } = await admin.from("audit_recommendations").insert(recommendationRows);
+      const { data, error } = await admin.from("audit_recommendations").insert(recommendationRows).select("id");
       if (error) throw new Error("Unable to save audit recommendations.");
+      persistedRecommendations = (data || []) as Array<{ id: string }>;
     }
     resultsPersisted = true;
 
@@ -127,16 +158,12 @@ export async function executeCsvAudit(args: {
         const evidence = finding.evidence as Record<string, unknown>;
         return `Status exception signal | ${String(evidence.exceptionRecords ?? "n/a")} records | ${String(evidence.exceptionPercent ?? "n/a")}% | ${finding.title}`;
       });
-    const statusBreakdown = (Array.isArray(result.summary.statusExceptionBreakdown) ? result.summary.statusExceptionBreakdown : []) as Array<{ category: string; count: number }>;
-    const categoryLines = [
-      ...statusBreakdown.map((item) => `${item.category} | ${item.count} | Status-value signal | Source column: ${String(result.summary.statusColumn || "status field")}`),
-      ...result.findings.map((finding) => {
-        const evidence = finding.evidence as Record<string, unknown>;
-        const count = evidence.exceptionRecords ?? evidence.missingRecords ?? evidence.duplicateRows ?? evidence.olderThan90Days ?? "See finding evidence";
-        return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
-      })
-    ].slice(0, 10);
-    const topActions = [...result.findings]
+    const categoryLines = signalFindings.map((finding) => {
+      const evidence = finding.evidence as Record<string, unknown>;
+      const count = evidence.exceptionRecords ?? evidence.missingRecords ?? evidence.duplicateRows ?? evidence.olderThan90Days ?? "See evidence";
+      return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
+    }).slice(0, 12);
+    const topActions = [...signalFindings]
       .sort((left, right) => {
         const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
         return (rank[left.recommendation.priority] ?? 4) - (rank[right.recommendation.priority] ?? 4);
@@ -154,58 +181,137 @@ export async function executeCsvAudit(args: {
         }] : ["Ticket link unavailable for this finding; review the recommendation in your authenticated workspace."])
       ];
     }) : ["No exception-led actions were generated by this screening run. Review the clean-screening result and confirm whether additional controls are required."];
-    const laborLines = estimatedReviewHours !== null
+    const recommendationIds = persistedRecommendations.map((item) => item.id).filter(Boolean);
+    const interventionResult = recommendationIds.length
+      ? await admin.from("improvement_interventions").select("id,recommendation_id,status,completed_at,verified_at,actual_resolution_minutes").eq("user_id", userId).in("recommendation_id", recommendationIds)
+      : { data: [], error: null };
+    if (interventionResult.error) throw new Error("Improvement status could not be verified for the executive report.");
+    const interventions = (interventionResult.data || []) as Array<{ id: string; recommendation_id: string; status: string; completed_at: string | null; verified_at: string | null; actual_resolution_minutes: number | null }>;
+    const interventionIds = interventions.map((item) => item.id);
+    const measurementResult = interventionIds.length
+      ? await admin.from("improvement_measurements").select("id,intervention_id,measurement_type,metric_key,period_start,period_end,numeric_value,unit,currency,measured_at").eq("user_id", userId).in("intervention_id", interventionIds)
+      : { data: [], error: null };
+    if (measurementResult.error) throw new Error("Improvement measurement evidence could not be verified.");
+    const measurements = (measurementResult.data || []) as Array<{ id: string; intervention_id: string; measurement_type: string; metric_key: string; period_start: string; period_end: string; numeric_value: number | string; unit: string; currency: string | null; measured_at: string }>;
+    const financialResult = await admin.from("financial_evidence_entries")
+      .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version")
+      .eq("user_id", userId).eq("audit_run_id", run.id);
+    if (financialResult.error) throw new Error("Financial evidence could not be reconciled for the executive report.");
+    const financialEvidence = (financialResult.data || []) as Array<{ id: string; evidence_kind: string; amount_minor_units: number | string; currency: string; period_start: string; period_end: string; verification_status: string; calculation_version: string }>;
+    const verifiedSavingsByCurrency = new Map<string, bigint>();
+    for (const entry of financialEvidence) {
+      if (entry.evidence_kind !== "realized_savings" || entry.verification_status !== "verified") continue;
+      const amount = BigInt(entry.amount_minor_units);
+      verifiedSavingsByCurrency.set(entry.currency, (verifiedSavingsByCurrency.get(entry.currency) || 0n) + amount);
+    }
+    const measuredHoursReleasedByIntervention = new Map<string, number>();
+    for (const interventionId of interventionIds) {
+      const items = measurements.filter((item) => item.intervention_id === interventionId && item.metric_key === "review_hours" && item.unit.toLowerCase() === "hours");
+      const baseline = items.filter((item) => item.measurement_type === "baseline").sort((a,b) => b.measured_at.localeCompare(a.measured_at))[0];
+      const followUp = items.filter((item) => ["follow_up","implementation"].includes(item.measurement_type)).sort((a,b) => b.measured_at.localeCompare(a.measured_at))[0];
+      if (!baseline || !followUp) continue;
+      const duration = (period: string, end: string) => Math.round((Date.parse(end) - Date.parse(period)) / 86400000);
+      if (duration(baseline.period_start, baseline.period_end) !== duration(followUp.period_start, followUp.period_end)) continue;
+      const delta = Number(baseline.numeric_value) - Number(followUp.numeric_value);
+      if (Number.isFinite(delta)) measuredHoursReleasedByIntervention.set(interventionId, delta);
+    }
+    const measuredHoursReleased = [...measuredHoursReleasedByIntervention.values()].reduce((sum, value) => sum + value, 0);
+    const hasMeasuredLaborImpact = measuredHoursReleasedByIntervention.size > 0;
+    const verifiedSavingsLines = [...verifiedSavingsByCurrency.entries()].map(([currency, amount]) =>
+      `Verified realized savings: ${formatMinor(amount, currency)} (${currency}); evidence entries classified realized_savings and verification_status=verified.`
+    );
+    const verifiedSavingsEstablished = verifiedSavingsByCurrency.size > 0;
+    const completedInterventions = interventions.filter((item) => item.status === "completed" && item.completed_at);
+    const highestPriority = topActions[0];
+    const priorityAction = highestPriority
+      ? `${highestPriority.recommendation.priority.toUpperCase()}: ${highestPriority.recommendation.title}`
+      : "No priority action required by the configured screening thresholds.";
+    const optimizationResult = await admin.from("optimization_programs")
+      .select("status,cadence_days,last_run_at,next_run_at").eq("user_id", userId).maybeSingle();
+    const optimization = optimizationResult.error ? null : optimizationResult.data;
+    const completedAt = new Date().toISOString();
+    const periodLabel = new Date(completedAt).toISOString();
+    const customerOrganization = (args.customerOrganization || "Customer organization").slice(0, 120);
+    const assessmentPeriod = new Date(completedAt).toLocaleDateString("en-CA");
+    const laborLines = laborBaseline && estimatedReviewHours !== null
       ? [
-          `Estimated review workload: ${estimatedReviewHours.toFixed(2)} hours for ${currentManualReviewRows.toLocaleString()} unique records flagged for review.`,
-          `Calculation: ${currentManualReviewRows} flagged records x ${policies.minutesPerException} customer-entered average review minutes / 60 = ${estimatedReviewHours.toFixed(2)} estimated hours.`,
-          `Planning cost equivalent: ${formatLabor(estimatedLaborExposure!, policies.laborCostCurrency!)} at ${formatLabor(policies.laborCostPerHour!, policies.laborCostCurrency!)}/hour. This is an estimate of review workload cost, not savings.`,
-          "Potential avoidable effort: Not quantified. A flagged record is not automatically avoidable work; the customer must validate which review steps can be prevented.",
-          "Measured hours released: Not recorded. Requires a measured before/after intervention baseline.",
-          "Verified financial benefit: Not established by this screening run. Requires a customer-approved, evidence-backed ledger entry.",
-          { text: "Review or update your labor baseline", url: policyUrl }
+          `Estimated review workload: ${eligibleReviewCount} eligible records x ${Number(laborBaseline.average_review_minutes).toFixed(2)} customer-approved minutes / 60 = ${hoursText(reviewHoursHundredths)} hours.`,
+          `Potential avoidable effort: ${hoursText(avoidableHoursHundredths)} hours, using the approved ${Number(laborBaseline.potential_avoidable_percent).toFixed(1)}% avoidable-effort assumption.`,
+          `Estimated value of potential time: ${formatMinor(potentialAvoidableValueMinorUnits, laborBaseline.currency)} at the approved loaded labor rate. This is estimated capacity value, not realized savings.`,
+          `Estimated workload cost equivalent: ${formatMinor(reviewCostMinorUnits, laborBaseline.currency)}. This is not a cost incurred, avoided, or saved.`,
+          `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleased.toFixed(2) + " hours" : "Not established - no comparable baseline and follow-up measurement pair."}`,
+          `Value of measured time released: ${hasMeasuredLaborImpact ? formatLabor(measuredHoursReleased * Number(laborBaseline.loaded_hourly_rate), laborBaseline.currency) : "Not established"}; negative time release is preserved as an increase in effort.`,
+          ...verifiedSavingsLines,
+          `Verified net financial benefit: ${verifiedSavingsEstablished ? "Gross verified realized savings exist; net benefit is not established because incremental costs and RunAudit fees are not reconciled here." : "Not established - no verified realized-savings evidence for this run."}`,
+          { text: "Review or update your approved labor baseline", url: policyUrl }
         ]
       : [
-          "Estimated review workload: Not quantified because the customer labor baseline is incomplete.",
-          "Potential avoidable effort: Not quantified; flagged records are not automatically avoidable work.",
-          "Measured hours released: Not recorded. Verified financial benefit: Not established.",
+          "Estimated review workload: Not established because there is no complete, customer-approved labor baseline.",
+          "Potential avoidable effort: Not established. Flagged records are not automatically eligible for manual review or avoidable.",
+          "Measured hours released: Not established. A comparable baseline and follow-up measurement are required.",
+          "Verified financial benefit: Not established. Only customer-approved, source-backed verified evidence may be reported.",
           "Discover Your Potential Labor Savings",
-          "Enter your organization's hourly labor cost and average review time to estimate the administrative effort associated with the findings.",
+          "Enter your organization's loaded hourly labor cost, eligible review share, average review time and avoidable-effort assumption to estimate administrative capacity.",
           { text: "Calculate My Labor Opportunity", url: policyUrl }
         ];
+    const zeroFindings = signalFindings.length === 0;
+    const statusRows = [
+      `Assessment completed: YES - audit run ${run.id} completed after report registration.`,
+      `Opportunities identified: ${signalFindings.length ? "YES - " + signalFindings.length + " screening opportunities" : "NO - no exceptions detected under the configured screening rules"}.`,
+      `Actions prioritized: ${topActions.length ? "YES - " + topActions.length + " recommendations presented; approval not implied" : "NO - no priority action generated"}.`,
+      `Improvements implemented: ${completedInterventions.length} recorded completed intervention(s).`,
+      `Labor impact measured: ${hasMeasuredLaborImpact ? "YES - comparable baseline and follow-up review_hours measurements" : "NOT ESTABLISHED"}.`,
+      `Financial benefit verified: ${verifiedSavingsEstablished ? "YES - verified realized-savings evidence exists" : "NOT ESTABLISHED"}.`
+    ];
+    const nextMilestone = optimization?.status === "active" && optimization.next_run_at
+      ? `Next scheduled optimization milestone: ${new Date(optimization.next_run_at).toLocaleString("en-CA")} (cadence ${optimization.cadence_days} days). This CSV assessment itself was initiated by a manual upload; scheduled execution must not be confused with automatic source-system refresh.`
+      : "Next improvement milestone: Review and disposition prioritized actions, then upload the next comparable CSV export. No active scheduled optimization milestone is recorded.";
+    const executiveSummary = zeroFindings
+      ? "Assessment Complete: No Exceptions Detected. RunAudit analyzed the supplied records using the configured screening checks. No exceptions were identified under those rules. Continue periodic screening to monitor for new issues as operational data changes."
+      : `RunAudit analyzed ${result.rowCount.toLocaleString()} records and identified ${currentManualReviewRows.toLocaleString()} unique records flagged for review. The signals and recommended next actions are summarized below; flagged records are not confirmed issues or verified savings.`;
     const sections = [
       {
         heading: "Page 1 | Executive Decision Brief",
         lines: [
+          `Customer organization: ${customerOrganization}`,
+          `Reporting period: ${assessmentPeriod} | Assessment type: initial CSV upload`,
           "CUSTOMER VALUE SCOREBOARD",
-          `Unique Records Flagged for Review: ${currentManualReviewRows.toLocaleString()} of ${result.rowCount.toLocaleString()} records (${result.summary.manualReviewPercent}%). Source: customer-uploaded CSV. Method: union of run-scoped source row numbers across completeness, duplicate, status and freshness signals. Period: this upload. Verification: automated screening, not confirmation. Evidence: E1.`,
-          `Records screened: ${result.rowCount.toLocaleString()}. Source: customer-uploaded CSV. Method: parsed data rows excluding header and blank lines. Period: this upload. Verification: parser count. Evidence: E2.`,
-          `Screening findings: ${result.findings.length}. Source: screening engine. Method: generated rule findings. Period: this upload. Verification: deterministic screening signals, not confirmed issues. Evidence: E3.`,
-          `Missing cells: ${result.missingCells}. Source: customer-uploaded CSV. Method: blank cells across parsed columns. Period: this upload. Verification: screening-derived. Evidence: E4.`,
-          `Exact duplicate rows: ${result.duplicateRows}. Source: customer-uploaded CSV. Method: exact canonical row fingerprint matches; every row in a duplicate group is included in the review union. Period: this upload. Verification: exact-match screen. Evidence: E5.`,
+          `Records analyzed: ${result.rowCount.toLocaleString()}`,
+          `Screening checks completed: ${policyChecks.length}`,
+          `Unique Records Flagged for Review: ${currentManualReviewRows.toLocaleString()} (${result.rowCount ? (currentManualReviewRows / result.rowCount * 100).toFixed(1) : "0.0"}%)`,
+          `Improvement opportunities identified: ${signalFindings.length}`,
+          `Highest-priority recommendation: ${priorityAction}`,
+          `Labor measurement status: ${hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"}`,
+          `Financial verification status: ${verifiedSavingsEstablished ? "Verified realized-savings evidence exists" : "Not established"}`,
           "BOARDROOM SUMMARY",
-          `RunAudit screened ${result.rowCount.toLocaleString()} records and identified ${currentManualReviewRows.toLocaleString()} unique records flagged for review. These are evidence-backed screening signals for management prioritization, not confirmed operational exceptions, root causes, completed remediation, or verified financial savings.`,
-          "WORK COMPLETED RECEIPT",
-          `Parsed ${result.rowCount} data rows across ${result.columnCount} columns; screened completeness, exact duplicate rows, recognized status values and record freshness where evaluable; applied ${policyChecks.length} customer-configured screening rules.`,
-          `The work receipt describes screening actions performed. It does not imply that the flagged records were individually investigated or corrected.`,
+          executiveSummary,
+          "CUSTOMER VALUE RECEIPT",
+          `Automated screening completed: ${policyChecks.filter((item) => item.status !== "not_evaluated").length} checks evaluated; ${policyChecks.filter((item) => item.status === "not_evaluated").length} not evaluated due to missing or insufficient source fields.`,
+          `Screening findings identified: ${signalFindings.length}; recommendations prepared: ${topActions.length}. Findings are screening signals, not confirmed issues.`,
+          "CUSTOMER VALUE STATUS",
+          ...statusRows,
           "POTENTIAL LABOR OPPORTUNITY",
           ...laborLines,
-          "NEXT IMPROVEMENT MILESTONE",
-          "Review and disposition the prioritized actions, then upload the next comparable CSV export. This report comes from a manual upload; no automatic recurring CSV re-screening or cross-upload transaction matching is claimed.",
+          "NEXT CUSTOMER ACTION",
+          zeroFindings
+            ? "Continue periodic screening to monitor for new issues as operational data changes."
+            : `Review the highest-priority recommendation: ${priorityAction}`,
+          nextMilestone
         ]
       },
       {
         heading: "Page 2 | Exception Intelligence & Action Plan",
         pageBreakBefore: true,
         lines: [
-          "EXCEPTION INTELLIGENCE PREVIEW",
-          "Category | Signal count | Severity | Finding",
-          ...(categoryLines.length ? categoryLines : ["No exception categories were raised by this screening run."]),
+          "OPERATIONAL FINDINGS BY CATEGORY",
+          "Category | Supporting record count | Severity | Finding",
+          ...(categoryLines.length ? categoryLines : ["No exceptions detected under the configured screening rules."]),
           ...exceptionLines,
           { text: "Open the authenticated customer workspace to review record-level evidence", url: workspaceUrl },
           "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
           "Priority indicates suggested sequencing. PRIORITIZE is not approval. Owners remain customer-designated; no action is represented as approved or completed without an authorized disposition.",
           ...actionLines,
-          "If a related ticket exists, the action link opens the authenticated, tenant-checked ticket detail page. If no matching ticket is available, no broken ticket link is printed.",
+          "Ticket links are displayed only when a ticket is linked to this exact finding and audit run for this tenant. The destination requires authentication and tenant authorization. If a ticket is unavailable, no action link is shown.",
         ]
       },
       {
@@ -216,7 +322,8 @@ export async function executeCsvAudit(args: {
           `Audit run UUID: ${run.id}`,
           `Report UUID: ${reportId}`,
           `Source asset UUID: ${assetId}`,
-          `Source type: customer-uploaded CSV | Completed at: ${periodLabel}`,
+          `Customer organization: ${customerOrganization} | Source type: customer-uploaded CSV | Completed at: ${periodLabel}`,
+          `Labor baseline: ${laborBaseline ? `version ${laborBaseline.version}, ${laborBaseline.approval_status}, source ${laborBaseline.baseline_source}, period ${laborBaseline.measurement_period_start} to ${laborBaseline.measurement_period_end}` : "No approved baseline available"}`,
           "METRIC EVIDENCE REGISTER",
           `E1 | Unique Records Flagged for Review | Source asset ${assetId} | Method: distinct 1-based CSV source row numbers (header is row 1), unioned across all row-level screening signals | Period: this ingestion run only | Verification: automated screening | Audit run: ${run.id}`,
           `E2 | Records screened | Source asset ${assetId} | Method: parsed data-row count | Period: this ingestion run only | Verification: parser output | Audit run: ${run.id}`,
@@ -229,9 +336,18 @@ export async function executeCsvAudit(args: {
           ...policyChecks.map((check) => `${check.name}: ${check.status === "pass" ? "[PASS]" : check.status === "review" ? "[REVIEW]" : "[NOT EVALUATED]"} | Rule: ${check.rule}`),
           `Configured thresholds: missing values ${policies.missingValuePercent}%; duplicates ${policies.duplicatePercent}%; status exceptions ${policies.statusExceptionPercent}%; stale records ${policies.staleRecordPercent}%; stale age ${policies.staleDays} days.`,
           "CALCULATION ASSUMPTIONS AND VALUE CLASSIFICATIONS",
-          ...(estimatedReviewHours !== null
-            ? [`Estimated review workload: ${currentManualReviewRows} unique flagged records x customer-entered ${policies.minutesPerException} minutes / 60 = ${estimatedReviewHours.toFixed(2)} hours.`, `Estimated workload cost equivalent: ${estimatedReviewHours.toFixed(2)} hours x ${formatLabor(policies.laborCostPerHour!, policies.laborCostCurrency!)} per hour = ${formatLabor(estimatedLaborExposure!, policies.laborCostCurrency!)}. This is not a verified benefit.`]
-            : ["No workload calculation performed; labor assumptions are incomplete."]),
+          ...(laborBaseline && eligibleReviewCount !== null
+            ? [
+              `Baseline version ${laborBaseline.version} approved ${laborBaseline.approved_at}; source: ${laborBaseline.baseline_source}; period: ${laborBaseline.measurement_period_start} to ${laborBaseline.measurement_period_end}.`,
+              `Estimated review workload: ${currentManualReviewRows} flagged records x ${Number(laborBaseline.eligible_review_percent).toFixed(1)}% eligible = ${eligibleReviewCount} eligible records; x ${Number(laborBaseline.average_review_minutes).toFixed(2)} minutes / 60 = ${hoursText(reviewHoursHundredths)} hours.`,
+              `Potential avoidable effort: ${hoursText(avoidableHoursHundredths)} hours using ${Number(laborBaseline.potential_avoidable_percent).toFixed(1)}% approved assumption. Estimated capacity value: ${formatMinor(potentialAvoidableValueMinorUnits, laborBaseline.currency)}.`,
+              `Estimated workload cost equivalent: ${formatMinor(reviewCostMinorUnits, laborBaseline.currency)}. Not actual expense or realized savings.`
+            ]
+            : ["No workload calculation performed; an approved versioned baseline is required."]),
+          `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleased.toFixed(2) + " hours" : "Not established"}.`,
+          ...verifiedSavingsLines,
+          "Potential avoidable effort is not a verified saving. It remains an estimate based on the approved customer assumption.",
+          "Net verified financial benefit is not established unless verified realized savings, incremental costs and RunAudit fees are all reconciled without double-counting.",
           "Potential avoidable effort is not calculated from screening counts. It requires a validated subset of tasks that can actually be prevented.",
           "Measured hours released require recorded before-and-after time measurements tied to an approved intervention.",
           "Verified financial benefit requires customer-approved, source-backed evidence with verification_status=verified. No such benefit is inferred here.",
@@ -268,10 +384,27 @@ export async function executeCsvAudit(args: {
       status: "ready",
       report_format: "application/pdf",
       metadata: {
+        report_version: "6.0.1",
+        calculation_version: "runaudit-value-v1",
         analysis_type: "deterministic_csv_profile",
-        findings_count: result.findings.length,
+        findings_count: signalFindings.length,
         source_records_reviewed: result.rowCount,
-        source_columns_reviewed: result.columnCount
+        source_columns_reviewed: result.columnCount,
+        report_payload: {
+          customerOrganization,
+          reportingPeriod: assessmentPeriod,
+          recordsAnalyzed: result.rowCount,
+          screeningChecksCompleted: policyChecks.length,
+          uniqueRecordsFlaggedForReview: currentManualReviewRows,
+          improvementOpportunitiesIdentified: signalFindings.length,
+          estimatedReviewHours,
+          potentialAvoidableHours,
+          potentialAvoidableValue,
+          measuredHoursReleased: hasMeasuredLaborImpact ? measuredHoursReleased : null,
+          verifiedSavings: [...verifiedSavingsByCurrency.entries()].map(([currency, amount]) => ({ currency, amountMinorUnits: amount.toString() })),
+          customerValueStatus: statusRows,
+          nextMilestone
+        }
       }
     });
     if (reportError) throw new Error("Unable to register the executive PDF report.");
@@ -281,7 +414,35 @@ export async function executeCsvAudit(args: {
       status: "completed",
       row_count: result.rowCount,
       findings_count: result.findings.length,
-      summary: { ...result.summary, manualReviewRows: result.manualReviewRows, flaggedSourceRowNumbers: result.flaggedSourceRowNumbers, estimatedReviewHours, estimatedLaborExposure, laborCostCurrency: policies.laborCostCurrency },
+      summary: {
+        ...result.summary,
+        report_version: "6.0.1",
+        calculation_version: "runaudit-value-v1",
+        manualReviewRows: result.manualReviewRows,
+        flaggedSourceRowNumbers: result.flaggedSourceRowNumbers,
+        estimatedReviewHours,
+        estimatedLaborExposure,
+        potentialAvoidableHours,
+        potentialAvoidableValue,
+        measuredHoursReleased: hasMeasuredLaborImpact ? measuredHoursReleased : null,
+        verifiedSavings: [...verifiedSavingsByCurrency.entries()].map(([currency, amount]) => ({ currency, amountMinorUnits: amount.toString() })),
+        customerValueStatus: statusRows,
+        reportPayload: {
+          customerOrganization,
+          reportingPeriod: assessmentPeriod,
+          recordsAnalyzed: result.rowCount,
+          screeningChecksCompleted: policyChecks.length,
+          uniqueRecordsFlaggedForReview: currentManualReviewRows,
+          improvementOpportunitiesIdentified: signalFindings.length,
+          estimatedReviewHours,
+          potentialAvoidableHours,
+          potentialAvoidableValue,
+          measuredHoursReleased: hasMeasuredLaborImpact ? measuredHoursReleased : null,
+          verifiedSavings: [...verifiedSavingsByCurrency.entries()].map(([currency, amount]) => ({ currency, amountMinorUnits: amount.toString() })),
+          customerValueStatus: statusRows,
+          nextMilestone
+        }
+      },
       completed_at: completedAt
     }).eq("id", run.id).eq("user_id", userId);
     if (finishError) throw new Error("Unable to finalize the audit run.");
