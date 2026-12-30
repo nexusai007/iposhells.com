@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getOperationalTicketForUser, getFindingForUserAndRun } from "@/lib/reports/tenant-access";
 
 export const runtime = "nodejs";
 
@@ -23,15 +24,11 @@ export default async function OperationalTicketPage({ params }: { params: Promis
     </main>;
   }
 
-  const { data: ticket, error: ticketError } = await supabase.from("operational_tickets")
-    .select("id,audit_run_id,finding_id,severity,category,title,description,queue,status,sla_due_at,sla_breached_at,resolved_at,created_at,updated_at")
-    .eq("id", ticketId).eq("user_id", user.id).maybeSingle();
+  const { data: ticket, error: ticketError } = await getOperationalTicketForUser(supabase, ticketId, user.id);
   if (ticketError) throw new Error("The operational ticket could not be loaded.");
   if (!ticket) notFound();
 
-  const { data: finding, error: findingError } = await supabase.from("audit_findings")
-    .select("id,audit_run_id,title,description")
-    .eq("id", ticket.finding_id).eq("audit_run_id", ticket.audit_run_id).eq("user_id", user.id).maybeSingle();
+  const { data: finding, error: findingError } = await getFindingForUserAndRun(supabase, ticket.finding_id, ticket.audit_run_id, user.id);
   if (findingError || !finding) notFound();
 
   const dt = (value: string | null) => value ? new Date(value).toLocaleString() : "Not recorded";
