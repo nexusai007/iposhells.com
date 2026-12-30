@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
-import { calculateLaborOpportunity, calculateMeasuredHoursReleased, calculateValueOfMeasuredTimeReleased, formatCurrencyMinorUnits, formatHundredths, summarizeVerifiedRealizedSavings } from "./reports/value-calculations.ts";
+import { calculateLaborOpportunity, calculateMeasuredHoursReleased, calculateValueOfMeasuredTimeReleased, formatCurrencyMinorUnits, formatHundredths, summarizeVerifiedNetFinancialBenefit, summarizeVerifiedRealizedSavings } from "./reports/value-calculations.ts";
 import { generateExecutivePdf as generateLegacyExecutivePdf } from "./reports/legacy-pdf.ts";
 import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
@@ -300,13 +300,13 @@ export async function executeCsvAudit(args: {
       : formatCurrencyMinorUnits(valueOfMeasuredTimeReleasedMinorUnits, laborBaseline.currency);
 
     const financialResult = await admin.from("financial_evidence_entries")
-      .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,supersedes_entry_id")
+      .select("id,evidence_kind,amount_minor_units,currency,period_start,period_end,verification_status,calculation_version,supersedes_entry_id,methodology")
       .eq("user_id", userId).eq("audit_run_id", run.id);
     if (financialResult.error) throw new Error("Financial evidence could not be reconciled for the executive report.");
     const financialEvidence = (financialResult.data || []) as Array<{
       id: string; evidence_kind: string; amount_minor_units: number | string; currency: string;
       period_start: string; period_end: string; verification_status: string;
-      calculation_version: string; supersedes_entry_id: string | null;
+      calculation_version: string; supersedes_entry_id: string | null; methodology: Record<string, unknown> | null;
     }>;
     const financialSourceResult = financialEvidence.length
       ? await admin.from("financial_evidence_sources").select("evidence_entry_id,source_version_id")
@@ -326,6 +326,11 @@ export async function executeCsvAudit(args: {
         "; " + item.sourceCount + " unique immutable source version(s).";
     });
     const verifiedSavingsEstablished = verifiedSavingsByPeriod.some((item) => item.classification === "verified_benefit");
+    const verifiedNetBenefitByPeriod = summarizeVerifiedNetFinancialBenefit(financialEvidence, financialSources);
+    const verifiedNetBenefitLines = verifiedNetBenefitByPeriod.map((item) =>
+      `Verified net financial outcome: ${formatCurrencyMinorUnits(item.netBenefitMinorUnits, item.currency)} (${item.classification.replaceAll("_", " ")}); realized savings ${formatCurrencyMinorUnits(item.realizedSavingsMinorUnits, item.currency)} less verified incremental costs ${formatCurrencyMinorUnits(item.incrementalCostsMinorUnits, item.currency)} and RunAudit fees ${formatCurrencyMinorUnits(item.runAuditFeesMinorUnits, item.currency)}; period ${item.periodStart} to ${item.periodEnd}; ${item.sourceCount} unique immutable source version(s).`
+    );
+    const verifiedNetBenefitEstablished = verifiedNetBenefitByPeriod.length > 0;
     const completedInterventions = interventions.filter((item) => item.status === "completed" && item.completed_at);
     const highestPriority = topActions[0];
     const priorityAction = highestPriority
@@ -355,7 +360,7 @@ export async function executeCsvAudit(args: {
       `Measured hours released: ${hasMeasuredLaborImpact ? measuredHoursReleasedDisplay + " hours" : "Not established - no verified, comparable baseline and follow-up measurement pair."}`,
       `Value of measured time released: ${valueOfMeasuredTimeReleasedDisplay || "Not established"}; negative time release is preserved as an increase in effort.`,
       ...verifiedSavingsLines,
-      "Verified net financial benefit: Not established - incremental costs and RunAudit fees are not reconciled in this report.",
+      ...(verifiedNetBenefitLines.length ? verifiedNetBenefitLines : ["Verified net financial benefit: Not established - verified realized savings, incremental costs and RunAudit fees with unique immutable source evidence are not all reconciled for the same currency and reporting period."]),
       ...(laborBaseline
         ? [{ text: "Review or update your approved labor baseline", url: policyUrl }]
         : [
@@ -372,7 +377,8 @@ export async function executeCsvAudit(args: {
       `Actions prioritized: ${topActions.length ? "YES - " + topActions.length + " recommendations presented; approval not implied" : "NO - no priority action generated"}.`,
       `Improvements implemented: ${completedInterventions.length} recorded completed intervention(s).`,
       `Labor impact measured: ${negativeMeasuredEfficiency ? "YES - processing effort increased compared with the approved baseline" : hasMeasuredLaborImpact ? "YES - approved intervention with source-backed, comparable baseline and follow-up review_hours measurements" : "NOT ESTABLISHED"}.`,
-      `Financial benefit verified: ${verifiedSavingsEstablished ? "YES - positive source-backed realized-savings evidence exists; net benefit not established" : "NOT ESTABLISHED"}.`
+      `Financial benefit verified: ${verifiedSavingsEstablished ? "YES - positive source-backed realized-savings evidence exists" : "NOT ESTABLISHED"}.`,
+      `Net financial benefit: ${verifiedNetBenefitEstablished ? "YES - realized savings less verified incremental costs and RunAudit fees reconciled by currency and period" : "NOT ESTABLISHED - required evidence is incomplete or not uniquely attributable"}.`
     ];
     const nextMilestone = optimization?.status === "active" && optimization.next_run_at
       ? `Next scheduled optimization milestone: ${new Date(optimization.next_run_at).toLocaleString("en-CA")} (cadence ${optimization.cadence_days} days). This CSV assessment itself was initiated by a manual upload; scheduled execution must not be confused with automatic source-system refresh.`
@@ -396,7 +402,7 @@ export async function executeCsvAudit(args: {
           { columns: ["Improvement opportunities identified", String(signalFindings.length)], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Highest-priority recommendation", priorityAction], columnWidths: [170, 346], kind: "tableRow" },
           { columns: ["Labor measurement status", negativeMeasuredEfficiency ? "Measured - processing effort increased" : hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"], columnWidths: [170, 346], kind: "tableRow" },
-          { columns: ["Financial verification status", verifiedSavingsEstablished ? "Verified realized-savings evidence exists" : "Not established"], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Financial verification status", verifiedNetBenefitEstablished ? "Verified net financial outcome reconciled" : verifiedSavingsEstablished ? "Verified realized-savings evidence; net benefit not established" : "Not established"], columnWidths: [170, 346], kind: "tableRow" },
           "BOARDROOM SUMMARY",
           executiveSummary,
           "CUSTOMER VALUE RECEIPT",
@@ -464,7 +470,7 @@ export async function executeCsvAudit(args: {
           ...measuredTimeReleaseByPeriod.map((item) => `Measured time release period ${item.periodStart} to ${item.periodEnd}: ${item.hours} hours; ${item.valueDisplay}; ${item.interventionCount} verified intervention(s).`),
           ...verifiedSavingsLines,
           "Potential avoidable effort is not a verified saving. It remains an estimate based on the approved customer assumption.",
-          "Net verified financial benefit is not established unless verified realized savings, incremental costs and RunAudit fees are all reconciled without double-counting.",
+          "Net verified financial benefit is displayed only when verified realized savings, verified incremental costs and verified RunAudit fees share the same currency and reporting period and each has unique immutable source evidence.",
           "Potential avoidable effort is not calculated from screening counts. It requires a validated subset of tasks that can actually be prevented.",
           "Measured hours released require recorded before-and-after time measurements tied to an approved intervention.",
           "Verified financial benefit requires customer-approved, source-backed evidence with verification_status=verified. No such benefit is inferred here.",
