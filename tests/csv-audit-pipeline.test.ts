@@ -88,6 +88,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
       userId: "tenant-1",
       assetId: "asset-1",
       csvText: sampleCsv,
+      policies: { missingValuePercent: 5, duplicatePercent: 0, statusExceptionPercent: 5, staleRecordPercent: 20, staleDays: 90, laborCostPerHour: 45, minutesPerException: 15, laborCostCurrency: "CAD" },
     });
 
     assert.equal(result.auditRunId, "audit-run-1");
@@ -104,6 +105,8 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /CUSTOMER VALUE RECEIPT/);
     assert.match(pdfText, /Records requiring manual review: 2/i);
     assert.match(pdfText, /EVIDENCE APPENDIX/);
+    assert.match(pdfText, /0.5 hours/);
+    assert.match(pdfText, /22.50/);
     assert.doesNotMatch(pdfText, /Profile summary:/);
 
     const report = calls.find((call) => call.table === "executive_reports" && call.action === "insert");
