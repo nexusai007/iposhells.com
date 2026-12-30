@@ -40,3 +40,17 @@ test("CSV operational warnings never infer dollar exposure and require a valid r
   assert.ok(warnings.every((warning) => !("amount" in warning) && !("amount_minor_units" in warning)));
   assert.throws(() => buildOperationalCsvWarnings({ records, asOf: "invalid" }), /valid operational-warning reference time/);
 });
+
+
+test("groups recurring exception patterns by source-provided reason code without claiming root cause", () => {
+  const warnings = buildOperationalCsvWarnings({ records: [
+    { connection_id: "csv-1", source_record_id: "R-1", source_version_id: "v1", status: "failed", owner: "Finance", reason_code: "PAYMENT_TIMEOUT", source_system: "ERP", source_updated_at: null, observed_at: asOf },
+    { connection_id: "csv-1", source_record_id: "R-2", source_version_id: "v2", status: "error", owner: "Operations", reason_code: "PAYMENT_TIMEOUT", source_system: "ERP", source_updated_at: null, observed_at: asOf },
+  ], asOf });
+  const pattern = warnings.find((warning) => warning.title === "Recurring exception pattern: PAYMENT_TIMEOUT");
+  assert.ok(pattern);
+  assert.equal(pattern.source_refs.length, 2);
+  assert.match(pattern.summary, /confirm whether they have a common cause/);
+  assert.equal(pattern.classification, "rule_based_indicator");
+  assert.ok(pattern.source_refs.every((ref) => ref.source_version_id));
+});
