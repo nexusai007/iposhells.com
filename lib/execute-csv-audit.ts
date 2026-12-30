@@ -29,6 +29,7 @@ export async function executeCsvAudit(args: {
   let resultsPersisted = false;
   let reportUploaded = false;
   let reportRegistered = false;
+  let reportGenerationStarted = false;
   const reportId = randomUUID();
   const storagePath = `${userId}/${reportId}.pdf`;
 
@@ -484,6 +485,7 @@ export async function executeCsvAudit(args: {
     ];
 
     const reportV6Enabled = process.env.ENABLE_RUNAUDIT_6_REPORT !== "false";
+    reportGenerationStarted = true;
     const pdf = reportV6Enabled
       ? generateExecutivePdf({
           title: "RunAudit 6.0 | Executive Decision Brief",
@@ -628,6 +630,33 @@ export async function executeCsvAudit(args: {
       }
     }
     await markFailed(error);
+    if (reportGenerationStarted) {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: recentFailures, error: failureLookupError } = await admin.from("audit_runs")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("status", "failed")
+        .gte("created_at", since)
+        .limit(3);
+      if (!failureLookupError && (recentFailures || []).length >= 3) {
+        await admin.from("automation_events").insert({
+          user_id: userId,
+          event_type: "executive_report.failure_threshold",
+          payload: {
+            audit_run_id: run.id,
+            failed_report_generations_last_24h: (recentFailures || []).length,
+            threshold: 3,
+            action_required: "Repeated executive report generation failures require operational investigation."
+          }
+        });
+      } else {
+        await admin.from("automation_events").insert({
+          user_id: userId,
+          event_type: "executive_report.generation_failed",
+          payload: { audit_run_id: run.id, alert_threshold: 3, window_hours: 24 }
+        });
+      }
+    }
     throw error;
   }
 }
