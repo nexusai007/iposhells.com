@@ -4,9 +4,9 @@ import { generateExecutivePdf } from "../lib/reports/pdf.ts";
 
 function extractPdfText(pdf) {
   const source = pdf.toString("ascii");
-  return [...source.matchAll(/\\(((?:\\\\.|[^\\\\)])*)\\) Tj/g)]
-    .map((match) => match[1].replace(/\\\\([\\\\()])/g, "$1"))
-    .join("\\n");
+  return [...source.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)]
+    .map((match) => match[1].replace(/\\([\\()])/g, "$1"))
+    .join("\n");
 }
 
 test("executive PDF transliterates typography without replacement glyphs or truncation markers", () => {
@@ -19,7 +19,7 @@ test("executive PDF transliterates typography without replacement glyphs or trun
   assert.match(text, /PASS - configured threshold met/);
   assert.match(text, /12\.5% -> 8\.2%/);
   assert.match(text, /owner's action plan/);
-  assert.doesNotMatch(text, /[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/);
+  assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
 });
 
 test("RunAudit 6.0 report enforces a three-page executive layout and JSON leak guard", () => {
@@ -34,9 +34,9 @@ test("RunAudit 6.0 report enforces a three-page executive layout and JSON leak g
   });
   const source = pdf.toString("ascii");
   const text = extractPdfText(pdf);
-  assert.equal((source.match(/\\/Type \\/Page\\b/g) || []).length, 3);
+  assert.equal((source.match(/\/Type \/Page\b/g) || []).length, 3);
   assert.match(text, /EXECUTIVE DECISION BRIEF/);
   assert.match(text, /EXCEPTION INTELLIGENCE/);
   assert.match(text, /EVIDENCE & METHODOLOGY/);
-  assert.doesNotMatch(text, /[{}]|PASS\\?|REVIEW\\?|\\.\\.\\.|\\?/);
+  assert.doesNotMatch(text, /[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
 });
