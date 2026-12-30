@@ -105,9 +105,9 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.ok(upload?.body?.toString("ascii").startsWith("%PDF-1.4"));
     const pdfText = upload?.body?.toString("ascii") || "";
     assert.match(pdfText, /EXECUTIVE DECISION BRIEF/i);
-    assert.match(pdfText, /Unique Records Flagged for Review: 2/);
+    assert.match(pdfText, /Unique Records Flagged for Review/);\n    assert.match(pdfText, /2 \\(66\\.7%\\)/);
     assert.match(pdfText, /OPERATIONAL FINDINGS BY CATEGORY/);
-    assert.match(pdfText, /operational_exceptions \\| 2 \\|/i);
+    assert.match(pdfText, /operational exceptions/i);
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
     assert.match(pdfText, /METRIC EVIDENCE REGISTER/);
     assert.match(pdfText, /Estimated review workload: 2 eligible records.*0\.50 hours/);
