@@ -1,5 +1,5 @@
-type ReportLine = { text: string; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" | "metric" };
-type PositionedLine = ReportLine & { x: number; y: number; width: number; page: number };
+type ReportLine = { text?: string; columns?: string[]; columnWidths?: number[]; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" | "metric" | "tableHeader" | "tableRow" };
+type PositionedLine = ReportLine & { text: string; x: number; y: number; width: number; page: number; rowBackground?: "navy" | "white"; rowX?: number; rowY?: number; rowWidth?: number; rowHeight?: number; drawRowBackground?: boolean };
 
 const PAGE = { width: 612, height: 792, left: 48, right: 48, top: 48, bottom: 48 };
 const FONT = { body: 8.5, label: 10.5, title: 18, subtitle: 9, footer: 7 };
@@ -94,13 +94,15 @@ function styleFor(line: ReportLine) {
   if (line.kind === "label") return { size: line.size || FONT.label, leading: LEADING.label, bold: true };
   if (line.kind === "muted") return { size: line.size || FONT.footer, leading: LEADING.footer, bold: false };
   if (line.kind === "metric") return { size: 10, leading: 14, bold: true };
+  if (line.kind === "tableHeader") return { size: 8.2, leading: 11, bold: true };
+  if (line.kind === "tableRow") return { size: 8.1, leading: 11, bold: false };
   return { size: line.size || FONT.body, leading: LEADING.body, bold: Boolean(line.bold) };
 }
 
 export function generateExecutivePdf(args: {
   title: string;
   subtitle: string;
-  sections: Array<{ heading: string; lines: Array<string | { text: string; url?: string; kind?: "label" | "muted" | "metric" }>; pageBreakBefore?: boolean }>;
+  sections: Array<{ heading: string; lines: Array<string | ReportLine>; pageBreakBefore?: boolean }>;
   reportId?: string;
 }): Buffer {
   const pages: PositionedLine[][] = [[]];
@@ -108,9 +110,48 @@ export function generateExecutivePdf(args: {
   let page = 0;
   let y = PAGE.height - PAGE.top - 18;
   const newPage = () => { page += 1; pages.push([]); y = PAGE.height - PAGE.top - 18; };
-  const place = (line: ReportLine, reserveAfter = 0) => {
+  let lastTableHeader: ReportLine | null = null;
+  const place = (line: ReportLine, reserveAfter = 0, repeatHeader = true) => {
     const style = styleFor(line);
     const width = PAGE.width - PAGE.left - PAGE.right;
+    if (line.columns?.length) {
+      const columnWidths = line.columnWidths || line.columns.map(() => width / line.columns!.length);
+      if (columnWidths.length !== line.columns.length || columnWidths.reduce((sum, item) => sum + item, 0) > width + 0.1) {
+        throw new Error("Executive report table columns exceed the page content width.");
+      }
+      const cellLines = line.columns.map((value, index) => wrapMeasured(value, columnWidths[index] - 10, style.size, style.bold));
+      const lineCount = Math.max(...cellLines.map((items) => items.length));
+      const rowHeight = lineCount * style.leading + 8;
+      if (y - rowHeight < pageBottom) {
+        newPage();
+        if (repeatHeader && line.kind === "tableRow" && lastTableHeader) place(lastTableHeader, 0, false);
+      }
+      const rowTop = y;
+      const rowBottom = y - rowHeight;
+      let x = PAGE.left;
+      for (let column = 0; column < cellLines.length; column += 1) {
+        for (let index = 0; index < cellLines[column].length; index += 1) {
+          pages[page].push({
+            ...line,
+            text: cellLines[column][index],
+            x: x + 5,
+            y: rowTop - 6 - index * style.leading,
+            width: columnWidths[column] - 10,
+            page,
+            rowBackground: line.kind === "tableHeader" ? "navy" : "white",
+            rowX: PAGE.left,
+            rowY: rowBottom,
+            rowWidth: width,
+            rowHeight,
+            drawRowBackground: column === 0 && index === 0
+          });
+        }
+        x += columnWidths[column];
+      }
+      y = rowBottom - 2;
+      if (line.kind === "tableHeader") lastTableHeader = line;
+      return;
+    }
     const wrapped = wrapMeasured(line.text, width, style.size, style.bold);
     if (reserveAfter && y - LEADING.label - reserveAfter < pageBottom) newPage();
     for (const text of wrapped) {
@@ -126,10 +167,17 @@ export function generateExecutivePdf(args: {
 
   for (const section of args.sections) {
     if (section.pageBreakBefore && pages[page].length) newPage();
+    const sectionStartPage = page;
     // Keep section heading with at least its first content line.
     if (y - LEADING.label - LEADING.body < pageBottom) newPage();
     place({ text: ascii(section.heading), kind: "label" }, LEADING.body);
-    for (const line of section.lines) place(typeof line === "string" ? { text: line, kind: "body" } : { ...line, kind: line.kind || "body" });
+    for (const line of section.lines) {
+      if (typeof line === "string") place({ text: line, kind: "body" });
+      else place({ ...line, ...(line.columns ? {} : { text: line.text || "" }), kind: line.kind || "body" });
+    }
+    if ((section.heading.startsWith("Page 1") || section.heading.startsWith("Page 2")) && page !== sectionStartPage) {
+      throw new Error(`${section.heading} exceeds its single-page executive layout. Reflow the content; do not shrink the report font.`);
+    }
     y -= 5;
   }
 
@@ -163,14 +211,24 @@ export function generateExecutivePdf(args: {
       "0.10 0.16 0.22 rg",
       "1 0 0 1 48 766 Tm",
       "(RUN AUDIT 6.0 | CUSTOMER VALUE AND OPERATIONAL IMPROVEMENT) Tj",
-      "ET",
-      "BT"
+      "ET"
     ];
+    for (const line of pageLines) {
+      if (!line.drawRowBackground) continue;
+      commands.push("q");
+      if (line.rowBackground === "navy") commands.push("0.10 0.16 0.22 rg");
+      else commands.push("0.97 0.98 0.99 rg");
+      commands.push(`${line.rowX} ${line.rowY} ${line.rowWidth} ${line.rowHeight} re f`);
+      commands.push("Q");
+      commands.push("q", "0.88 0.90 0.93 RG", "0.5 w", `${line.rowX} ${line.rowY} m ${line.rowX + line.rowWidth} ${line.rowY} l S`, "Q");
+    }
+    commands.push("BT");
     for (const line of pageLines) {
       const style = styleFor(line);
       const font = style.bold ? "F2" : "F1";
       commands.push(`/${font} ${style.size} Tf`);
       if (line.url) commands.push("0.05 0.25 0.58 rg");
+      else if (line.kind === "tableHeader") commands.push("1 1 1 rg");
       else if (line.kind === "title") commands.push("0.10 0.16 0.22 rg");
       else if (line.kind === "label" || line.kind === "metric") commands.push("0.48 0.34 0.12 rg");
       else if (line.kind === "muted") commands.push("0.38 0.43 0.49 rg");

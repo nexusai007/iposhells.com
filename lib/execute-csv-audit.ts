@@ -165,7 +165,11 @@ export async function executeCsvAudit(args: {
     const categoryLines = signalFindings.map((finding) => {
       const evidence = finding.evidence as Record<string, unknown>;
       const count = evidence.exceptionRecords ?? evidence.missingRecords ?? evidence.duplicateRows ?? evidence.olderThan90Days ?? "See evidence";
-      return `${finding.category.replaceAll("_", " ")} | ${String(count)} | ${finding.severity.toUpperCase()} | ${finding.title}`;
+      return {
+        columns: [finding.category.replaceAll("_", " "), String(count), finding.severity.toUpperCase(), finding.title],
+        columnWidths: [118, 58, 62, 278],
+        kind: "tableRow" as const
+      };
     }).slice(0, 12);
     const topActions = [...signalFindings]
       .sort((left, right) => {
@@ -280,20 +284,25 @@ export async function executeCsvAudit(args: {
           `Customer organization: ${customerOrganization}`,
           `Reporting period: ${assessmentPeriod} | Assessment type: initial CSV upload`,
           "CUSTOMER VALUE SCOREBOARD",
-          `Records analyzed: ${result.rowCount.toLocaleString()}`,
-          `Screening checks completed: ${policyChecks.length}`,
-          `Unique Records Flagged for Review: ${currentManualReviewRows.toLocaleString()} (${result.rowCount ? (currentManualReviewRows / result.rowCount * 100).toFixed(1) : "0.0"}%)`,
-          `Improvement opportunities identified: ${signalFindings.length}`,
-          `Highest-priority recommendation: ${priorityAction}`,
-          `Labor measurement status: ${hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"}`,
-          `Financial verification status: ${verifiedSavingsEstablished ? "Verified realized-savings evidence exists" : "Not established"}`,
+          { columns: ["Measure", "Current assessment"], columnWidths: [170, 346], kind: "tableHeader" },
+          { columns: ["Records analyzed", result.rowCount.toLocaleString()], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Screening checks completed", String(policyChecks.length)], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Unique Records Flagged for Review", `${currentManualReviewRows.toLocaleString()} (${result.rowCount ? (currentManualReviewRows / result.rowCount * 100).toFixed(1) : "0.0"}%)`], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Improvement opportunities identified", String(signalFindings.length)], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Highest-priority recommendation", priorityAction], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Labor measurement status", hasMeasuredLaborImpact ? "Measured" : laborBaseline ? "Approved estimate only; no measured release" : "Baseline not established"], columnWidths: [170, 346], kind: "tableRow" },
+          { columns: ["Financial verification status", verifiedSavingsEstablished ? "Verified realized-savings evidence exists" : "Not established"], columnWidths: [170, 346], kind: "tableRow" },
           "BOARDROOM SUMMARY",
           executiveSummary,
           "CUSTOMER VALUE RECEIPT",
           `Automated screening completed: ${policyChecks.filter((item) => item.status !== "not_evaluated").length} checks evaluated; ${policyChecks.filter((item) => item.status === "not_evaluated").length} not evaluated due to missing or insufficient source fields.`,
           `Screening findings identified: ${signalFindings.length}; recommendations prepared: ${topActions.length}. Findings are screening signals, not confirmed issues.`,
           "CUSTOMER VALUE STATUS",
-          ...statusRows,
+          { columns: ["Milestone", "Backend-recorded status"], columnWidths: [170, 346], kind: "tableHeader" },
+          ...statusRows.map((row) => {
+            const separator = row.indexOf(": ");
+            return { columns: [row.slice(0, separator), row.slice(separator + 2)], columnWidths: [170, 346], kind: "tableRow" as const };
+          }),
           "POTENTIAL LABOR OPPORTUNITY",
           ...laborLines,
           "NEXT CUSTOMER ACTION",
@@ -308,9 +317,8 @@ export async function executeCsvAudit(args: {
         pageBreakBefore: true,
         lines: [
           "OPERATIONAL FINDINGS BY CATEGORY",
-          "Category | Supporting record count | Severity | Finding",
-          ...(categoryLines.length ? categoryLines : ["No exceptions detected under the configured screening rules."]),
-          ...exceptionLines,
+          { columns: ["Category", "Records", "Severity", "Finding"], columnWidths: [118, 58, 62, 278], kind: "tableHeader" },
+          ...(categoryLines.length ? categoryLines : [{ columns: ["No exceptions detected", "0", "INFO", "No screening findings"], columnWidths: [118, 58, 62, 278], kind: "tableRow" as const }]),
           { text: "Open the authenticated customer workspace to review record-level evidence", url: workspaceUrl },
           "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
           "Priority indicates suggested sequencing. PRIORITIZE is not approval. Owners remain customer-designated; no action is represented as approved or completed without an authorized disposition.",
@@ -329,11 +337,12 @@ export async function executeCsvAudit(args: {
           `Customer organization: ${customerOrganization} | Source type: customer-uploaded CSV | Completed at: ${periodLabel}`,
           `Labor baseline: ${laborBaseline ? `version ${laborBaseline.version}, ${laborBaseline.approval_status}, source ${laborBaseline.baseline_source}, period ${laborBaseline.measurement_period_start} to ${laborBaseline.measurement_period_end}` : "No approved baseline available"}`,
           "METRIC EVIDENCE REGISTER",
-          `E1 | Unique Records Flagged for Review | Source asset ${assetId} | Method: distinct 1-based CSV source row numbers (header is row 1), unioned across all row-level screening signals | Period: this ingestion run only | Verification: automated screening | Audit run: ${run.id}`,
-          `E2 | Records screened | Source asset ${assetId} | Method: parsed data-row count | Period: this ingestion run only | Verification: parser output | Audit run: ${run.id}`,
-          `E3 | Screening findings | Source: deterministic screening engine | Method: count of generated findings | Period: this ingestion run only | Verification: rule output, not independently confirmed issues | Audit run: ${run.id}`,
-          `E4 | Missing cells | Source asset ${assetId} | Method: count of blank cells in parsed columns | Period: this ingestion run only | Verification: screening-derived | Audit run: ${run.id}`,
-          `E5 | Exact duplicate rows | Source asset ${assetId} | Method: exact SHA-256 row fingerprints; all members of duplicate groups are flagged | Period: this ingestion run only | Verification: exact-match screening | Audit run: ${run.id}`,
+          { columns: ["Ref", "Metric", "Source, method and verification"], columnWidths: [34, 132, 350], kind: "tableHeader" },
+          { columns: ["E1", "Unique Records Flagged for Review", `Source asset ${assetId}; distinct 1-based CSV source row numbers (header row is 1), unioned across threshold-qualified signals; this ingestion run only; automated screening; run ${run.id}.`], columnWidths: [34, 132, 350], kind: "tableRow" },
+          { columns: ["E2", "Records screened", `Source asset ${assetId}; parsed data-row count excluding header and blank lines; this ingestion run only; parser output; run ${run.id}.`], columnWidths: [34, 132, 350], kind: "tableRow" },
+          { columns: ["E3", "Screening findings", `Deterministic screening engine; generated signal count, not independently confirmed issues; this ingestion run only; run ${run.id}.`], columnWidths: [34, 132, 350], kind: "tableRow" },
+          { columns: ["E4", "Missing cells", `Source asset ${assetId}; blank cells in parsed columns; this ingestion run only; screening-derived; run ${run.id}.`], columnWidths: [34, 132, 350], kind: "tableRow" },
+          { columns: ["E5", "Exact duplicate rows", `Source asset ${assetId}; exact SHA-256 row fingerprints; all members of duplicate groups are included; this ingestion run only; run ${run.id}.`], columnWidths: [34, 132, 350], kind: "tableRow" },
           "RECORD IDENTITY AND PERIOD COMPARABILITY",
           `The current CSV review uses ingestion run ${run.id} plus the source row number as its evidence identity. A row number is not a stable business-record identifier. No claim is made that a transaction or entity in this upload is the same record as one in a prior upload. Cross-upload matching requires a verified tenant, source system, entity type and stable business key; these were not supplied as a governed identity mapping in this CSV upload.`,
           "CUSTOMER SCREENING RULES",
@@ -377,7 +386,7 @@ export async function executeCsvAudit(args: {
           subtitle: "Legacy PDF renderer active; report payload and evidence records are unchanged",
           sections: sections.map((section) => ({
             heading: section.heading,
-            lines: section.lines.map((line) => typeof line === "string" ? line : line.text)
+            lines: section.lines.map((line) => typeof line === "string" ? line : line.columns ? line.columns.join(" | ") : line.text || "")
           }))
         });
     if (pdf.byteLength > 9 * 1024 * 1024) {
