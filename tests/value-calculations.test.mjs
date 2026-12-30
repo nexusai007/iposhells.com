@@ -78,14 +78,16 @@ test("verified realized savings require unique source evidence and are grouped b
     { id:"feb", evidence_kind:"realized_savings", amount_minor_units:"1000", currency:"CAD", period_start:"2026-02-01", period_end:"2026-02-28", verification_status:"verified", supersedes_entry_id:null },
     { id:"no-source", evidence_kind:"realized_savings", amount_minor_units:"9000", currency:"CAD", period_start:"2026-01-01", period_end:"2026-01-31", verification_status:"verified", supersedes_entry_id:null },
     { id:"estimated", evidence_kind:"realized_savings", amount_minor_units:"8000", currency:"CAD", period_start:"2026-01-01", period_end:"2026-01-31", verification_status:"estimated", supersedes_entry_id:null },
-    { id:"duplicate-source", evidence_kind:"realized_savings", amount_minor_units:"7000", currency:"CAD", period_start:"2026-03-01", period_end:"2026-03-31", verification_status:"verified", supersedes_entry_id:null }
+    { id:"duplicate-source", evidence_kind:"realized_savings", amount_minor_units:"7000", currency:"CAD", period_start:"2026-03-01", period_end:"2026-03-31", verification_status:"verified", supersedes_entry_id:null },
+    { id:"duplicate-source-other", evidence_kind:"realized_savings", amount_minor_units:"6000", currency:"CAD", period_start:"2026-03-01", period_end:"2026-03-31", verification_status:"verified", supersedes_entry_id:null }
   ];
   const sources = [
     { evidence_entry_id:"old", source_version_id:"source-old" },
     { evidence_entry_id:"new", source_version_id:"source-new" },
     { evidence_entry_id:"new", source_version_id:"source-new-unique" },
     { evidence_entry_id:"feb", source_version_id:"source-feb" },
-    { evidence_entry_id:"duplicate-source", source_version_id:"source-new" }
+    { evidence_entry_id:"duplicate-source", source_version_id:"source-shared" },
+    { evidence_entry_id:"duplicate-source-other", source_version_id:"source-shared" }
   ];
   const result = summarizeVerifiedRealizedSavings(entries, sources);
   assert.equal(result.length, 2);
