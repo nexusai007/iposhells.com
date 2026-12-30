@@ -16,7 +16,7 @@ function fakeAdmin(options: Options = {}) {
       let payload: unknown;
       const builder: Record<string, any> = {
         select() { return builder; },
-        eq() { return builder; },
+        eq() { return builder; },\n        neq() { return builder; },\n        order() { return builder; },\n        limit() { return builder; },\n        maybeSingle: async () => ({ data: null, error: null }),
         insert(value: unknown) {
           action = "insert";
           payload = value;
@@ -87,13 +87,18 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     });
 
     assert.equal(result.auditRunId, "audit-run-1");
-    assert.equal(result.rowCount, 3);
+    assert.equal(result.rowCount, 3);\n    assert.equal(result.summary.manualReviewRows, 2);\n    assert.equal(result.summary.manualReviewPercent, 66.7);
     assert.ok(result.findingsCount >= 2);
 
     const upload = calls.find((call) => call.table === "storage" && call.action === "upload");
     assert.equal(upload?.bucket, "executive-reports");
     assert.ok(upload?.path?.startsWith("tenant-1/"));
     assert.ok(upload?.body?.toString("ascii").startsWith("%PDF-1.4"));
+    const pdfText = upload?.body?.toString("ascii") || "";
+    assert.match(pdfText, /CUSTOMER VALUE RECEIPT/);
+    assert.match(pdfText, /RECORDS REQUIRING MANUAL REVIEW: 2/);
+    assert.match(pdfText, /EVIDENCE APPENDIX/);
+    assert.doesNotMatch(pdfText, /Profile summary:/);
 
     const report = calls.find((call) => call.table === "executive_reports" && call.action === "insert");
     assert.equal((report?.payload as { status?: string }).status, "ready");
