@@ -4,6 +4,7 @@ import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
 import { calculateLaborOpportunity, calculateMeasuredHoursReleased, calculateValueOfMeasuredTimeReleased, formatCurrencyMinorUnits, formatHundredths, summarizeVerifiedNetFinancialBenefit, summarizeVerifiedRealizedSavings } from "./reports/value-calculations.ts";
 import { generateExecutivePdf as generateLegacyExecutivePdf } from "./reports/legacy-pdf.ts";
+import { buildReportFailureAlert, REPORT_FAILURE_ALERT_WINDOW_HOURS } from "./reports/failure-alert.ts";
 import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
 export async function executeCsvAudit(args: {
@@ -631,31 +632,22 @@ export async function executeCsvAudit(args: {
     }
     await markFailed(error);
     if (reportGenerationStarted) {
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const since = new Date(Date.now() - REPORT_FAILURE_ALERT_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
       const { data: recentFailures, error: failureLookupError } = await admin.from("audit_runs")
         .select("id")
         .eq("user_id", userId)
         .eq("status", "failed")
         .gte("created_at", since)
         .limit(3);
-      if (!failureLookupError && (recentFailures || []).length >= 3) {
-        await admin.from("automation_events").insert({
-          user_id: userId,
-          event_type: "executive_report.failure_threshold",
-          payload: {
-            audit_run_id: run.id,
-            failed_report_generations_last_24h: (recentFailures || []).length,
-            threshold: 3,
-            action_required: "Repeated executive report generation failures require operational investigation."
-          }
-        });
-      } else {
-        await admin.from("automation_events").insert({
-          user_id: userId,
-          event_type: "executive_report.generation_failed",
-          payload: { audit_run_id: run.id, alert_threshold: 3, window_hours: 24 }
-        });
-      }
+      const alert = !failureLookupError ? buildReportFailureAlert((recentFailures || []).length) : null;
+      await admin.from("automation_events").insert({
+        user_id: userId,
+        event_type: alert?.eventType || "executive_report.generation_failed",
+        payload: {
+          audit_run_id: run.id,
+          ...(alert?.payload || { alert_threshold: 3, window_hours: REPORT_FAILURE_ALERT_WINDOW_HOURS })
+        }
+      });
     }
     throw error;
   }
