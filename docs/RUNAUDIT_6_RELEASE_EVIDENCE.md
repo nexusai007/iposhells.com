@@ -1,5 +1,16 @@
 # RunAudit 6.0 release evidence ledger
 
+## Latest implementation addendum — 2026-12-30
+
+- Current verified development commit: `853d49adc4902a303c4fd95a2aedd591f0597de3`.
+- Exact-commit Vercel Preview deployment: https://iposhells-site-mv3qxxpcw-richs-projects-bbfddc43.vercel.app — READY.
+- Exact deployment build ran the complete `npm test` suite: **232 passed, 0 failed**; production build completed.
+- A page-one visual inspection of the prior rendered artifact found the confidentiality masthead and Executive Decision Brief heading too close. Added vertical separation and a regression assertion; the corrected assertion now passes in the exact-commit build.
+- The 8-fixture PDF artifact previously inspected confirms all eight variants rendered, including the large appendix (5 pages). `pdffonts` inspection confirms the current renderer still uses unembedded Helvetica Type 1 and Helvetica-Bold Type 1; font embedding remains open.
+- The official gold RA logo asset was found in the user's Library and inspected. It has not yet been integrated into the PDF.
+- The exact-head build confirms the recent financial reconciliation, failure-alert policy, and masthead-spacing changes compile and pass the full automated suite.
+- The latest PDF visual-render GitHub Actions artifact remains from an earlier successful workflow run; no fresh GitHub Actions PDF artifact was associated with commit `853d49a`. The latest Vercel build did run all 232 unit/regression tests, but did not run the separate Poppler page-render workflow.
+
 Updated: 2026-12-30
 Scope: isolated development branch and isolated Supabase test project only.
 Production: not deployed or modified.
