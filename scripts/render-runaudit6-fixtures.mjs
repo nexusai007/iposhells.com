@@ -10,13 +10,14 @@ const common = [
     "Customer organization: Example School District",
     "Reporting period: 2026-12-30 | Assessment type: initial CSV upload",
     "CUSTOMER VALUE SCOREBOARD",
-    "Records analyzed: 30",
-    "Screening checks completed: 4",
-    "Unique Records Flagged for Review: 8 (26.7%)",
-    "Improvement opportunities identified: 3",
-    "Highest-priority recommendation: HIGH: Triage recurring operational exceptions",
-    "Labor measurement status: Approved estimate only; no measured release",
-    "Financial verification status: Not established",
+    { columns: ["Measure", "Current assessment"], columnWidths: [170, 346], kind: "tableHeader" },
+    { columns: ["Records analyzed", "30"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Screening checks completed", "4"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Unique Records Flagged for Review", "8 (26.7%)"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Improvement opportunities identified", "3"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Highest-priority recommendation", "HIGH: Triage recurring operational exceptions"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Labor measurement status", "Approved estimate only; no measured release"], columnWidths: [170, 346], kind: "tableRow" },
+    { columns: ["Financial verification status", "Not established"], columnWidths: [170, 346], kind: "tableRow" },
     "BOARDROOM SUMMARY",
     "RunAudit analyzed the supplied records and identified eight unique records flagged for review. These are screening signals, not confirmed issues or verified savings.",
     "CUSTOMER VALUE RECEIPT",
@@ -34,10 +35,10 @@ const common = [
   ]},
   { heading: "Page 2 | Exception Intelligence & Action Plan", pageBreakBefore: true, lines: [
     "OPERATIONAL FINDINGS BY CATEGORY",
-    "Category | Supporting record count | Severity | Finding",
-    "operational exceptions | 4 | HIGH | Rejected or failed status values",
-    "data quality | 2 | MEDIUM | Missing required owner values",
-    "data quality | 2 | LOW | Exact duplicate rows",
+    { columns: ["Category", "Records", "Severity", "Finding"], columnWidths: [118, 58, 62, 278], kind: "tableHeader" },
+    { columns: ["Operational exceptions", "4", "HIGH", "Rejected or failed status values"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
+    { columns: ["Data quality", "2", "MEDIUM", "Missing required owner values"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
+    { columns: ["Data quality", "2", "LOW", "Exact duplicate rows"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
     "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
     "Priority indicates suggested sequencing. PRIORITIZE is not approval.",
     "1. HIGH: Triage recurring operational exceptions",
@@ -50,7 +51,10 @@ const common = [
     "Report UUID: 00000000-0000-4000-8000-000000000002",
     "Source asset UUID: 00000000-0000-4000-8000-000000000003",
     "METRIC EVIDENCE REGISTER",
-    "E1 | Unique Records Flagged for Review | Source row numbers unioned within this ingestion run only.",
+    { columns: ["Ref", "Metric", "Source, method and verification"], columnWidths: [34, 132, 350], kind: "tableHeader" },
+    { columns: ["E1", "Unique Records Flagged for Review", "Source row numbers unioned within this ingestion run only."], columnWidths: [34, 132, 350], kind: "tableRow" },
+    { columns: ["E2", "Records screened", "Parsed data-row count excluding header and blank lines."], columnWidths: [34, 132, 350], kind: "tableRow" },
+    { columns: ["E3", "Screening findings", "Generated signal count, not independently confirmed issues."], columnWidths: [34, 132, 350], kind: "tableRow" },
     "RECORD IDENTITY AND PERIOD COMPARABILITY",
     "No cross-upload transaction identity is claimed without tenant, source system, entity type and stable business key.",
     "CUSTOMER SCREENING RULES",
@@ -111,6 +115,30 @@ for (const fixture of fixtures) {
   const info = execFileSync("pdfinfo", [pdfPath], { encoding: "utf8" });
   const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0);
   if (pages < 3) throw new Error(`Fixture ${fixture.name} generated only ${pages} pages.`);
+  const bbox = execFileSync("pdftotext", ["-bbox", pdfPath, "-"], { encoding: "utf8" });
+  const pageBlocks = [...bbox.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)];
+  if (pageBlocks.length !== pages) throw new Error(`Fixture ${fixture.name}: PDF page geometry count does not match pdfinfo.`);
+  for (const [pageIndex, pageMatch] of pageBlocks.entries()) {
+    const pageWidth = Number(pageMatch[1]);
+    const pageHeight = Number(pageMatch[2]);
+    const words = [...pageMatch[3].matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([\s\S]*?)<\/word>/g)];
+    if (!words.length) throw new Error(`Fixture ${fixture.name}: page ${pageIndex + 1} is blank.`);
+    for (const word of words) {
+      const [, xMin, yMin, xMax, yMax] = word;
+      if (Number(xMin) < 8 || Number(xMax) > pageWidth - 8 || Number(yMin) < 8 || Number(yMax) > pageHeight - 8) {
+        throw new Error(`Fixture ${fixture.name}: text extends outside the printable page on page ${pageIndex + 1}.`);
+      }
+    }
+  }
+  const pageTexts = text.split("\f").filter((page) => page.trim());
+  if (pageTexts.length !== pages) throw new Error(`Fixture ${fixture.name}: unexpected blank or missing page.`);
+  for (const [pageIndex, pageText] of pageTexts.entries()) {
+    const pageLines = pageText.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!pageLines.length) throw new Error(`Fixture ${fixture.name}: page ${pageIndex + 1} has no readable content.`);
+    if (pageLines.some((line, index) => /^Page [1-3] \|/.test(line) && !pageLines[index + 1])) {
+      throw new Error(`Fixture ${fixture.name}: orphaned section heading on page ${pageIndex + 1}.`);
+    }
+  }
   const prefix = join(root, fixture.name);
   execFileSync("pdftoppm", ["-png", "-r", "120", pdfPath, prefix]);
   const images = readdirSync(root).filter((name) => name.startsWith(fixture.name + "-") && name.endsWith(".png"));
@@ -121,7 +149,7 @@ for (const fixture of fixtures) {
     const height = image.readUInt32BE(20);
     if (width < 900 || height < 1100 || image.length < 5000) throw new Error(`Fixture ${fixture.name} produced an invalid or blank page image: ${imageName}`);
   }
-  summary.push({ fixture: fixture.name, pages, renderedImages: images.length, pdfBytes: pdf.length, visualReferenceComparison: "pending approved baseline" });
+  summary.push({ fixture: fixture.name, pages, renderedImages: images.length, pdfBytes: pdf.length, visualReferenceComparison: "candidate pages rendered; human-approved baseline not yet established", layoutBounds: "passed" });
 }
 writeFileSync(join(root, "regression-summary.json"), JSON.stringify(summary, null, 2));
 console.log(JSON.stringify(summary, null, 2));
