@@ -1,4 +1,4 @@
-type ReportLine = { text: string; bold?: boolean };
+type ReportLine = { text: string; bold?: boolean; size?: number };
 
 function ascii(value: unknown): string {
   return String(value ?? "").replace(/[^\x20-\x7E]/g, "?");
@@ -28,13 +28,13 @@ export function generateExecutivePdf(args: {
   sections: Array<{ heading: string; lines: string[] }>;
 }): Buffer {
   const reportLines: ReportLine[] = [
-    { text: args.title, bold: true },
-    { text: args.subtitle },
-    { text: "CONFIDENTIAL - CUSTOMER WORKSPACE" },
+    { text: args.title, bold: true, size: 18 },
+    { text: args.subtitle, size: 10 },
+    { text: "CONFIDENTIAL - CUSTOMER WORKSPACE", size: 8 },
     { text: "" }
   ];
   for (const section of args.sections) {
-    reportLines.push({ text: section.heading.toUpperCase(), bold: true });
+    reportLines.push({ text: section.heading.toUpperCase(), bold: true, size: 12 });
     for (const line of section.lines) {
       for (const wrapped of wrap(line)) reportLines.push({ text: wrapped });
     }
@@ -57,7 +57,7 @@ export function generateExecutivePdf(args: {
     pageIds.push(pageId);
     const commands = ["BT", "/F1 10 Tf", "48 748 Td", "14 TL"];
     for (const line of pageLines) {
-      commands.push(`/${line.bold ? "F2" : "F1"} 10 Tf`);
+      commands.push(`/${line.bold ? "F2" : "F1"} ${line.size || 9} Tf`);
       commands.push(`(${escapePdf(line.text)}) Tj`);
       commands.push("T*");
     }
