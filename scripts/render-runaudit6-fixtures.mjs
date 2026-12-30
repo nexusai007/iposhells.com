@@ -39,11 +39,15 @@ const common = [
     { columns: ["Operational exceptions", "4", "HIGH", "Rejected or failed status values"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
     { columns: ["Data quality", "2", "MEDIUM", "Missing required owner values"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
     { columns: ["Data quality", "2", "LOW", "Exact duplicate rows"], columnWidths: [118, 58, 62, 278], kind: "tableRow" },
-    "EXECUTIVE ACTION PLAN | TOP 3 PRIORITIES",
+    "EXECUTIVE ACTION PLAN | PRIORITY RECOMMENDATIONS",
     "Priority indicates suggested sequencing. PRIORITIZE is not approval.",
     "1. HIGH: Triage recurring operational exceptions",
     "Owner: Unassigned - customer to designate | Status: PRIORITIZE - approval not recorded",
-    "Open the related ticket in your authenticated RunAudit workspace"
+    "Open the related ticket in your authenticated RunAudit workspace",
+    "2. MEDIUM: Validate missing ownership data",
+    "Owner: Unassigned - customer to designate | Status: RECOMMENDED - approval not recorded",
+    "3. LOW: Review duplicate source records",
+    "Owner: Unassigned - customer to designate | Status: RECOMMENDED - approval not recorded"
   ]},
   { heading: "Page 3 | Appendix - Evidence & Methodology", pageBreakBefore: true, lines: [
     "RUN IDENTIFIERS AND SOURCE REFERENCES",
