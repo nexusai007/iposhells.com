@@ -24,3 +24,20 @@ test("password recovery always returns to the canonical reset screen, not the ho
   assert.equal(redirect.searchParams.get("next"), "/auth/reset-password");
   assert.notEqual(redirect.pathname, "/");
 });
+
+import { passwordRecoveryCallbackDestination } from "../lib/auth/password-recovery.ts";
+
+test("successful recovery callback opens the dedicated password form", () => {
+  assert.equal(passwordRecoveryCallbackDestination("/auth/reset-password", true), "/auth/reset-password");
+});
+
+test("failed recovery callback stays on password recovery and never sends customers home", () => {
+  assert.equal(
+    passwordRecoveryCallbackDestination("/auth/reset-password", false),
+    "/auth/forgot-password?error=reset_link_invalid",
+  );
+});
+
+test("failed non-recovery callback returns to sign-in rather than the homepage", () => {
+  assert.equal(passwordRecoveryCallbackDestination("/dashboard/command-center", false), "/auth/login?error=confirmation");
+});
