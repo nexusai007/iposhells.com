@@ -101,7 +101,7 @@ test("oversized appendix table cells paginate without losing content", () => {
   });
   const source = pdf.toString("ascii");
   const text = extractPdfText(pdf);
-  assert.ok((source.match(/\/Type \/Page\\b/g) || []).length > 3, "long table cell should paginate beyond the three executive pages");
+  assert.ok((source.match(/\/Type \/Page\b/g) || []).length > 3, "long table cell should paginate beyond the three executive pages");
   assert.match(text, /EvidenceFragment1/);
   assert.match(text, /EvidenceFragment700/);
   assert.ok((text.match(/Evidence/g) || []).length > 1, "table header or evidence content must be preserved across continuation pages");
