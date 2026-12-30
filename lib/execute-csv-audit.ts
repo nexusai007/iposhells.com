@@ -365,6 +365,7 @@ export async function executeCsvAudit(args: {
         ])
     ];
     const zeroFindings = signalFindings.length === 0;
+    const negativeMeasuredEfficiency = hasMeasuredLaborImpact && measuredHoursReleasedHundredths < 0n;
     const statusRows = [
       `Assessment completed: YES - audit run ${run.id} completed after report registration.`,
       `Opportunities identified: ${signalFindings.length ? "YES - " + signalFindings.length + " screening opportunities" : "NO - no exceptions detected under the configured screening rules"}.`,
@@ -376,7 +377,6 @@ export async function executeCsvAudit(args: {
     const nextMilestone = optimization?.status === "active" && optimization.next_run_at
       ? `Next scheduled optimization milestone: ${new Date(optimization.next_run_at).toLocaleString("en-CA")} (cadence ${optimization.cadence_days} days). This CSV assessment itself was initiated by a manual upload; scheduled execution must not be confused with automatic source-system refresh.`
       : "Next improvement milestone: Review and disposition prioritized actions, then upload the next comparable CSV export. No active scheduled optimization milestone is recorded.";
-    const negativeMeasuredEfficiency = hasMeasuredLaborImpact && measuredHoursReleasedHundredths < 0n;
     const executiveSummary = negativeMeasuredEfficiency
       ? "Operational Efficiency Requires Attention. Measured processing effort increased compared with the approved baseline. Review the available evidence and priority recommendations to determine the contributing factors."
       : zeroFindings
