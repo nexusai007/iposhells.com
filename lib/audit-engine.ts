@@ -52,7 +52,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     const missing = records.reduce((count, row) => count + (blank(row[column]) ? 1 : 0), 0);
     missingCells += missing;
     const rate = pct(missing, records.length);
-    if (rate >= policies.missingValuePercent) {
+    if (missing > 0 && rate >= policies.missingValuePercent) {
       const severity = rate >= 30 ? "high" : rate >= 15 ? "medium" : "low";
       findings.push({
         severity,
@@ -129,7 +129,7 @@ export function analyzeCsv(content: string, policies: CustomerScreeningPolicies 
     const stale = valid.filter((date) => date < now - policies.staleDays * 86400000).length;
     const staleRate = pct(stale, valid.length);
     freshnessEvaluated = valid.length >= Math.max(5, Math.floor(records.length * 0.25));
-    if (freshnessEvaluated && staleRate >= policies.staleRecordPercent) {
+    if (freshnessEvaluated && stale > 0 && staleRate >= policies.staleRecordPercent) {
       findings.push({
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
