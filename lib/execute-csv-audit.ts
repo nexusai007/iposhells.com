@@ -124,7 +124,8 @@ export async function executeCsvAudit(args: {
             `Previous completed review: ${previousManualReviewRows.toLocaleString()} of ${previousRowCount.toLocaleString()} records required review (${(previousManualReviewRows / previousRowCount * 100).toFixed(1)}%).`,
             `Current versus previous review workload: ${currentManualReviewRows - previousManualReviewRows > 0 ? "+" : ""}${(currentManualReviewRows - previousManualReviewRows).toLocaleString()} records requiring review. This is a workload comparison, not a verified count of actions resolved.`,
           ] : ["This report establishes the first comparable manual-review workload baseline for this account."]),
-          "Exceptions confirmed resolved since the previous run: Not measurable from a CSV snapshot alone; confirmed closure requires tracked action dispositions.",\n          "Labor figures are planning estimates based on customer-supplied assumptions. They are not verified savings, accounting losses, or guaranteed cost reductions.",
+          "Exceptions confirmed resolved since the previous run: Not measurable from a CSV snapshot alone; confirmed closure requires tracked action dispositions.",
+          "Labor figures are planning estimates based on customer-supplied assumptions. They are not verified savings, accounting losses, or guaranteed cost reductions.",
         ]
       },
       {
