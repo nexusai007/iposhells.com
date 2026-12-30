@@ -6,8 +6,8 @@ import { DEFAULT_CUSTOMER_SCREENING_POLICIES, validateCustomerScreeningPolicies 
 test("customer policy validator rejects out-of-range and unknown thresholds",()=>{
   assert.equal(validateCustomerScreeningPolicies({missingValuePercent:101}),null);
   assert.equal(validateCustomerScreeningPolicies({staleDays:0}),null);
-  assert.equal(validateCustomerScreeningPolicies({unexpected:1}),null);
-  assert.deepEqual(validateCustomerScreeningPolicies({missingValuePercent:12}),{...DEFAULT_CUSTOMER_SCREENING_POLICIES,missingValuePercent:12});
+  assert.equal(validateCustomerScreeningPolicies({unexpected:1}),null);\n  assert.equal(validateCustomerScreeningPolicies({laborCostPerHour:0}),null);\n  assert.equal(validateCustomerScreeningPolicies({laborCostCurrency:"cad"}),null);
+  assert.deepEqual(validateCustomerScreeningPolicies({missingValuePercent:12,laborCostPerHour:45,minutesPerException:15,laborCostCurrency:"CAD"}),{...DEFAULT_CUSTOMER_SCREENING_POLICIES,missingValuePercent:12,laborCostPerHour:45,minutesPerException:15,laborCostCurrency:"CAD"});
 });
 
 test("CSV screening applies customer-specific thresholds to findings and report policy evidence",()=>{
