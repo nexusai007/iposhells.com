@@ -36,7 +36,7 @@ Password recovery must always land on the dedicated reset form on the canonical 
 
 ## Gate 7 — Merge, exact-head CI, migration and production release
 Status: BLOCKED.
-The feature branch is 298 commits ahead and 2 commits behind main and has diverged from the merge base. GitHub currently reports the PR as not mergeable. Reconcile main without force-pushing over work, review conflicts, then require passing Actions on the exact final head (full tests, focused 5.0 suite, production build/type checks, dependency audit and security probes). Recheck production migration preflight, backup and rollback plan. Only then consider production migrations and deployment with explicit release approval.
+PR #52 is currently mergeable and the feature branch was reconciled with main, but it remains Draft. A later pricing CTA correction is being validated on the feature branch. Require all Actions to pass on the exact final head (full tests, focused 5.0 suite, production build/type checks, dependency audit and security probes). Recheck production migration preflight, backup and rollback plan. Do not merge, apply Production migrations, or deploy until all external/customer gates are closed and explicit release approval is given.
 
 ## External prerequisites — no secret values in chat
 - Intuit Sandbox Client ID and Client Secret configured in the correct Vercel Preview branch environment.
@@ -64,3 +64,14 @@ The feature branch is 298 commits ahead and 2 commits behind main and has diverg
 - Intuit Preview Client ID, Client Secret and webhook verifier token were checked by presence only (secret values were not exposed); all three are empty. Real QuickBooks OAuth cannot proceed until valid sandbox credentials are securely populated in the correct Preview branch.
 - Remaining customer/provider gates are unchanged: guest checkout and post-payment account claim; six hosted TEST payments; real QuickBooks OAuth/sync/webhook; authenticated two-customer upload/private PDF ownership; full Auth/Storage/Vault recovery; real mailbox password-recovery delivery/click; and the Free-plan leaked-password-protection limitation.
 - No LIVE Stripe catalog/settings/charge, Production database migration/data write, or Production deployment was performed.
+
+
+## Verification update — 2026-12-30, follow-up review
+
+- Re-read the actual checkout, webhook, reconciliation, pricing and catalog implementations rather than relying only on the earlier gate summary.
+- Confirmed a material journey mismatch: `app/api/stripe/checkout/route.ts` returns HTTP 401 unless a Supabase user is already authenticated, and `app/checkout/page.tsx` redirects unauthenticated visitors to sign-in before payment. This is not the agreed visitor → pay → create/verify account journey. The current `pending_checkouts` schema requires `user_id NOT NULL`, so changing only the UI would be unsafe; a proper single-use guest-intent and verified account-claim design is required. No partial guest-checkout bypass was added.
+- Confirmed webhook and reconciliation currently depend on the pre-bound authenticated user and check the pending reference, package, interval, configured price, currency, amount, subscription status and Stripe customer linkage. These protections must be preserved and extended—not weakened—when guest claims are implemented.
+- Fixed a customer-facing pricing mismatch: the plan-card CTAs previously described ROI/opportunity calculation while linking directly to checkout. They now accurately say “Choose Enterprise Suite” or “Choose [package]”.
+- Six hosted TEST payments remain uncompleted; QuickBooks Sandbox provider credentials remain absent; deployed two-customer isolation, real mailbox click-through, and full Auth/Storage/Vault recovery remain unproven. Supabase leaked-password protection remains unavailable on the current Free plan.
+- Production migration inventory was rechecked: Production remains on the pre-5.0 migration set, while the isolated TEST project contains the additional operational-intelligence migrations. No Production migration or data write was made.
+- Do not mark any external or deployed end-to-end gate complete based on unit tests, synthetic tests, or unauthenticated HTTP probes.
