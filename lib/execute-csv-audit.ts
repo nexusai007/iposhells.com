@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { analyzeCsv } from "./audit-engine.ts";
 import { generateExecutivePdf } from "./reports/pdf.ts";
+import { calculateLaborOpportunity, calculateMeasuredHoursReleased, formatHundredths } from "./reports/value-calculations.ts";
 import { generateExecutivePdf as generateLegacyExecutivePdf } from "./reports/legacy-pdf.ts";
 import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
@@ -60,24 +61,21 @@ export async function executeCsvAudit(args: {
       .order("version", { ascending: false }).limit(1).maybeSingle();
     // Missing baseline schema in an older preview is fail-closed: no estimate is shown.
     const laborBaseline = baselineResult.error ? null : baselineResult.data;
-    const eligibleReviewCount = laborBaseline
-      ? Math.round(currentManualReviewRows * Number(laborBaseline.eligible_review_percent) / 100) : null;
-    const roundDiv = (numerator: bigint, denominator: bigint) =>
-      (numerator + denominator / 2n) / denominator;
-    const rateTenThousand = laborBaseline
-      ? BigInt(Math.round(Number(laborBaseline.loaded_hourly_rate) * 10000)) : null;
-    const minutesHundredths = laborBaseline
-      ? BigInt(Math.round(Number(laborBaseline.average_review_minutes) * 100)) : null;
-    const reviewHoursHundredths = laborBaseline && eligibleReviewCount !== null && minutesHundredths !== null
-      ? roundDiv(BigInt(eligibleReviewCount) * minutesHundredths, 60n) : null;
-    const avoidableHoursHundredths = reviewHoursHundredths !== null && laborBaseline
-      ? roundDiv(reviewHoursHundredths * BigInt(Math.round(Number(laborBaseline.potential_avoidable_percent) * 100)), 10000n) : null;
-    const reviewCostMinorUnits = reviewHoursHundredths !== null && rateTenThousand !== null
-      ? roundDiv(reviewHoursHundredths * rateTenThousand, 10000n) : null;
-    const potentialAvoidableValueMinorUnits = avoidableHoursHundredths !== null && rateTenThousand !== null
-      ? roundDiv(avoidableHoursHundredths * rateTenThousand, 10000n) : null;
-    const hoursText = (hundredths: bigint | null) => hundredths === null
-      ? "Not established" : `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, "0")}`;
+    const laborOpportunity = laborBaseline
+      ? calculateLaborOpportunity(currentManualReviewRows, {
+          loaded_hourly_rate: laborBaseline.loaded_hourly_rate,
+          average_review_minutes: laborBaseline.average_review_minutes,
+          eligible_review_percent: laborBaseline.eligible_review_percent,
+          potential_avoidable_percent: laborBaseline.potential_avoidable_percent,
+          currency: laborBaseline.currency
+        })
+      : null;
+    const eligibleReviewCount = laborOpportunity?.eligibleReviewCount ?? null;
+    const reviewHoursHundredths = laborOpportunity ? BigInt(laborOpportunity.reviewHoursHundredths) : null;
+    const avoidableHoursHundredths = laborOpportunity ? BigInt(laborOpportunity.potentialAvoidableHoursHundredths) : null;
+    const reviewCostMinorUnits = laborOpportunity ? BigInt(laborOpportunity.estimatedReviewCostMinorUnits) : null;
+    const potentialAvoidableValueMinorUnits = laborOpportunity ? BigInt(laborOpportunity.potentialAvoidableValueMinorUnits) : null;
+    const hoursText = (hundredths: bigint | null) => hundredths === null ? "Not established" : formatHundredths(hundredths);
     const formatMinor = (minor: bigint | null, currency: string) => {
       if (minor === null) return "Not established";
       const major = Number(minor) / 100;
@@ -216,12 +214,12 @@ export async function executeCsvAudit(args: {
     for (const interventionId of interventionIds) {
       const items = measurements.filter((item) => item.intervention_id === interventionId && item.metric_key === "review_hours" && item.unit.toLowerCase() === "hours");
       const baseline = items.filter((item) => item.measurement_type === "baseline").sort((a,b) => b.measured_at.localeCompare(a.measured_at))[0];
-      const followUp = items.filter((item) => ["follow_up","implementation"].includes(item.measurement_type)).sort((a,b) => b.measured_at.localeCompare(a.measured_at))[0];
+      const followUp = items.filter((item) => ["follow_up","recurrence"].includes(item.measurement_type)).sort((a,b) => b.measured_at.localeCompare(a.measured_at))[0];
       if (!baseline || !followUp) continue;
       const duration = (period: string, end: string) => Math.round((Date.parse(end) - Date.parse(period)) / 86400000);
       if (duration(baseline.period_start, baseline.period_end) !== duration(followUp.period_start, followUp.period_end)) continue;
-      const delta = Number(baseline.numeric_value) - Number(followUp.numeric_value);
-      if (Number.isFinite(delta)) measuredHoursReleasedByIntervention.set(interventionId, delta);
+      const deltaHundredths = calculateMeasuredHoursReleased(baseline.numeric_value, followUp.numeric_value);
+      measuredHoursReleasedByIntervention.set(interventionId, Number(BigInt(deltaHundredths)) / 100);
     }
     const measuredHoursReleased = [...measuredHoursReleasedByIntervention.values()].reduce((sum, value) => sum + value, 0);
     const hasMeasuredLaborImpact = measuredHoursReleasedByIntervention.size > 0;
