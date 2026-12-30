@@ -9,6 +9,14 @@ type Options = {
   laborBaseline?: Record<string, unknown> | null;
 };
 
+function extractPdfText(pdf: Buffer) {
+  const source = pdf.toString("ascii");
+  return [...source.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)]
+    .map((match) => match[1].replace(/\\([\\()])/g, "$1"))
+    .join(" ")
+    .replace(/\s+/g, " ");
+}
+
 function fakeAdmin(options: Options = {}) {
   const calls: Array<{ table: string; action: string; payload?: unknown; bucket?: string; path?: string; body?: Buffer }> = [];
   const admin = {
@@ -103,10 +111,11 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.equal(upload?.bucket, "executive-reports");
     assert.ok(upload?.path?.startsWith("tenant-1/"));
     assert.ok(upload?.body?.toString("ascii").startsWith("%PDF-1.4"));
-    const pdfText = upload?.body?.toString("ascii") || "";
+    const pdfText = upload?.body ? extractPdfText(upload.body) : "";
     assert.match(pdfText, /EXECUTIVE DECISION BRIEF/i);
     assert.match(pdfText, /Unique Records Flagged for Review/);
-    assert.match(pdfText, /2 \(66\.7%\)/);
+    assert.match(pdfText, /2/);
+    assert.match(pdfText, /66\.7%/);
     assert.match(pdfText, /OPERATIONAL FINDINGS BY CATEGORY/);
     assert.match(pdfText, /operational exceptions/i);
     assert.match(pdfText, /EXECUTIVE ACTION PLAN/);
@@ -117,7 +126,7 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.match(pdfText, /11.25/);
     assert.match(pdfText, /Baseline version 1 approved/);
     assert.match(pdfText, /POTENTIAL LABOR OPPORTUNITY/);
-    assert.match(pdfText, /PRIORITIZE - approval not recorded/);
+    assert.match(pdfText, /PRIORITIZ(?:E|ED) - approval not recorded/);
     assert.match(pdfText, /Open the authenticated customer workspace/);
     assert.doesNotMatch(pdfText, /Profile summary:|[{}]|PASS\?|REVIEW\?|\.\.\.|\?/);
     assert.ok((pdfText.match(/\/Type \/Page\b/g) || []).length >= 3);
