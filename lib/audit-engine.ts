@@ -1,5 +1,6 @@
 import { parse } from "csv-parse/sync";
 import { createHash } from "node:crypto";
+import { DEFAULT_CUSTOMER_SCREENING_POLICIES, type CustomerScreeningPolicies } from "./intelligence/customer-screening-policies.ts";
 
 export type AuditFinding = {
   severity: "critical" | "high" | "medium" | "low" | "info";
@@ -28,7 +29,7 @@ export type CsvAuditResult = {
 const blank = (value: unknown) => value === null || value === undefined || String(value).trim() === "";
 const pct = (count: number, total: number) => total ? Math.round(count / total * 1000) / 10 : 0;
 
-export function analyzeCsv(content: string): CsvAuditResult {
+export function analyzeCsv(content: string, policies: CustomerScreeningPolicies = DEFAULT_CUSTOMER_SCREENING_POLICIES): CsvAuditResult {
   const records = parse(content, {
     columns: true,
     skip_empty_lines: true,
@@ -51,7 +52,7 @@ export function analyzeCsv(content: string): CsvAuditResult {
     const missing = records.reduce((count, row) => count + (blank(row[column]) ? 1 : 0), 0);
     missingCells += missing;
     const rate = pct(missing, records.length);
-    if (rate >= 5) {
+    if (rate >= policies.missingValuePercent) {
       const severity = rate >= 30 ? "high" : rate >= 15 ? "medium" : "low";
       findings.push({
         severity,
@@ -80,7 +81,7 @@ export function analyzeCsv(content: string): CsvAuditResult {
   }
 
   const duplicateRate = pct(duplicateRows, records.length);
-  if (duplicateRows) {
+  if (duplicateRows && duplicateRate >= policies.duplicatePercent) {
     findings.push({
       severity: duplicateRate >= 10 ? "high" : "medium",
       category: "data_quality",
@@ -103,7 +104,7 @@ export function analyzeCsv(content: string): CsvAuditResult {
   if (statusColumn) {
     const failed = records.filter((row) => /fail|error|reject|overdue|blocked|exception/i.test(String(row[statusColumn] || ""))).length;
     const failureRate = pct(failed, records.length);
-    if (failed) {
+    if (failed && failureRate >= policies.statusExceptionPercent) {
       findings.push({
         severity: failureRate >= 15 ? "high" : failureRate >= 5 ? "medium" : "low",
         category: "operational_exceptions",
@@ -125,10 +126,10 @@ export function analyzeCsv(content: string): CsvAuditResult {
   if (dateColumn) {
     const now = Date.now();
     const valid = records.map((row) => Date.parse(String(row[dateColumn] || ""))).filter(Number.isFinite);
-    const stale = valid.filter((date) => date < now - 90 * 86400000).length;
+    const stale = valid.filter((date) => date < now - policies.staleDays * 86400000).length;
     const staleRate = pct(stale, valid.length);
     freshnessEvaluated = valid.length >= Math.max(5, Math.floor(records.length * 0.25));
-    if (freshnessEvaluated && staleRate >= 20) {
+    if (freshnessEvaluated && staleRate >= policies.staleRecordPercent) {
       findings.push({
         severity: staleRate >= 60 ? "high" : "medium",
         category: "process_freshness",
@@ -150,28 +151,28 @@ export function analyzeCsv(content: string): CsvAuditResult {
       policy_id: "data_completeness",
       name: "Data completeness",
       status: findings.some((finding) => finding.title.startsWith("Missing values in ")) ? "review" : "pass",
-      rule: "Review any column with at least 5% missing values.",
+      rule: `Review any column with at least ${policies.missingValuePercent}% missing values.`,
       evidence: { columns_reviewed: columnStats.length, columns_flagged: columnStats.filter((column) => column.missingPercent >= 5).length }
     },
     {
       policy_id: "duplicate_records",
       name: "Duplicate record screening",
       status: duplicateRows > 0 ? "review" : "pass",
-      rule: "Review exact duplicate rows across all uploaded columns.",
+      rule: `Review exact duplicate rows across all uploaded columns when the duplicate rate reaches ${policies.duplicatePercent}%.`,
       evidence: { duplicate_rows: duplicateRows, total_rows: records.length }
     },
     {
       policy_id: "status_exceptions",
       name: "Operational status exceptions",
       status: !statusColumn ? "not_evaluated" : findings.some((finding) => finding.category === "operational_exceptions") ? "review" : "pass",
-      rule: "Review status values containing failure, error, reject, overdue, blocked or exception indicators.",
+      rule: `Review status values containing failure, error, reject, overdue, blocked or exception indicators when they reach ${policies.statusExceptionPercent}%.`,
       evidence: { status_column: statusColumn || null }
     },
     {
       policy_id: "record_freshness",
       name: "Record freshness",
       status: !dateColumn || !freshnessEvaluated ? "not_evaluated" : findings.some((finding) => finding.category === "process_freshness") ? "review" : "pass",
-      rule: "Review date fields where at least 20% of a sufficiently sized valid sample is older than 90 days.",
+      rule: `Review date fields where at least ${policies.staleRecordPercent}% of a sufficiently sized valid sample is older than ${policies.staleDays} days.`,
       evidence: { date_column: dateColumn || null }
     }
   ];
@@ -208,7 +209,8 @@ export function analyzeCsv(content: string): CsvAuditResult {
       duplicatePercent: duplicateRate,
       checksRun: 4,
       analysisType: "deterministic_csv_profile",
-      policyScreeningType: "baseline_csv_policy_screening",
+      policyScreeningType: "customer_configurable_csv_policy_screening",
+      appliedCustomerPolicies: policies,
       policyChecks,
       complianceDisclaimer: "Baseline screening rules only. Customer-specific legal, regulatory and contractual obligations are not evaluated.",
       limitations: "Automated screening of the uploaded CSV only; findings require business context and do not constitute assurance, compliance certification, or verified financial savings.",
