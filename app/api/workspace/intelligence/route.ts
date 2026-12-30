@@ -205,6 +205,8 @@ export async function GET() {
         source_version_id: version?.id || null,
         status: typeof data.status === "string" ? data.status : "unknown",
         owner: typeof data.owner === "string" ? data.owner : null,
+        reason_code: typeof data.reason_code === "string" ? data.reason_code : typeof data.error_code === "string" ? data.error_code : null,
+        source_system: typeof data.source_system === "string" ? data.source_system : typeof data.source === "string" ? data.source : typeof data.system === "string" ? data.system : null,
         source_updated_at: row.source_updated_at || (typeof data.updated_at === "string" ? data.updated_at : null),
         observed_at: version?.created_at || row.source_updated_at || null,
       };
