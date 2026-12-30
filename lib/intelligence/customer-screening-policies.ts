@@ -3,14 +3,22 @@ export type CustomerScreeningPolicies = {
   duplicatePercent: number;
   statusExceptionPercent: number;
   staleRecordPercent: number;
-  staleDays: number;\n  laborCostPerHour: number | null;\n  minutesPerException: number | null;\n  laborCostCurrency: string | null;\n};
+  staleDays: number;
+  laborCostPerHour: number | null;
+  minutesPerException: number | null;
+  laborCostCurrency: string | null;
+};
 
 export const DEFAULT_CUSTOMER_SCREENING_POLICIES: CustomerScreeningPolicies = {
   missingValuePercent: 5,
   duplicatePercent: 0,
   statusExceptionPercent: 5,
   staleRecordPercent: 20,
-  staleDays: 90,\n  laborCostPerHour: null,\n  minutesPerException: null,\n  laborCostCurrency: null,\n};
+  staleDays: 90,
+  laborCostPerHour: null,
+  minutesPerException: null,
+  laborCostCurrency: null,
+};
 
 export function validateCustomerScreeningPolicies(value: unknown): CustomerScreeningPolicies | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
