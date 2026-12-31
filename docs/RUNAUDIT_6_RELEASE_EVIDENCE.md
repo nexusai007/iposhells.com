@@ -121,3 +121,12 @@ No production deployment, live Stripe pricing/payment link, webhook, customer en
 - Automated tests cover the known compromised-password example, zero-count padding, and fail-closed service errors. This is a compensating control for the RunAudit web flows, not equivalent to Supabase's project-wide Auth protection: direct calls to Supabase Auth outside the RunAudit UI are not covered. The Supabase advisor warning remains open.
 - The latest Vercel Preview for the code head is READY: https://iposhells-site-3ke8lwj7i-richs-projects-bbfddc43.vercel.app. The stable 6.0 branch alias remains https://iposhells-site-git-feat-runaudit-8445c0-richs-projects-bbfddc43.vercel.app.
 - No Production setting or migration has been changed. Production still lacks the two 6.0 tables verified above; the actual authenticated browser journey and operational alert delivery remain unverified.
+
+
+## Test-mode webhook wiring — 2026-12-31
+
+- Confirmed the linked Stripe account is Merchant Billing Corp in test mode (`livemode=false`); no live account mutation was made.
+- Created enabled test webhook endpoint `we_1Usko8Dd0PrmDARoqt5hYeCv` for the RunAudit 6.0 stable Preview webhook alias. It subscribes to the same 16 Checkout, subscription, invoice, dispute, refund, and early-fraud events as the existing certification endpoint.
+- Added its signing secret as a sensitive, branch-specific Vercel Preview variable `STRIPE_WEBHOOK_SECRET`; the existing global Preview API key remains test mode. Production Stripe variables and webhook endpoint are untouched.
+- Redeployed the 6.0 Preview after adding the branch-specific secret. Redeployment `dpl_dFkV86FB85LK8y8JS6XQLwB7MiqT` is READY.
+- The endpoint is configured but a real Checkout completion and successful webhook delivery have not yet been exercised. Do not mark the payment lifecycle gate passed until a test-mode event is observed at the new endpoint and the matching workspace entitlement is verified.
