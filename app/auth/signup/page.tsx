@@ -34,6 +34,18 @@ export default function SignupPage() {
     const passwordError = validateCustomerPassword(password);
     if (passwordError) { setMessage(passwordError); setBusy(false); return; }
     try {
+      const screeningResponse = await fetch("/api/auth/password-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ password }),
+      });
+      if (!screeningResponse.ok) throw new Error("Password security screening is temporarily unavailable. Please try again.");
+      const screening = await screeningResponse.json() as { compromised?: boolean };
+      if (screening.compromised) {
+        setMessage("This password appears in known data breaches. Choose a different password.");
+        return;
+      }
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email,
         password,
