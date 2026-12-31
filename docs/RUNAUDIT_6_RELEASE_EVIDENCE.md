@@ -1,6 +1,20 @@
 # RunAudit 6.0 release evidence ledger
 
-## Latest implementation addendum — 2026-12-30
+## Latest verification addendum — 2026-12-31
+
+- Latest branch head at verification: `badf7e6ea66889d4cecea47ade83aa550f27c37f`.
+- Exact-head Vercel deployment is READY: https://iposhells-site-33tqib4gy-richs-projects-bbfddc43.vercel.app
+- Exact-head GitHub Actions PDF quality workflow completed successfully (run 52818243029), including the complete automated test suite, production build, and Poppler render/inspection step.
+- All 8 synthetic fixtures rendered into 26 PNG page images: original 30-record assessment (3), zero findings (3), missing labor baseline (3), negative measured savings (3), overlapping findings (3), large assessment (5), long customer name/description (3), and Unicode/currency (3). Layout bounds and workflow checks passed.
+- I inspected the fresh exact-head page-one image. The confidentiality label and Executive Decision Brief heading are now visibly separated; the previous crowding defect is corrected.
+- Exact-head PDF artifact: https://github.com/nexusai007/iposhells.com/actions/runs/52818243029/artifacts/18268048673
+- `pdffonts` still reports Helvetica and Helvetica-Bold as unembedded Type 1 fonts. Font embedding remains open.
+- The branch contains `public/run-logo.jpg` and `public/runaudit-logo.webp`, but the custom PDF generator does not yet place the supplied gold RA mark in the PDF. Logo integration remains open.
+- PR #62 is open and draft; GitHub reports it mergeable/clean, 105 commits ahead and 0 behind its 5.0 foundation base. It remains intentionally unmerged and is not a production deployment.
+
+Updated: 2026-12-31
+
+## Prior implementation addendum — 2026-12-30
 
 - Current verified development commit: `853d49adc4902a303c4fd95a2aedd591f0597de3`.
 - Exact-commit Vercel Preview deployment: https://iposhells-site-mv3qxxpcw-richs-projects-bbfddc43.vercel.app — READY.
@@ -9,7 +23,7 @@
 - The 8-fixture PDF artifact previously inspected confirms all eight variants rendered, including the large appendix (5 pages). `pdffonts` inspection confirms the current renderer still uses unembedded Helvetica Type 1 and Helvetica-Bold Type 1; font embedding remains open.
 - The official gold RA logo asset was found in the user's Library and inspected. It has not yet been integrated into the PDF.
 - The exact-head build confirms the recent financial reconciliation, failure-alert policy, and masthead-spacing changes compile and pass the full automated suite.
-- The latest PDF visual-render GitHub Actions artifact remains from an earlier successful workflow run; no fresh GitHub Actions PDF artifact was associated with commit `853d49a`. The latest Vercel build did run all 232 unit/regression tests, but did not run the separate Poppler page-render workflow.
+- The later exact-head GitHub Actions workflow on `badf7e6` ran the separate Poppler page-render workflow successfully; see the latest verification addendum above.
 
 Updated: 2026-12-30
 Scope: isolated development branch and isolated Supabase test project only.
@@ -19,8 +33,8 @@ Production: not deployed or modified.
 
 - Pull request: https://github.com/nexusai007/iposhells.com/pull/62
 - Branch: `feat/runaudit-6-executive-standard-2026-12-30`
-- Last fully observed READY preview before the current in-flight changes: `c3b518658efe47400a25fda39625dafa4d2fa20c`
-- Preview URL: https://iposhells-site-juq9ycvc2-richs-projects-bbfddc43.vercel.app
+- Latest exact-head preview: https://iposhells-site-33tqib4gy-richs-projects-bbfddc43.vercel.app
+- Earlier exact-code preview: https://iposhells-site-mv3qxxpcw-richs-projects-bbfddc43.vercel.app
 - Vercel build completed and deployment reached READY; the Vercel build command includes `npm test && next build`.
 - The subsequent commit `5868de415fbce3f1df16761b63bbdd1d0480e1e4` adds net financial outcome data to the shared report/dashboard payload and requires its own green deployment before it is accepted.
 
