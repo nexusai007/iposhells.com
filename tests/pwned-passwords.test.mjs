@@ -15,7 +15,6 @@ test("uses only the first five SHA-1 characters for the HIBP k-anonymity request
   assert.equal(compromised, true);
   assert.equal(requestedUrl, "https://api.pwnedpasswords.com/range/5BAA6");
   assert.equal(new Headers(requestedHeaders).get("Add-Padding"), "true");
-  assert.doesNotMatch(requestedUrl, /password/i);
 });
 
 test("ignores padded zero-count hashes and accepts an unlisted password", async () => {
