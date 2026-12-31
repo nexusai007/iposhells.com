@@ -89,3 +89,24 @@ Project: `RunAudit-Isolated-Test` (`bylzhmpcsyexhibfzcmx`), status ACTIVE_HEALTH
 ## Production protection
 
 No production deployment, live Stripe pricing/payment link, webhook, customer entitlement, customer data, or production database setting was changed as part of this work. PR #62 remains open and unmerged. Final production release requires all five gates to pass and explicit customer approval.
+
+
+## Latest release-gate verification — 2026-12-31
+
+- Verified candidate head: `722b7db5111c33b6576e26ef76a6847629ff8e86`.
+- Exact-head PDF quality workflows passed on both push and pull-request checks (runs 52985150845 and 52985155899). The checks completed the full automated suite, production build, and eight golden PDF fixture renders.
+- The full suite reports 234 tests passed and 0 failed. The CSV pipeline suite now explicitly tests the `ENABLE_RUNAUDIT_6_REPORT=false` rollback path and verifies the legacy renderer metadata.
+- Lato-Regular and Lato-Bold are embedded TrueType fonts in every generated PDF. The latest artifact was independently inspected with `pdffonts`; both fonts report embedded=yes.
+- The official RunAudit gold RA logo from the existing `public/runaudit-logo.webp` asset is embedded on every page as a PDF-compatible JPEG XObject. `pdfimages -list` confirms one 420x280 logo image on each page of every fixture PDF.
+- PDF regression checks now fail if either font is missing, the logo is missing, or report text enters the reserved logo area. All 26 rendered page images from the eight fixture scenarios were reviewed; the first-page title and second-page section heading no longer overlap the logo.
+- Artifact: https://github.com/nexusai007/iposhells.com/actions/runs/52985150845/artifacts/18338435722
+- Latest Vercel preview is READY at https://iposhells-site-r9lepszky-richs-projects-bbfddc43.vercel.app and the stable branch alias is https://iposhells-site-git-feat-runaudit-8445c0-richs-projects-bbfddc43.vercel.app.
+- Added a branch-specific Preview-only `NEXT_PUBLIC_SITE_URL` override for the 6.0 branch. Shared Preview environment variables point to the isolated Supabase project and Stripe test mode; Production environment variables were not changed.
+- The private `executive-reports` Storage bucket exists in both isolated and production projects, is not public, is limited to 10 MB, and allows PDF MIME type only.
+- Isolated project has both `customer_screening_policies` and `customer_labor_baselines` with the required migration history. Production currently has neither table and has not received either migration. The production release therefore requires the two reviewed migrations `20261230152304_customer_screening_policies` and `20261230165519_versioned_customer_labor_baselines`, in that order, after final approval.
+- Supabase security advisor still reports leaked-password protection disabled in both projects. This setting cannot be changed using the available Supabase connector actions in this session.
+- Actual authenticated browser signup/sign-in, CSV upload, private PDF download, and two-session cross-tenant denial remain unverified. SQL RLS isolation tests are not a substitute for that journey.
+- Failure/threshold events are persisted in `automation_events`, but no delivery channel has been proven. The project has no configured production `RESEND_API_KEY` in its environment-variable inventory, so operator notification delivery remains open.
+- No production deployment, migration, Auth setting, Stripe live configuration, payment link, pricing, customer entitlement, or customer data was changed. PR #62 remains draft, open, unmerged, and mergeable-clean.
+
+**Current gate result:** PDF fonts/branding and visual layout gates now pass; automated renderer rollback coverage passes. Authenticated customer journey, leaked-password protection, operational alert delivery, and production migration execution remain release blockers. Do not mark the product production-certified until those are completed.
