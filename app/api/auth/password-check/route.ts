@@ -5,6 +5,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+  const contentLength = Number(request.headers.get("content-length") || "0");
+  if (contentLength > 4096) return NextResponse.json({ error: "Request too large." }, { status: 413 });
   let body: unknown;
   try {
     body = await request.json();
