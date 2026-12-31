@@ -159,7 +159,7 @@ export function generateExecutivePdf(args: {
           }
           x += columnWidths[column];
         }
-        y = rowBottom - 2;
+        y = rowBottom - 10; // Leave clear visual separation before the next heading or paragraph.
         offset += chunkLines;
         if (offset < lineCount) {
           newPage();
