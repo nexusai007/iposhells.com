@@ -116,6 +116,14 @@ for (const fixture of fixtures) {
     if (!text.includes(marker)) throw new Error(`Fixture ${fixture.name} lost expected content: ${marker}`);
   }
   if (/[{}]|PASS\?|REVIEW\?|\.\.\.|\?/.test(text)) throw new Error(`Fixture ${fixture.name} contains JSON or broken-glyph markers.`);
+  const fontReport = execFileSync("pdffonts", [pdfPath], { encoding: "utf8" });
+  if (!/Lato-Regular\\s+TrueType\\s+WinAnsi\\s+yes/.test(fontReport) || !/Lato-Bold\\s+TrueType\\s+WinAnsi\\s+yes/.test(fontReport)) {
+    throw new Error(`Fixture ${fixture.name}: both licensed Lato fonts must be embedded in the PDF.`);
+  }
+  const imageReport = execFileSync("pdfimages", ["-list", pdfPath], { encoding: "utf8" });
+  if (!/420\\s+280\\s+rgb\\s+3\\s+8\\s+jpeg/i.test(imageReport)) {
+    throw new Error(`Fixture ${fixture.name}: official RunAudit logo image is missing or not PDF-compatible.`);
+  }
   const info = execFileSync("pdfinfo", [pdfPath], { encoding: "utf8" });
   const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0);
   if (pages < 3) throw new Error(`Fixture ${fixture.name} generated only ${pages} pages.`);
