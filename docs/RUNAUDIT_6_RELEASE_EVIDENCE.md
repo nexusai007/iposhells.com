@@ -110,3 +110,14 @@ No production deployment, live Stripe pricing/payment link, webhook, customer en
 - No production deployment, migration, Auth setting, Stripe live configuration, payment link, pricing, customer entitlement, or customer data was changed. PR #62 remains draft, open, unmerged, and mergeable-clean.
 
 **Current gate result:** PDF fonts/branding and visual layout gates now pass; automated renderer rollback coverage passes. Authenticated customer journey, leaked-password protection, operational alert delivery, and production migration execution remain release blockers. Do not mark the product production-certified until those are completed.
+
+
+## Latest security-screening and CI update — 2026-12-31
+
+- Latest code head: `ff044acf2cca9d03dcf03b7c4dbdf107932328f9`.
+- Exact-head GitHub Actions run 52985837619 passed: 237 tests passed, 0 failed; production bundle build passed; all eight PDF fixtures rendered and passed the font/logo/layout gates.
+- The Supabase organization is on the Free plan. Supabase documentation states built-in leaked-password protection is available on Pro and above. The project-level Auth advisor warning therefore cannot be cleared on the current plan without upgrading.
+- To avoid requiring a Supabase upgrade, RunAudit now adds an application-level compromised-password check to the signup and password-reset forms. The server hashes the submitted password locally with SHA-1 and sends only the first five hash characters to the free Have I Been Pwned range API; the complete password and full hash are never sent to HIBP. The endpoint uses Add-Padding, no-store, same-origin checks, bounded request size, and fails closed if screening is unavailable.
+- Automated tests cover the known compromised-password example, zero-count padding, and fail-closed service errors. This is a compensating control for the RunAudit web flows, not equivalent to Supabase's project-wide Auth protection: direct calls to Supabase Auth outside the RunAudit UI are not covered. The Supabase advisor warning remains open.
+- The latest Vercel Preview for the code head is READY: https://iposhells-site-3ke8lwj7i-richs-projects-bbfddc43.vercel.app. The stable 6.0 branch alias remains https://iposhells-site-git-feat-runaudit-8445c0-richs-projects-bbfddc43.vercel.app.
+- No Production setting or migration has been changed. Production still lacks the two 6.0 tables verified above; the actual authenticated browser journey and operational alert delivery remain unverified.
