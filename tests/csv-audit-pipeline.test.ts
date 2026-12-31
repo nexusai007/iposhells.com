@@ -182,4 +182,29 @@ describe("CSV audit persistence and private PDF delivery pipeline", () => {
     assert.ok(calls.some((call) => call.table === "audit_runs" && call.action === "update" &&
       (call.payload as { status?: string }).status === "failed"));
   });
+  it("can roll back to the legacy PDF renderer using the release feature flag", async () => {
+    const previous = process.env.ENABLE_RUNAUDIT_6_REPORT;
+    process.env.ENABLE_RUNAUDIT_6_REPORT = "false";
+    try {
+      const { admin, calls } = fakeAdmin();
+      await executeCsvAudit({
+        admin,
+        userId: "tenant-rollback",
+        assetId: "asset-rollback",
+        csvText: sampleCsv,
+      });
+      const upload = calls.find((call) => call.table === "storage" && call.action === "upload");
+      const pdfText = upload?.body ? extractPdfText(upload.body) : "";
+      assert.match(pdfText, /Rollback Mode/);
+      assert.doesNotMatch(pdfText, /Executive Decision Brief/);
+      const report = calls.find((call) => call.table === "executive_reports" && call.action === "insert");
+      const payload = report?.payload as { metadata?: { report_version?: string; pdf_renderer?: string } };
+      assert.equal(payload.metadata?.report_version, "5.0-rollback");
+      assert.equal(payload.metadata?.pdf_renderer, "legacy-rollback");
+    } finally {
+      if (previous === undefined) delete process.env.ENABLE_RUNAUDIT_6_REPORT;
+      else process.env.ENABLE_RUNAUDIT_6_REPORT = previous;
+    }
+  });
+
 });
