@@ -111,7 +111,7 @@ function fontMetrics(font:Buffer):FontMetrics {
 function joinBuffers(parts: readonly Buffer[]): Buffer {
   const output = Buffer.allocUnsafe(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
-  for (const part of parts) { part.copy(output, offset); offset += part.length; }
+  for (const part of parts) { output.set(part, offset); offset += part.length; }
   return output;
 }
 function fontObjects(font:Buffer,name:string,descriptorId:number,fileId:number,m:FontMetrics):[string,string,Buffer]{
