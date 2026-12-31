@@ -137,6 +137,9 @@ for (const fixture of fixtures) {
     if (!words.length) throw new Error(`Fixture ${fixture.name}: page ${pageIndex + 1} is blank.`);
     for (const word of words) {
       const [, xMin, yMin, xMax, yMax] = word;
+      if (Number(xMin) < 564 && Number(xMax) > 504 && Number(yMin) < 42 && Number(yMax) > 2) {
+        throw new Error(`Fixture ${fixture.name}: report text overlaps the reserved RunAudit logo area on page ${pageIndex + 1}.`);
+      }
       if (Number(xMin) < 8 || Number(xMax) > pageWidth - 8 || Number(yMin) < 8 || Number(yMax) > pageHeight - 8) {
         throw new Error(`Fixture ${fixture.name}: text extends outside the printable page on page ${pageIndex + 1}.`);
       }
