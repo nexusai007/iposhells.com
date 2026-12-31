@@ -267,7 +267,7 @@ export function generateExecutivePdf(args: {
       "q",
       "0.94 0.95 0.96 rg",
       `48 758 ${PAGE.width - 96} 1 re f`,
-      "Q", "q", "72 0 0 48 492 710 cm", "/Logo Do", "Q",
+      "Q", "q", "60 0 0 40 504 750 cm", "/Logo Do", "Q",
       "BT",
       "/F2 8 Tf",
       "0.10 0.16 0.22 rg",
