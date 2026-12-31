@@ -14,6 +14,24 @@
 
 Updated: 2026-12-31
 
+## Latest verification addendum — 2026-12-31
+
+- Current isolated development branch head at ledger update: `c41deea946fa68e0cd90053b1f9c7d7a5271da9a`.
+- Latest Vercel preview for this head is READY: https://iposhells-site-3e4jcret1-richs-projects-bbfddc43.vercel.app
+- The preceding code head `89af6804fd9e87735997512e2fbd8ed4ba0c9a64` passed the complete RunAudit 6.0 PDF quality workflow (run 52982621463): full automated test suite, production bundle build, all eight golden fixture PDF renders, and page-bound checks.
+- The 89af exact-head PDF artifact is available at https://github.com/nexusai007/iposhells.com/actions/runs/52982621463/artifacts/18337561655. It contains eight fixture PDFs and 26 rendered page images. I inspected the second and third pages of the original 30-record fixture after the spacing adjustment; the table-to-section gap is visibly improved and the full test/build/render workflow passed.
+- A first attempt to add a larger table gap made the one-page executive brief overflow and failed two upload rollback tests. That failed commit was not retained as the release candidate. The correction now applies the larger gap only on subsequent action/appendix pages; the 89af workflow passed.
+- The current head changes only the labor-baseline migration filename to match the already-applied isolated migration version. The SQL content is unchanged. Vercel reports the current head READY; the exact-head GitHub workflow run 52982849421 is queued/pending at the time of this update.
+- Isolated Supabase migration history records `20261230165519_versioned_customer_labor_baselines`; the repository now uses that same migration version. Production migration history does not yet contain the 6.0 labor-baseline migration, and no production migration has been applied.
+- PDF inspection still reports Helvetica and Helvetica-Bold as unembedded Type 1 fonts. Compatible font embedding remains open.
+- The generated PDF still does not include the supplied official gold RA logo. Logo integration remains open.
+- The visual workflow renders all pages and checks layout bounds/content, but the fixture README explicitly records that approved reference-PDF pixel comparison is pending. Human-approved visual baseline remains open.
+- The isolated and production Supabase security advisors both report leaked-password protection disabled. No Auth setting was changed.
+- Actual authenticated customer upload, PDF download, separate-session cross-tenant denial, rollback timing, and delivered operational alert verification remain open.
+- PR #62 remains open and draft, based on `feat/ap-intelligence-vertical-slice-2026-12-23`; it is not merged and is not a production release.
+
+Updated: 2026-12-31
+
 ## Prior implementation addendum — 2026-12-30
 
 - Current verified development commit: `853d49adc4902a303c4fd95a2aedd591f0597de3`.
