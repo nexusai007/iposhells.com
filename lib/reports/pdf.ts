@@ -109,13 +109,13 @@ function fontMetrics(font:Buffer):FontMetrics {
   return {widths,bbox:[scale(font.readInt16BE(head+36)),scale(font.readInt16BE(head+38)),scale(font.readInt16BE(head+40)),scale(font.readInt16BE(head+42))],ascent:scale(font.readInt16BE(hhea+4)),descent:scale(font.readInt16BE(hhea+6))};
 }
 function fontObjects(font:Buffer,name:string,descriptorId:number,fileId:number,m:FontMetrics):[string,string,Buffer]{
-  const dictionary=\`<< /Type /Font /Subtype /TrueType /BaseFont /\${name} /FirstChar 32 /LastChar 126 /Widths [\${m.widths.join(" ")}] /Encoding /WinAnsiEncoding /FontDescriptor \${descriptorId} 0 R >>\`;
-  const descriptor=\`<< /Type /FontDescriptor /FontName /\${name} /Flags 32 /FontBBox [\${m.bbox.join(" ")}] /ItalicAngle 0 /Ascent \${m.ascent} /Descent \${m.descent} /CapHeight \${m.ascent} /StemV 80 /FontFile2 \${fileId} 0 R >>\`;
-  const stream=Buffer.concat([Buffer.from(\`<< /Length \${font.length} /Length1 \${font.length} >>\\nstream\\n\`,"ascii"),font,Buffer.from("\\nendstream","ascii")]);
+  const dictionary=`<< /Type /Font /Subtype /TrueType /BaseFont /${name} /FirstChar 32 /LastChar 126 /Widths [${m.widths.join(" ")}] /Encoding /WinAnsiEncoding /FontDescriptor ${descriptorId} 0 R >>`;
+  const descriptor=`<< /Type /FontDescriptor /FontName /${name} /Flags 32 /FontBBox [${m.bbox.join(" ")}] /ItalicAngle 0 /Ascent ${m.ascent} /Descent ${m.descent} /CapHeight ${m.ascent} /StemV 80 /FontFile2 ${fileId} 0 R >>`;
+  const stream=Buffer.concat([Buffer.from(`<< /Length ${font.length} /Length1 ${font.length} >>\nstream\n`,"ascii"),font,Buffer.from("\nendstream","ascii")]);
   return [dictionary,descriptor,stream];
 }
 function imageStream(data:Buffer):Buffer{
- return Buffer.concat([Buffer.from(\`<< /Type /XObject /Subtype /Image /Width 420 /Height 280 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length \${data.length} >>\\nstream\\n\`,"ascii"),data,Buffer.from("\\nendstream","ascii")]);
+ return Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width 420 /Height 280 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`,"ascii"),data,Buffer.from("\nendstream","ascii")]);
 }
 
 function styleFor(line: ReportLine) {
@@ -327,15 +327,15 @@ export function generateExecutivePdf(args: {
   for(let id=1;id<objects.length;id++){
     const object=objects[id];if(!object)throw new Error("Missing PDF object "+id);
     offsets[id]=position;
-    const head=Buffer.from(\`\${id} 0 obj\n\`,"ascii");
+    const head=Buffer.from(`${id} 0 obj\n`,"ascii");
     const body=typeof object==="string"?Buffer.from(object,"ascii"):object;
     const tail=Buffer.from("\nendobj\n","ascii");
     parts.push(head,body,tail);position+=head.length+body.length+tail.length;
   }
   const xrefOffset=position;
-  let xref=\`xref\n0 \${objects.length}\n0000000000 65535 f \n\`;
-  for(let id=1;id<objects.length;id++)xref+=\`\${String(offsets[id]).padStart(10,"0")} 00000 n \n\`;
-  xref+=\`trailer\n<< /Size \${objects.length} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\n\`;
+  let xref=`xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for(let id=1;id<objects.length;id++)xref+=`${String(offsets[id]).padStart(10,"0")} 00000 n \n`;
+  xref+=`trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   parts.push(Buffer.from(xref,"ascii"));
   return Buffer.concat(parts);
 }
