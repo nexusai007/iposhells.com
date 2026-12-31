@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 type ReportLine = { text?: string; columns?: string[]; columnWidths?: number[]; bold?: boolean; size?: number; url?: string; kind?: "title" | "subtitle" | "label" | "body" | "muted" | "metric" | "tableHeader" | "tableRow" };
 type PositionedLine = ReportLine & { text: string; x: number; y: number; width: number; page: number; rowBackground?: "navy" | "white"; rowX?: number; rowY?: number; rowWidth?: number; rowHeight?: number; drawRowBackground?: boolean };
 
@@ -86,6 +89,33 @@ function wrapMeasured(value: unknown, maxWidth: number, size: number, bold = fal
   }
   if (line) lines.push(line);
   return lines.length ? lines : [""];
+}
+
+
+type FontMetrics = { widths:number[]; bbox:number[]; ascent:number; descent:number };
+function fontMetrics(font:Buffer):FontMetrics {
+  const count=font.readUInt16BE(4), tables=new Map<string,number>();
+  for(let i=0;i<count;i++){const p=12+i*16;tables.set(font.toString("ascii",p,p+4),font.readUInt32BE(p+8));}
+  const at=(tag:string)=>{const n=tables.get(tag);if(n===undefined)throw new Error("Missing embedded font table "+tag);return n;};
+  const head=at("head"),hhea=at("hhea"),hmtx=at("hmtx"),maxp=at("maxp"),cmap=at("cmap");
+  const upem=font.readUInt16BE(head+18),nMetrics=font.readUInt16BE(hhea+34),glyphs=font.readUInt16BE(maxp+4);
+  let f4=-1;const n=font.readUInt16BE(cmap+2);
+  for(let i=0;i<n;i++){const p=cmap+4+i*8,plat=font.readUInt16BE(p),enc=font.readUInt16BE(p+2),off=cmap+font.readUInt32BE(p+4);if(font.readUInt16BE(off)===4&&plat===3&&(enc===1||enc===10)){f4=off;if(enc===10)break;}}
+  if(f4<0)throw new Error("Embedded font has no WinAnsi cmap");
+  const seg=font.readUInt16BE(f4+6)/2,end=f4+14,start=end+seg*2+2,delta=start+seg*2,range=delta+seg*2;
+  const gid=(c:number)=>{for(let i=0;i<seg;i++){const a=font.readUInt16BE(start+i*2),b=font.readUInt16BE(end+i*2);if(c<a||c>b)continue;const d=font.readInt16BE(delta+i*2),r=font.readUInt16BE(range+i*2);if(!r)return(c+d)&65535;const g=font.readUInt16BE(range+i*2+r+(c-a)*2);return g?(g+d)&65535:0;}return 0;};
+  const widths=Array.from({length:95},(_,i)=>{const g=Math.min(gid(i+32),glyphs-1),m=Math.min(g,nMetrics-1);return Math.round(font.readUInt16BE(hmtx+m*4)*1000/upem);});
+  const scale=(v:number)=>Math.round(v*1000/upem);
+  return {widths,bbox:[scale(font.readInt16BE(head+36)),scale(font.readInt16BE(head+38)),scale(font.readInt16BE(head+40)),scale(font.readInt16BE(head+42))],ascent:scale(font.readInt16BE(hhea+4)),descent:scale(font.readInt16BE(hhea+6))};
+}
+function fontObjects(font:Buffer,name:string,descriptorId:number,fileId:number,m:FontMetrics):[string,string,Buffer]{
+  const dictionary=\`<< /Type /Font /Subtype /TrueType /BaseFont /\${name} /FirstChar 32 /LastChar 126 /Widths [\${m.widths.join(" ")}] /Encoding /WinAnsiEncoding /FontDescriptor \${descriptorId} 0 R >>\`;
+  const descriptor=\`<< /Type /FontDescriptor /FontName /\${name} /Flags 32 /FontBBox [\${m.bbox.join(" ")}] /ItalicAngle 0 /Ascent \${m.ascent} /Descent \${m.descent} /CapHeight \${m.ascent} /StemV 80 /FontFile2 \${fileId} 0 R >>\`;
+  const stream=Buffer.concat([Buffer.from(\`<< /Length \${font.length} /Length1 \${font.length} >>\\nstream\\n\`,"ascii"),font,Buffer.from("\\nendstream","ascii")]);
+  return [dictionary,descriptor,stream];
+}
+function imageStream(data:Buffer):Buffer{
+ return Buffer.concat([Buffer.from(\`<< /Type /XObject /Subtype /Image /Width 420 /Height 280 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length \${data.length} >>\\nstream\\n\`,"ascii"),data,Buffer.from("\\nendstream","ascii")]);
 }
 
 function styleFor(line: ReportLine) {
@@ -214,12 +244,16 @@ export function generateExecutivePdf(args: {
     }
   }
 
-  const objects: string[] = [];
+  const objects: Array<string | Buffer> = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-  objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
-  objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  const regular=readFileSync(join(process.cwd(),"public/fonts/Lato-Regular.ttf"));
+  const bold=readFileSync(join(process.cwd(),"public/fonts/Lato-Bold.ttf"));
+  const [fd1,desc1,stream1]=fontObjects(regular,"Lato-Regular",5,6,fontMetrics(regular));
+  const [fd2,desc2,stream2]=fontObjects(bold,"Lato-Bold",7,8,fontMetrics(bold));
+  objects[3]=fd1; objects[4]=fd2; objects[5]=desc1; objects[6]=stream1; objects[7]=desc2; objects[8]=stream2;
+  objects[9]=imageStream(readFileSync(join(process.cwd(),"public/runaudit-logo.pdf.jpg")));
   const pageIds: number[] = [];
-  let nextId = 5;
+  let nextId = 10;
   for (const pageLines of nonEmptyPages) {
     const pageId = nextId++, contentId = nextId++;
     pageIds.push(pageId);
@@ -227,7 +261,7 @@ export function generateExecutivePdf(args: {
       "q",
       "0.94 0.95 0.96 rg",
       `48 758 ${PAGE.width - 96} 1 re f`,
-      "Q",
+      "Q", "q", "72 0 0 48 492 710 cm", "/Logo Do", "Q",
       "BT",
       "/F2 8 Tf",
       "0.10 0.16 0.22 rg",
@@ -284,19 +318,24 @@ export function generateExecutivePdf(args: {
       const linkWidth = Math.min(textWidth(line.text, style.size, style.bold), line.width);
       objects[annotationId] = `<< /Type /Annot /Subtype /Link /Rect [${line.x} ${line.y - 2} ${line.x + linkWidth} ${line.y + style.size + 2}] /Border [0 0 0] /A << /S /URI /URI (${escapePdf(target.toString())}) >> >>`;
     }
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R${annotationIds.length ? ` /Annots [${annotationIds.map((id) => `${id} 0 R`).join(" ")}]` : ""} >>`;
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Logo 9 0 R >> >> /Contents ${contentId} 0 R${annotationIds.length ? ` /Annots [${annotationIds.map((id) => `${id} 0 R`).join(" ")}]` : ""} >>`;
     objects[contentId] = `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`;
   }
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
-  let output = "%PDF-1.4\n";
-  const offsets = [0];
-  for (let id = 1; id < objects.length; id += 1) {
-    offsets[id] = Buffer.byteLength(output, "ascii");
-    output += `${id} 0 obj\n${objects[id]}\nendobj\n`;
+  const parts:Buffer[]=[Buffer.from("%PDF-1.4\n","ascii")],offsets=[0];
+  let position=parts[0].length;
+  for(let id=1;id<objects.length;id++){
+    const object=objects[id];if(!object)throw new Error("Missing PDF object "+id);
+    offsets[id]=position;
+    const head=Buffer.from(\`\${id} 0 obj\n\`,"ascii");
+    const body=typeof object==="string"?Buffer.from(object,"ascii"):object;
+    const tail=Buffer.from("\nendobj\n","ascii");
+    parts.push(head,body,tail);position+=head.length+body.length+tail.length;
   }
-  const xrefOffset = Buffer.byteLength(output, "ascii");
-  output += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let id = 1; id < objects.length; id += 1) output += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
-  output += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-  return Buffer.from(output, "ascii");
+  const xrefOffset=position;
+  let xref=\`xref\n0 \${objects.length}\n0000000000 65535 f \n\`;
+  for(let id=1;id<objects.length;id++)xref+=\`\${String(offsets[id]).padStart(10,"0")} 00000 n \n\`;
+  xref+=\`trailer\n<< /Size \${objects.length} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\n\`;
+  parts.push(Buffer.from(xref,"ascii"));
+  return Buffer.concat(parts);
 }
