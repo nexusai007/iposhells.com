@@ -125,3 +125,17 @@ test("executive brief heading is visually separated from the confidentiality mas
   assert.ok(Number.isFinite(confidentialY) && Number.isFinite(headingY));
   assert.ok(confidentialY - headingY >= 15, "masthead and first section heading must not collide");
 });
+
+test("executive PDF embeds licensed fonts and the official RunAudit brand mark", () => {
+  const pdf = generateExecutivePdf({
+    title: "RunAudit 6.0",
+    subtitle: "Embedded font and brand regression",
+    sections: [{ heading: "Page 1 | Executive Decision Brief", lines: ["Font and logo resources must be embedded in the PDF."] }]
+  });
+  const source = pdf.toString("latin1");
+  assert.match(source, /\/FontFile2 \d+ 0 R/);
+  assert.match(source, /\/Subtype \/Image/);
+  assert.match(source, /\/Logo Do/);
+  assert.match(source, /Lato-Regular/);
+  assert.match(source, /Lato-Bold/);
+});
