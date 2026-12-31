@@ -66,8 +66,8 @@ export default function SignupPage() {
       }
       setConfirmationPending(true);
       setMessage("Your registration request was accepted. If email confirmation is required, check your inbox and spam folder for the confirmation link.");
-    } catch {
-      setMessage("We couldn't complete registration. Check the details and try again.");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "We couldn't complete registration. Check the details and try again.");
     } finally {
       setBusy(false);
     }
