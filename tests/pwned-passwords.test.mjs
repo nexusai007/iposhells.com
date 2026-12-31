@@ -6,7 +6,7 @@ const PASSWORD_HASH_SUFFIX = "1E4C9B93F3F0682250B6CF8331B7EE68FD8";
 
 test("uses only the first five SHA-1 characters for the HIBP k-anonymity request", async () => {
   let requestedUrl = "";
-  let requestedHeaders: HeadersInit | undefined;
+  let requestedHeaders;
   const compromised = await isPasswordCompromised("password", async (input, init) => {
     requestedUrl = String(input);
     requestedHeaders = init?.headers;
