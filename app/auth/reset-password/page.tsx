@@ -50,6 +50,15 @@ export default function ResetPasswordPage() {
     }
     setBusy(true);
     try {
+      const screeningResponse = await fetch("/api/auth/password-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ password }),
+      });
+      if (!screeningResponse.ok) throw new Error("Password security screening is temporarily unavailable. Please try again.");
+      const screening = await screeningResponse.json() as { compromised?: boolean };
+      if (screening.compromised) throw new Error("This password appears in known data breaches. Choose a different password.");
       const { error: updateError } = await createSupabaseBrowserClient().auth.updateUser({ password });
       if (updateError) throw updateError;
       setMessage("Your password has been updated. You can now sign in.");
