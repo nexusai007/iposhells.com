@@ -159,7 +159,7 @@ export function generateExecutivePdf(args: {
           }
           x += columnWidths[column];
         }
-        y = rowBottom - 10; // Leave clear visual separation before the next heading or paragraph.
+        y = rowBottom - (page > 0 ? 10 : 2); // Give appendix/action pages clear table separation without pushing the first-page brief past its one-page limit.
         offset += chunkLines;
         if (offset < lineCount) {
           newPage();
