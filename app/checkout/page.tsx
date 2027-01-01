@@ -113,7 +113,7 @@ export default function CheckoutPage() {
             <option value="year">Annual — pay for 10 months, receive 12</option>
           </select>
         </label>
-        <p className="fine-print">The 30-day paid pilot is a separate, qualified-customer arrangement confirmed in a written proposal. It is not a free trial or an automatic checkout option.</p>
+        <p className="fine-print">There are no free trials or trial subscriptions.</p>
       </div>
       <aside className="results-card">
         <p className="eyebrow">ORDER SUMMARY</p>
@@ -125,7 +125,7 @@ export default function CheckoutPage() {
           <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/>
         </label>
         <p className="fine-print">After payment, create or sign in to a Run Audit account using this same email address. We verify your email before activating your private workspace.</p>
-        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
+        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
         <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Listed prices are in USD; applicable taxes are not included in the displayed subscription price.</p>
         {notice && <p className="auth-message" role="status">{notice}</p>}
         {error && <p className="auth-message" role="alert">{error}</p>}
