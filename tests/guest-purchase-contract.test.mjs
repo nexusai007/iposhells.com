@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const migration = read("../supabase/migrations/20270101180000_runaudit_7_guest_purchases.sql");
+const checkout = read("../app/api/stripe/guest-checkout/route.ts");
+const claim = read("../app/api/stripe/guest-claim/route.ts");
+const webhook = read("../app/api/stripe/webhook/route.ts");
+const page = read("../app/checkout/claim/page.tsx");
+
+test("guest purchase table is private and inaccessible to browser roles", () => {
+  assert.match(migration, /alter table public\.pending_purchases enable row level security/i);
+  assert.match(migration, /revoke all on public\.pending_purchases from anon, authenticated/i);
+  assert.match(migration, /grant all on public\.pending_purchases to service_role/i);
+});
+
+test("atomic claim requires a confirmed matching auth email and a paid unclaimed purchase", () => {
+  assert.match(migration, /email_confirmed_at/i);
+  assert.match(migration, /verified_email <> lower\(trim\(purchase\.checkout_email\)\)/i);
+  assert.match(migration, /purchase\.status <> 'paid'/i);
+  assert.match(migration, /for update/i);
+  assert.match(migration, /claimed_at is null/i);
+  assert.match(migration, /security invoker/i);
+  assert.match(migration, /grant execute on function public\.claim_run_audit_guest_purchase[\s\S]*to service_role/i);
+});
+
+test("visitor checkout is disabled unless explicitly enabled and uses server-owned prices", () => {
+  assert.match(checkout, /ENABLE_GUEST_CHECKOUT !== "true"/);
+  assert.match(checkout, /getPaymentChoice\(planId, interval, mode\)/);
+  assert.match(checkout, /stripe\.prices\.retrieve\(choice\.priceId\)/);
+  assert.match(checkout, /idempotencyKey: `runaudit-guest-/);
+  assert.doesNotMatch(checkout, /payload\.priceId|payload\.amount/);
+});
+
+test("signed webhook records a guest purchase as paid without assigning an account entitlement", () => {
+  assert.match(webhook, /guest_purchase_reference/);
+  assert.match(webhook, /status: "paid"/);
+  assert.match(webhook, /awaitingAccountClaim: true/);
+  assert.match(webhook, /pending_purchases/);
+  const guestBranch = webhook.slice(webhook.indexOf("const { data: guestPurchase"), webhook.indexOf('const { data: pending, error: pendingError }'));
+  assert.doesNotMatch(guestBranch, /from\("subscriptions"\)\.upsert/);
+  assert.doesNotMatch(guestBranch, /supabase_user_id:/);
+});
+
+test("claim endpoint requires an authenticated, email-confirmed user and re-verifies Stripe", () => {
+  assert.match(claim, /supabase\.auth\.getUser/);
+  assert.match(claim, /user\.email_confirmed_at/);
+  assert.match(claim, /stripe\.checkout\.sessions\.retrieve/);
+  assert.match(claim, /stripe\.subscriptions\.retrieve/);
+  assert.match(claim, /claim_run_audit_guest_purchase/);
+  assert.match(page, /same email address used at checkout/);
+});
