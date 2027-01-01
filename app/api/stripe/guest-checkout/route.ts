@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPaymentChoice, getStripeMode } from "@/lib/stripe-payment-links";
 import { getPlan } from "@/lib/catalog";
 
@@ -54,7 +55,26 @@ export async function POST(request: Request) {
       throw new Error("The approved Stripe price failed server-side validation.");
     }
 
+    const authClient = await createSupabaseServerClient();
+    const { data: { user } } = await authClient.auth.getUser();
+    if (user) {
+      if (!user.email_confirmed_at || !user.email || user.email.toLowerCase() !== email) {
+        return NextResponse.json({ error: "When signed in, use the same confirmed email address as your Run Audit account." }, { status: 403 });
+      }
+    }
+
     const admin = createSupabaseAdminClient();
+    if (user) {
+      const { data: activeSubscription, error: subscriptionError } = await admin.from("subscriptions")
+        .select("status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (subscriptionError) throw subscriptionError;
+      if (activeSubscription && ["active","trialing","past_due","unpaid","paused"].includes(activeSubscription.status)) {
+        return NextResponse.json({ error: "This account already has a subscription. Open your account to manage billing instead of starting another purchase." }, { status: 409 });
+      }
+    }
+
     const { data: existing, error: existingError } = await admin.from("pending_purchases")
       .select("purchase_reference,stripe_checkout_session_id,status,expires_at")
       .eq("checkout_email", email)
