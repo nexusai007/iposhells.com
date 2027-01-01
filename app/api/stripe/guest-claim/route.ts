@@ -75,8 +75,9 @@ export async function POST(request: Request) {
     const choice = getPaymentChoice(purchase.package_id, purchase.billing_interval, mode);
     const plan = getPlan(purchase.package_id);
     if (!choice || !plan || choice.priceId !== purchase.price_id ||
-        lineItems.data.length !== 1 ||
+        lineItems.data.length !== 1 || lineItems.data[0].quantity !== 1 ||
         stripeObjectId(lineItems.data[0].price) !== purchase.price_id ||
+        session.currency !== purchase.currency ||
         subscription.status !== "active" || subscription.trial_start || subscription.trial_end ||
         stripeObjectId(subscription.customer) !== customerId) {
       return NextResponse.json({ error: "The paid subscription did not pass RunAudit package verification." }, { status: 409 });
