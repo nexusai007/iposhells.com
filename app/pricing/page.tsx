@@ -79,7 +79,7 @@ export default function PricingPage() {
             <ul className="package-workflows">
               {plan.workflows.map((workflow) => <li key={workflow}>{workflow}</li>)}
             </ul>
-            <a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href={`/checkout?plan=${plan.id}`}>{plan.name === "Enterprise Suite" ? "See what the full suite could unlock" : "Calculate your opportunity"}</a>
+            <a className={plan.name === "Enterprise Suite" || plan.featured ? "button button-primary" : "button button-secondary"} href={`/checkout?plan=${plan.id}`}>{plan.name === "Enterprise Suite" ? "Choose Enterprise Suite" : `Choose ${plan.name}`}</a>
           </article>
         ))}
       </section>

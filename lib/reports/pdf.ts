@@ -1,7 +1,15 @@
-type ReportLine = { text: string; bold?: boolean };
+type ReportLine = { text: string; bold?: boolean; size?: number };
 
 function ascii(value: unknown): string {
-  return String(value ?? "").replace(/[^\x20-\x7E]/g, "?");
+  const replacements: Record<string, string> = {
+    "—": " - ", "–": "-", "‑": "-", "−": "-", "•": "* ",
+    "→": "->", "←": "<-", "↑": "^", "↓": "v",
+    "“": '"', "”": '"', "‘": "'", "’": "'",
+    "…": "...", "·": " | ", "✓": "PASS", "✗": "REVIEW",
+    "≥": ">=", "≤": "<=", "≠": "!=", "≈": "about ",
+  };
+  return String(value ?? "").replace(/[\r\n\t]+/g, " ").replace(/[—–‑−•→←↑↓“”‘’…·✓✗≥≤≠≈]/g, (character) => replacements[character] || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
 }
 function escapePdf(value: string): string {
   return ascii(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
@@ -10,12 +18,11 @@ function wrap(value: unknown, width = 88): string[] {
   const words = ascii(value).split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
-    if (line && line.length + word.length + 1 > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = line ? `${line} ${word}` : word;
+  for (const original of words) {
+    const pieces = original.length > width ? original.match(new RegExp(".{1," + width + "}", "g")) || [original] : [original];
+    for (const word of pieces) {
+      if (line && line.length + word.length + 1 > width) { lines.push(line); line = word; }
+      else line = line ? line + " " + word : word;
     }
   }
   if (line) lines.push(line);
@@ -28,23 +35,19 @@ export function generateExecutivePdf(args: {
   sections: Array<{ heading: string; lines: string[] }>;
 }): Buffer {
   const reportLines: ReportLine[] = [
-    { text: args.title, bold: true },
-    { text: args.subtitle },
-    { text: "CONFIDENTIAL - CUSTOMER WORKSPACE" },
+    { text: args.title, bold: true, size: 18 },
+    { text: args.subtitle, size: 10 },
+    { text: "CONFIDENTIAL - CUSTOMER WORKSPACE", size: 8 },
     { text: "" }
   ];
   for (const section of args.sections) {
-    reportLines.push({ text: section.heading.toUpperCase(), bold: true });
-    for (const line of section.lines) {
-      for (const wrapped of wrap(line)) reportLines.push({ text: wrapped });
-    }
+    reportLines.push({ text: section.heading.toUpperCase(), bold: true, size: 12 });
+    for (const line of section.lines) for (const wrapped of wrap(line)) reportLines.push({ text: wrapped });
     reportLines.push({ text: "" });
   }
-
   const pages: ReportLine[][] = [];
   for (let i = 0; i < reportLines.length; i += 48) pages.push(reportLines.slice(i, i + 48));
   if (!pages.length) pages.push([{ text: "RunAudit Executive Report", bold: true }]);
-
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
@@ -52,12 +55,11 @@ export function generateExecutivePdf(args: {
   const pageIds: number[] = [];
   let nextId = 5;
   for (const pageLines of pages) {
-    const pageId = nextId++;
-    const contentId = nextId++;
+    const pageId = nextId++, contentId = nextId++;
     pageIds.push(pageId);
     const commands = ["BT", "/F1 10 Tf", "48 748 Td", "14 TL"];
     for (const line of pageLines) {
-      commands.push(`/${line.bold ? "F2" : "F1"} 10 Tf`);
+      commands.push(`/${line.bold ? "F2" : "F1"} ${line.size || 9} Tf`);
       commands.push(`(${escapePdf(line.text)}) Tj`);
       commands.push("T*");
     }
@@ -67,7 +69,6 @@ export function generateExecutivePdf(args: {
     objects[contentId] = `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`;
   }
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
-
   let output = "%PDF-1.4\n";
   const offsets = [0];
   for (let id = 1; id < objects.length; id += 1) {
@@ -76,9 +77,7 @@ export function generateExecutivePdf(args: {
   }
   const xrefOffset = Buffer.byteLength(output, "ascii");
   output += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let id = 1; id < objects.length; id += 1) {
-    output += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
-  }
+  for (let id = 1; id < objects.length; id += 1) output += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
   output += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(output, "ascii");
 }

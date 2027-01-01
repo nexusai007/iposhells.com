@@ -4,8 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { safeNext } from "@/lib/auth/safe-next";
-
-const CANONICAL_SITE_ORIGIN = "https://runaudit.io";
+import { passwordRecoveryRedirectUrl } from "@/lib/auth/password-recovery";
 
 export default function ForgotPasswordPage() {
   const [next, setNext] = useState("/dashboard/command-center");
@@ -15,7 +14,11 @@ export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+    const params = new URLSearchParams(window.location.search);
+    setNext(safeNext(params.get("next")));
+    if (params.get("error") === "reset_link_invalid") {
+      setError("That reset link could not be verified or has expired. Request a new reset link below; it will return to this password-change flow.");
+    }
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -24,16 +27,11 @@ export default function ForgotPasswordPage() {
     setMessage("");
     setError("");
     try {
-      // All recovery emails, including those requested from previews, return
-      // to the single production customer domain. Preview hosts are not used
-      // as recovery destinations and do not need to be on Supabase's allowlist.
-      const redirect = new URL("/auth/reset-password", CANONICAL_SITE_ORIGIN);
-      redirect.searchParams.set("next", next);
       const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
-        redirectTo: redirect.toString(),
+        redirectTo: passwordRecoveryRedirectUrl(),
       });
       if (resetError) throw resetError;
-      setMessage("If an account exists for that email, a password-reset link has been sent. Check your inbox and spam folder.");
+      setMessage("If an account exists for that email, a secure reset link has been sent. Open it to reach the password-change page. Check your inbox and spam folder.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to request a password reset. Please try again.");
     } finally {

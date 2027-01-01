@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { executeCsvAudit } from "@/lib/execute-csv-audit";
+import { DEFAULT_CUSTOMER_SCREENING_POLICIES, validateCustomerScreeningPolicies } from "@/lib/intelligence/customer-screening-policies";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -69,11 +70,14 @@ export async function POST(request: Request) {
     });
     if (storageError) throw new Error("Unable to store the uploaded CSV securely.");
 
+    const { data: policyRow } = await admin.from("customer_screening_policies").select("policy_values").eq("user_id", user.id).maybeSingle();
+    const customerPolicies = validateCustomerScreeningPolicies(policyRow?.policy_values) || DEFAULT_CUSTOMER_SCREENING_POLICIES;
     const audit = await executeCsvAudit({
       admin,
       userId: user.id,
       assetId: asset.id,
-      csvText
+      csvText,
+      policies: customerPolicies
     });
     auditCompleted = true;
     const completedAt = new Date().toISOString();
