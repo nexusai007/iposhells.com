@@ -35,6 +35,7 @@ test("visitor checkout is disabled unless explicitly enabled and uses server-own
 
 test("signed webhook records a guest purchase as paid without assigning an account entitlement", () => {
   assert.match(webhook, /guest_purchase_reference/);
+  assert.match(webhook, /stripeCheckoutEmail !== guestPurchase.checkout_email/);
   assert.match(webhook, /status: "paid"/);
   assert.match(webhook, /awaitingAccountClaim: true/);
   assert.match(webhook, /pending_purchases/);
