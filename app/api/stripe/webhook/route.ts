@@ -336,7 +336,7 @@ export async function POST(request: Request) {
           throw new Error("Guest purchase reference is expired or no longer claimable.");
         }
         const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 2 });
-        if (lineItems.data.length !== 1 || stripeObjectId(lineItems.data[0].price) !== choice.priceId) {
+        if (lineItems.data.length !== 1 || lineItems.data[0].quantity !== 1 || stripeObjectId(lineItems.data[0].price) !== choice.priceId || session.currency !== guestPurchase.currency) {
           throw new Error("Guest checkout line item does not match the approved RunAudit price.");
         }
         const purchasedPrice = await stripe.prices.retrieve(choice.priceId);
