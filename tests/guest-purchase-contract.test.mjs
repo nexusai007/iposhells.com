@@ -72,3 +72,14 @@ test("financial evidence drill-down rechecks subscription, ownership and source-
   assert.match(detail, /coverageState/);
   assert.doesNotMatch(detail, /createSupabaseAdminClient/);
 });
+
+test("guest checkout serializes concurrent purchases and resumes the same Session", () => {
+  const migration = read("../supabase/migrations/20270101154527_runaudit_7_guest_purchase_email_uniqueness.sql");
+  assert.match(migration, /unique index[\\s\\S]*lower\\(checkout_email\\)/i);
+  const route = read("../app/api/stripe/guest-checkout/route.ts");
+  assert.match(route, /stripe\\.checkout\\.sessions\\.retrieve/);
+  assert.match(route, /previous\\.status === "complete"/);
+  assert.match(route, /runaudit-guest-\\$\\{reference\\}/);
+  assert.match(route, /insertError\\.code === "23505"/);
+  assert.match(route, /purchase is already in progress/i);
+});
