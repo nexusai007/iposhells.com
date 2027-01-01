@@ -41,7 +41,7 @@ create or replace function public.claim_run_audit_guest_purchase(
   p_workflow_ids text[]
 ) returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = public, auth
 as $$
 declare
