@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     if (existingError) throw existingError;
     let existing = existingResult;
     if (existing?.status === "paid") {
-      return NextResponse.json({ error: "A payment is already confirmed for this email. Create or sign in to the verified account for this email to claim it.", code: "PURCHASE_AWAITING_CLAIM" }, { status: 409 });
+      return NextResponse.json({ error: "A payment is already confirmed for this email. Create or sign in to the verified account for this email to claim it.", code: "PURCHASE_AWAITING_CLAIM", claimUrl: existing.stripe_checkout_session_id ? "/checkout/claim?session_id=" + encodeURIComponent(existing.stripe_checkout_session_id) : null }, { status: 409 });
     }
     if (existing && (existing.package_id !== plan.id || existing.billing_interval !== interval)) {
       return NextResponse.json({ error: "A purchase is already in progress for this email. Complete it or allow it to expire before selecting another package." }, { status: 409 });
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ url: previous.url, resumed: true });
       }
       if (previous.status === "complete") {
-        return NextResponse.json({ error: "Payment is being verified. Do not submit another payment; return to the activation page shortly.", code: "PURCHASE_CONFIRMATION_PENDING" }, { status: 409 });
+        return NextResponse.json({ error: "Payment is being verified. Do not submit another payment; continue to secure activation.", code: "PURCHASE_CONFIRMATION_PENDING", claimUrl: "/checkout/claim?session_id=" + encodeURIComponent(existing.stripe_checkout_session_id) }, { status: 409 });
       }
       await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
         .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
