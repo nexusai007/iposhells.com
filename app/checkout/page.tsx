@@ -77,6 +77,10 @@ export default function CheckoutPage() {
         }
         throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
       }
+      if ((response.status === 409 && (data.code === "PURCHASE_AWAITING_CLAIM" || data.code === "PURCHASE_CONFIRMATION_PENDING")) && data.claimUrl) {
+        window.location.replace(data.claimUrl);
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
       if (!data.url) throw new Error("Checkout URL was not returned.");
       window.location.href = data.url;
