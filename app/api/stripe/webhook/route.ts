@@ -303,7 +303,9 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (guestLookupError) throw guestLookupError;
       if (guestPurchase) {
-        if (session.metadata?.guest_purchase_reference !== guestPurchase.purchase_reference ||
+        const stripeCheckoutEmail = (session.customer_details?.email || session.customer_email || "").trim().toLowerCase();
+        if (stripeCheckoutEmail !== guestPurchase.checkout_email.trim().toLowerCase() ||
+            session.metadata?.guest_purchase_reference !== guestPurchase.purchase_reference ||
             guestPurchase.stripe_mode !== mode ||
             guestPurchase.payment_link_id !== choice.paymentLinkId ||
             guestPurchase.price_id !== choice.priceId ||
