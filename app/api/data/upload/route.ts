@@ -77,7 +77,13 @@ export async function POST(request: Request) {
       userId: user.id,
       assetId: asset.id,
       csvText,
-      policies: customerPolicies
+      policies: customerPolicies,
+      siteUrl: new URL(request.url).origin,
+      customerOrganization: typeof user.user_metadata?.organization_name === "string"
+        ? user.user_metadata.organization_name
+        : typeof user.user_metadata?.company_name === "string"
+          ? user.user_metadata.company_name
+          : "Customer organization"
     });
     auditCompleted = true;
     const completedAt = new Date().toISOString();

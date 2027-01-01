@@ -1,0 +1,38 @@
+name: RunAudit 6.0 PDF quality and visual render gate
+on:
+  push:
+    branches: [feat/runaudit-6-executive-standard-2026-12-30]
+  pull_request:
+    branches: [feat/ap-intelligence-vertical-slice-2026-12-23]
+permissions:
+  contents: read
+concurrency:
+  group: runaudit6-pdf-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pdf-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install PDF rendering tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run full automated test suite
+        run: npm test
+      - name: Build production bundle
+        run: npm run build
+      - name: Render and inspect every golden PDF page
+        run: node --experimental-strip-types scripts/render-runaudit6-fixtures.mjs
+      - name: Upload PDFs, rendered page images and regression evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit6-pdf-visual-regression-${{ github.sha }}
+          path: artifacts/runaudit6-pdf-regression/
+          if-no-files-found: error
+          retention-days: 30
