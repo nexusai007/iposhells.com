@@ -1,0 +1,42 @@
+name: RunAudit 7.0 Build Package 1 Certification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runaudit-7-certification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-package-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact candidate commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run all automated tests
+        run: npm test
+      - name: Type-check and production build
+        run: npm run build
+      - name: Generate and validate exact-commit release manifest
+        env:
+          RUN_AUDIT_MIGRATION_VERSION: 20270101153631
+        run: node scripts/generate-release-manifest.mjs
+      - name: Upload release evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit-7-release-manifest-${{ github.sha }}
+          path: release-manifest.json
+          if-no-files-found: error
+          retention-days: 90
