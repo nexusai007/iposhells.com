@@ -51,7 +51,9 @@ export async function POST(request: Request) {
     }
 
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (session.mode !== "subscription" || session.payment_status !== "paid" ||
+    const stripeCheckoutEmail = (session.customer_details?.email || session.customer_email || "").trim().toLowerCase();
+    if (stripeCheckoutEmail !== purchase.checkout_email.trim().toLowerCase() ||
+        session.mode !== "subscription" || session.payment_status !== "paid" ||
         session.client_reference_id !== purchase.purchase_reference ||
         session.metadata?.guest_purchase_reference !== purchase.purchase_reference ||
         session.metadata?.plan_id !== purchase.package_id ||
