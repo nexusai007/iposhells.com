@@ -6,6 +6,7 @@ import { PLANS, type BillingInterval } from "@/lib/catalog";
 export default function CheckoutPage() {
   const [planId, setPlanId] = useState("enterprise-suite");
   const [interval, setInterval] = useState<BillingInterval>("month");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,16 +62,12 @@ export default function CheckoutPage() {
   async function checkout() {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/stripe/checkout", {
+      const response = await fetch("/api/stripe/guest-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: plan.id, interval })
+        body: JSON.stringify({ planId: plan.id, interval, email })
       });
       const data = await response.json();
-      if (response.status === 401) {
-        window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        return;
-      }
       if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
         const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
         const recovery = await recoveryResponse.json();
@@ -120,7 +117,11 @@ export default function CheckoutPage() {
         <div className="result-line"><span>Billing</span><strong>{interval === "month" ? "Monthly" : "Annual"}</strong></div>
         <div className="result-line"><span>Subscription price</span><strong>${amount.toLocaleString("en-US")} / {interval === "month" ? "month" : "year"}</strong></div>
         {interval === "year" && <p className="fine-print">Annual price reflects 10 months of the monthly rate for 12 months of service.</p>}
-        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
+        <label className="billing-choice">Email address
+          <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/>
+        </label>
+        <p className="fine-print">After payment, create or sign in to a Run Audit account using this same email address. We verify your email before activating your private workspace.</p>
+        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
         <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Listed prices are in USD; applicable taxes are not included in the displayed subscription price.</p>
         {notice && <p className="auth-message" role="status">{notice}</p>}
         {error && <p className="auth-message" role="alert">{error}</p>}
