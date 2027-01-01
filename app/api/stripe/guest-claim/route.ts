@@ -42,8 +42,8 @@ export async function POST(request: Request) {
     if (purchaseError) throw purchaseError;
     if (!purchase) return NextResponse.json({ error: "We could not find a paid purchase for this Checkout Session." }, { status: 404 });
     if (purchase.status === "claimed") {
-      const { data: current } = await admin.from("subscriptions").select("status").eq("user_id", user.id).maybeSingle();
-      if (current?.status === "active") return NextResponse.json({ ok: true, alreadyClaimed: true });
+      const { data: current } = await admin.from("subscriptions").select("status,stripe_subscription_id").eq("user_id", user.id).maybeSingle();
+      if (current?.status === "active" && current.stripe_subscription_id === purchase.stripe_subscription_id) return NextResponse.json({ ok: true, alreadyClaimed: true });
       return NextResponse.json({ error: "This purchase has already been claimed by an account." }, { status: 409 });
     }
     if (purchase.status !== "paid" || purchase.stripe_mode !== mode) {
