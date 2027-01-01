@@ -33,7 +33,7 @@ jobs:
         run: npm run build
       - name: Generate and validate exact-commit release manifest
         env:
-          RUN_AUDIT_MIGRATION_VERSION: 20270101154200
+          RUN_AUDIT_MIGRATION_VERSION: 20270101154527
         run: node scripts/generate-release-manifest.mjs
       - name: Upload release evidence
         uses: actions/upload-artifact@v4
