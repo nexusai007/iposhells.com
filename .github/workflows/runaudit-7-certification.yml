@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out exact candidate commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -31,7 +33,7 @@ jobs:
         run: npm run build
       - name: Generate and validate exact-commit release manifest
         env:
-          RUN_AUDIT_MIGRATION_VERSION: 20270101153631
+          RUN_AUDIT_MIGRATION_VERSION: 20270101154200
         run: node scripts/generate-release-manifest.mjs
       - name: Upload release evidence
         uses: actions/upload-artifact@v4
