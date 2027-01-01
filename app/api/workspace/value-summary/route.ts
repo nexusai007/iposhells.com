@@ -37,12 +37,13 @@ export async function GET() {
     }
     const entries = (evidenceResult.data || []) as Evidence[];
     const verified = entries.filter(row => row.verification_status === "verified" && ["realized_savings","cost_avoidance"].includes(row.evidence_kind));
-    const estimated = entries.filter(row => row.verification_status === "estimated" && ["realized_savings","cost_avoidance","capacity_released","other"].includes(row.evidence_kind));
+    const estimated = entries.filter(row => row.verification_status === "estimated" && ["realized_savings","cost_avoidance"].includes(row.evidence_kind));
     const connections = connectionResult.data || [];
     const completed = (runResult.data || []).filter(row => row.status === "completed");
     const openInterventions = (interventionResult.data || []).filter(row => !["completed","cancelled"].includes(row.status));
     const latestCompleted = completed[0] || null;
-    const nextAction = connections.length === 0
+    const activeConnections = connections.filter(row => row.status === "connected" || row.status === "active");
+    const nextAction = activeConnections.length === 0
       ? { key: "connect_data", label: "Connect business data", href: "/dashboard" }
       : completed.length === 0
         ? { key: "run_first_assessment", label: "Complete your first assessment", href: "/dashboard" }
@@ -54,7 +55,7 @@ export async function GET() {
       stage: completed.length === 0 ? "new" : completed.length === 1 ? "first_analysis" : (verified.length || openInterventions.length) ? "established" : "returning",
       coverage: {
         connectedSources: connections.length,
-        activeConnections: connections.filter(row => row.status === "connected" || row.status === "active").length,
+        activeConnections: activeConnections.length,
         completedAssessments: completed.length,
         latestAssessmentAt: latestCompleted?.completed_at || latestCompleted?.started_at || null,
         evidenceEntries: entries.length,
