@@ -19,7 +19,7 @@ if (!/^[0-9a-f]{40}$/i.test(candidateSha)) {
 }
 
 const migrationVersion = process.env.RUN_AUDIT_MIGRATION_VERSION;
-if (!/^\\d{14}$/.test(migrationVersion)) {
+if (!/^\d{14}$/.test(migrationVersion)) {
   throw new Error("RUN_AUDIT_MIGRATION_VERSION must be a 14-digit migration version");
 }
 
@@ -54,7 +54,7 @@ const manifest = {
   },
   database: {
     target: "isolated-test",
-    migrationVersion: migrationVersion,
+    migrationVersion,
   },
   featureFlags: {
     guestCheckout: process.env.ENABLE_GUEST_CHECKOUT === "true",
@@ -66,7 +66,7 @@ const manifest = {
   generatedAt: new Date().toISOString(),
 };
 
-writeFileSync("release-manifest.json", `${JSON.stringify(manifest, null, 2)}\\n`, { flag: "w" });
+writeFileSync("release-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, { flag: "w" });
 
 const written = JSON.parse(readFileSync("release-manifest.json", "utf8"));
 if (written.candidateCommitSha !== candidateSha || written.database.migrationVersion !== migrationVersion) {
