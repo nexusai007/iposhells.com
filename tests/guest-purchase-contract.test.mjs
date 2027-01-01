@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../supabase/migrations/20270101180000_runaudit_7_guest_purchases.sql");
+const migration = read("../supabase/migrations/20270101153631_runaudit_7_guest_purchases.sql");
 const checkout = read("../app/api/stripe/guest-checkout/route.ts");
 const claim = read("../app/api/stripe/guest-claim/route.ts");
 const webhook = read("../app/api/stripe/webhook/route.ts");
