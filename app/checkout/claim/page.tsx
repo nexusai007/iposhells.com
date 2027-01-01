@@ -22,16 +22,32 @@ export default function CheckoutClaimPage() {
         if (!active) return;
         if (!user) { setState("signed_out"); setMessage("Your payment is being verified. Create an account or sign in with the same email address used at checkout."); return; }
         if (!user.email_confirmed_at) { setState("confirm_email"); setMessage("Confirm your account email first. Then return to this page to securely claim your paid subscription."); return; }
-        setState("claiming"); setMessage("Your payment is confirmed. Linking your subscription to your verified account…");
-        const response = await fetch("/api/stripe/guest-claim", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          cache: "no-store",
-          body: JSON.stringify({ sessionId: id })
-        });
-        const result = await response.json();
-        if (!response.ok || result?.ok !== true) throw new Error(result?.error || "The paid purchase could not yet be claimed.");
-        window.location.replace("/dashboard/command-center");
+        setState("claiming");
+        for (let attempt = 0; attempt < 15; attempt += 1) {
+          if (!active) return;
+          setMessage(attempt === 0
+            ? "Your payment is being verified. Linking your subscription to your verified account…"
+            : "Waiting for Stripe's signed payment confirmation. You will not be charged again…");
+          const response = await fetch("/api/stripe/guest-claim", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({ sessionId: id })
+          });
+          const result = await response.json();
+          if (response.ok && result?.ok === true) {
+            window.location.replace("/dashboard/command-center");
+            return;
+          }
+          if (response.status === 409 &&
+              typeof result?.error === "string" &&
+              result.error.includes("has not yet confirmed this purchase as paid")) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            continue;
+          }
+          throw new Error(result?.error || "The paid purchase could not yet be claimed.");
+        }
+        throw new Error("Stripe confirmation is still pending. Do not pay again. Return to this page later to finish activation.");
       } catch (cause) {
         if (!active) return;
         setState("error");
