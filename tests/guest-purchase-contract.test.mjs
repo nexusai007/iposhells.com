@@ -51,3 +51,22 @@ test("claim endpoint requires an authenticated, email-confirmed user and re-veri
   assert.match(claim, /claim_run_audit_guest_purchase/);
   assert.match(page, /same email address used at checkout/);
 });
+
+test("customer value API is authenticated, tenant-filtered and distinguishes verified from estimated", () => {
+  const summary = read("../app/api/workspace/value-summary/route.ts");
+  assert.match(summary, /supabase\.auth\.getUser/);
+  assert.match(summary, /\.eq\("user_id", user\.id\)/);
+  assert.match(summary, /verification_status === "verified"/);
+  assert.match(summary, /verification_status === "estimated"/);
+  assert.match(summary, /state: "unavailable"/);
+  assert.match(summary, /nextAction/);
+});
+
+test("financial evidence drill-down rechecks subscription, ownership and source-version tenant", () => {
+  const detail = read("../app/api/workspace/evidence/[id]/route.ts");
+  assert.match(detail, /supabase\.auth\.getUser/);
+  assert.match(detail, /\.eq\("id", id\)\.eq\("user_id", user\.id\)/);
+  assert.match(detail, /\.eq\("user_id", user\.id\)\.in\("id", sourceIds\)/);
+  assert.match(detail, /coverageState/);
+  assert.doesNotMatch(detail, /createSupabaseAdminClient/);
+});
