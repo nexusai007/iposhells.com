@@ -52,6 +52,8 @@ test("claim endpoint requires an authenticated, email-confirmed user and re-veri
   assert.match(claim, /stripe\.subscriptions\.retrieve/);
   assert.match(claim, /claim_run_audit_guest_purchase/);
   assert.match(page, /same email address used at checkout/);
+  assert.match(page, /has not yet confirmed this purchase as paid/);
+  assert.match(page, /Do not pay again/);
 });
 
 test("customer value API is authenticated, tenant-filtered and distinguishes verified from estimated", () => {
