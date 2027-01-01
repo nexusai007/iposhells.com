@@ -75,39 +75,61 @@ export async function POST(request: Request) {
       }
     }
 
-    const { data: existing, error: existingError } = await admin.from("pending_purchases")
-      .select("purchase_reference,stripe_checkout_session_id,status,expires_at")
+    const { data: existingResult, error: existingError } = await admin.from("pending_purchases")
+      .select("purchase_reference,package_id,billing_interval,stripe_checkout_session_id,status,expires_at")
       .eq("checkout_email", email)
-      .eq("package_id", plan.id)
-      .eq("billing_interval", interval)
       .in("status", ["created","checkout_open","paid"])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (existingError) throw existingError;
+    let existing = existingResult;
     if (existing?.status === "paid") {
-      return NextResponse.json({ error: "A payment for this purchase is already confirmed. Create or sign in to the verified account for this email to claim it.", code: "PURCHASE_AWAITING_CLAIM" }, { status: 409 });
+      return NextResponse.json({ error: "A payment is already confirmed for this email. Create or sign in to the verified account for this email to claim it.", code: "PURCHASE_AWAITING_CLAIM" }, { status: 409 });
     }
-    if (existing?.stripe_checkout_session_id && new Date(existing.expires_at).getTime() > Date.now()) {
+    if (existing && (existing.package_id !== plan.id || existing.billing_interval !== interval)) {
+      return NextResponse.json({ error: "A purchase is already in progress for this email. Complete it or allow it to expire before selecting another package." }, { status: 409 });
+    }
+    if (existing && new Date(existing.expires_at).getTime() <= Date.now()) {
+      await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
+      existing = null;
+    }
+    if (existing?.stripe_checkout_session_id) {
       const previous = await stripe.checkout.sessions.retrieve(existing.stripe_checkout_session_id);
-      if (previous.status === "open" && previous.url) return NextResponse.json({ url: previous.url, resumed: true });
+      if (previous.status === "open" && previous.url) {
+        return NextResponse.json({ url: previous.url, resumed: true });
+      }
+      if (previous.status === "complete") {
+        return NextResponse.json({ error: "Payment is being verified. Do not submit another payment; return to the activation page shortly.", code: "PURCHASE_CONFIRMATION_PENDING" }, { status: 409 });
+      }
+      await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
+      existing = null;
     }
 
-    const reference = randomUUID();
-    const { error: insertError } = await admin.from("pending_purchases").insert({
-      purchase_reference: reference,
-      checkout_email: email,
-      package_id: plan.id,
-      billing_interval: interval,
-      payment_link_id: choice.paymentLinkId,
-      price_id: choice.priceId,
-      stripe_mode: mode,
-      amount_total: choice.amount * 100,
-      currency: "usd",
-      status: "created",
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-    });
-    if (insertError) throw insertError;
+    const reference = existing?.purchase_reference || randomUUID();
+    if (!existing) {
+      const { error: insertError } = await admin.from("pending_purchases").insert({
+        purchase_reference: reference,
+        checkout_email: email,
+        package_id: plan.id,
+        billing_interval: interval,
+        payment_link_id: choice.paymentLinkId,
+        price_id: choice.priceId,
+        stripe_mode: mode,
+        amount_total: choice.amount * 100,
+        currency: "usd",
+        status: "created",
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      });
+      if (insertError) {
+        if (insertError.code === "23505") {
+          return NextResponse.json({ error: "A purchase is already being prepared for this email. Refresh the page and resume checkout." }, { status: 409 });
+        }
+        throw insertError;
+      }
+    }
 
     const metadata = {
       guest_purchase_reference: reference,
@@ -134,7 +156,8 @@ export async function POST(request: Request) {
     const { error: updateError } = await admin.from("pending_purchases")
       .update({ stripe_checkout_session_id: session.id, status: "checkout_open", updated_at: new Date().toISOString() })
       .eq("purchase_reference", reference)
-      .eq("status", "created");
+      .in("status", ["created","checkout_open"])
+      .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + session.id);
     if (updateError) throw updateError;
     return NextResponse.json({ url: session.url });
   } catch (error) {
