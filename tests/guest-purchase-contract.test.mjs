@@ -110,7 +110,7 @@ test("abandoned Stripe Sessions are reconciled before the database retention win
   assert.ok(checkout.includes("Stripe's hosted Session expires after one hour"));
 });
 
-const paidClaimExpiryFix = read("../supabase/migrations/20270102130000_runaudit_7_paid_purchase_claim_expiry_fix.sql");
+const paidClaimExpiryFix = read("../supabase/migrations/20270102132831_runaudit_7_paid_purchase_claim_expiry_fix.sql");
 test("a Stripe-confirmed paid guest purchase does not expire before verified account claim", () => {
   assert.ok(paidClaimExpiryFix.includes("purchase.status <> 'paid'"));
   assert.ok(paidClaimExpiryFix.includes("purchase.claimed_at is not null"));
