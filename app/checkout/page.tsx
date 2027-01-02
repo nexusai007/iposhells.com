@@ -6,6 +6,7 @@ import { PLANS, type BillingInterval } from "@/lib/catalog";
 export default function CheckoutPage() {
   const [planId, setPlanId] = useState("enterprise-suite");
   const [interval, setInterval] = useState<BillingInterval>("month");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -33,21 +34,26 @@ export default function CheckoutPage() {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
       setCancellationReady(false);
-      fetch("/api/stripe/checkout/cancel", { method: "POST" })
+      const purchaseReference = params.get("purchase_reference") || "";
+      if (!purchaseReference) {
+        setNotice("Your previous purchase reference was not returned. Do not pay again from another tab; refresh this page and resume the same package if it is still open.");
+        setCancellationReady(true);
+        setCancelling(false);
+        return;
+      }
+      fetch("/api/stripe/guest-cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseReference })
+      })
         .then(async response => {
           const data = await response.json();
-          if (response.status === 409) {
-            const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
-            const recovery = await recoveryResponse.json();
-            if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
-              window.location.replace("/dashboard/command-center");
-              return;
-            }
-            window.location.replace("/account?checkout=success");
+          if (response.status === 409 && data.code === "PURCHASE_CONFIRMATION_PENDING" && data.claimUrl) {
+            window.location.replace(data.claimUrl);
             return;
           }
-          if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed.");
-          setNotice("Checkout cancelled. No payment was taken. You can safely choose a package or try again.");
+          if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed safely.");
+          setNotice("Checkout cancelled. No payment was taken. You can safely choose another package or billing interval.");
           setCancellationReady(true);
         })
         .catch(cause => setError(cause instanceof Error ? cause.message : "Previous checkout could not be closed."))
@@ -61,16 +67,12 @@ export default function CheckoutPage() {
   async function checkout() {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/stripe/checkout", {
+      const response = await fetch("/api/stripe/guest-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: plan.id, interval })
+        body: JSON.stringify({ planId: plan.id, interval, email })
       });
       const data = await response.json();
-      if (response.status === 401) {
-        window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        return;
-      }
       if (response.status === 409 && data.code === "CHECKOUT_RECONCILIATION_REQUIRED") {
         const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
         const recovery = await recoveryResponse.json();
@@ -79,6 +81,10 @@ export default function CheckoutPage() {
           return;
         }
         throw new Error(recovery.error || "Payment could not yet be confirmed. Do not submit another payment.");
+      }
+      if ((response.status === 409 && (data.code === "PURCHASE_AWAITING_CLAIM" || data.code === "PURCHASE_CONFIRMATION_PENDING")) && data.claimUrl) {
+        window.location.replace(data.claimUrl);
+        return;
       }
       if (!response.ok) throw new Error(data.error || "Unable to start secure checkout.");
       if (!data.url) throw new Error("Checkout URL was not returned.");
@@ -112,7 +118,7 @@ export default function CheckoutPage() {
             <option value="year">Annual — pay for 10 months, receive 12</option>
           </select>
         </label>
-        <p className="fine-print">The 30-day paid pilot is a separate, qualified-customer arrangement confirmed in a written proposal. It is not a free trial or an automatic checkout option.</p>
+        <p className="fine-print">There are no free trials or trial subscriptions.</p>
       </div>
       <aside className="results-card">
         <p className="eyebrow">ORDER SUMMARY</p>
@@ -120,7 +126,11 @@ export default function CheckoutPage() {
         <div className="result-line"><span>Billing</span><strong>{interval === "month" ? "Monthly" : "Annual"}</strong></div>
         <div className="result-line"><span>Subscription price</span><strong>${amount.toLocaleString("en-US")} / {interval === "month" ? "month" : "year"}</strong></div>
         {interval === "year" && <p className="fine-print">Annual price reflects 10 months of the monthly rate for 12 months of service.</p>}
-        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
+        <label className="billing-choice">Email address
+          <input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/>
+        </label>
+        <p className="fine-print">After payment, create or sign in to a Run Audit account using this same email address. We verify your email before activating your private workspace.</p>
+        <button className="button button-primary" disabled={busy || cancelling || !cancellationReady || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onClick={checkout}>{cancelling ? "Closing previous checkout…" : busy ? "Opening secure checkout…" : "Continue to secure payment"}</button>
         <p className="fine-print">Your payment details are entered on Stripe’s secure checkout page. Listed prices are in USD; applicable taxes are not included in the displayed subscription price.</p>
         {notice && <p className="auth-message" role="status">{notice}</p>}
         {error && <p className="auth-message" role="alert">{error}</p>}

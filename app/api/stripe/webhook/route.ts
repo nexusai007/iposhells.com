@@ -147,6 +147,11 @@ export async function POST(request: Request) {
         // leaving a closed checkout marked as unfinished. Accept either the exact
         // Session ID or NULL (the narrow webhook-before-persist race), and persist
         // the ID atomically so a different Session can never close this reference.
+        const { error: guestExpireError } = await admin.from("pending_purchases")
+          .update({ status: event.type === "checkout.session.expired" ? "expired" : "payment_failed", updated_at: new Date().toISOString() })
+          .eq("purchase_reference", expiredSession.client_reference_id)
+          .in("status", ["created","checkout_open"]);
+        if (guestExpireError) throw guestExpireError;
         const { error: expireError } = await admin.from("pending_checkouts")
           .update({
             stripe_checkout_session_id: expiredSession.id,
@@ -288,6 +293,83 @@ export async function POST(request: Request) {
       if (!session.client_reference_id) throw new Error("Missing server-created checkout reference.");
       if (!paymentLinkId && !session.metadata?.supabase_user_id) {
         throw new Error("Server-created Checkout Session is missing its account binding.");
+      }
+
+      // Visitor-first 7.0 purchases are verified and recorded as paid, but are
+      // deliberately NOT granted an account entitlement until a verified user claims them.
+      const { data: guestPurchase, error: guestLookupError } = await admin.from("pending_purchases")
+        .select("id,purchase_reference,checkout_email,package_id,billing_interval,payment_link_id,price_id,stripe_mode,amount_total,currency,status,expires_at,stripe_checkout_session_id,stripe_subscription_id")
+        .eq("purchase_reference", session.client_reference_id)
+        .maybeSingle();
+      if (guestLookupError) throw guestLookupError;
+      if (guestPurchase) {
+        const stripeCheckoutEmail = (session.customer_details?.email || session.customer_email || "").trim().toLowerCase();
+        if (stripeCheckoutEmail !== guestPurchase.checkout_email.trim().toLowerCase() ||
+            session.metadata?.guest_purchase_reference !== guestPurchase.purchase_reference ||
+            guestPurchase.stripe_mode !== mode ||
+            guestPurchase.payment_link_id !== choice.paymentLinkId ||
+            guestPurchase.price_id !== choice.priceId ||
+            guestPurchase.package_id !== choice.planId ||
+            guestPurchase.billing_interval !== choice.interval ||
+            session.metadata?.plan_id !== guestPurchase.package_id ||
+            session.metadata?.billing_interval !== guestPurchase.billing_interval ||
+            session.metadata?.stripe_mode !== mode) {
+          throw new Error("Guest checkout metadata does not match the durable purchase record.");
+        }
+        if (guestPurchase.stripe_checkout_session_id && guestPurchase.stripe_checkout_session_id !== session.id) {
+          throw new Error("Guest purchase reference was already used by a different Stripe Session.");
+        }
+        if (guestPurchase.status === "claimed") {
+          if (guestPurchase.stripe_subscription_id !== subscriptionId) throw new Error("Claimed purchase subscription mismatch.");
+          await setEventState(admin, event.id, "processed");
+          return NextResponse.json({ received: true, duplicate: true, alreadyClaimed: true });
+        }
+        if (guestPurchase.status === "paid") {
+          if (guestPurchase.stripe_subscription_id !== subscriptionId || guestPurchase.stripe_checkout_session_id !== session.id) {
+            throw new Error("Paid purchase cannot be rebound to another Stripe Session.");
+          }
+          await setEventState(admin, event.id, "processed");
+          return NextResponse.json({ received: true, duplicate: true, awaitingAccountClaim: true });
+        }
+        if (!["created","checkout_open"].includes(guestPurchase.status) ||
+            (!guestPurchase.stripe_checkout_session_id && new Date(guestPurchase.expires_at).getTime() < Date.now())) {
+          throw new Error("Guest purchase reference is expired or no longer claimable.");
+        }
+        const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 2 });
+        if (lineItems.data.length !== 1 || lineItems.data[0].quantity !== 1 || stripeObjectId(lineItems.data[0].price) !== choice.priceId || session.currency !== guestPurchase.currency) {
+          throw new Error("Guest checkout line item does not match the approved RunAudit price.");
+        }
+        const purchasedPrice = await stripe.prices.retrieve(choice.priceId);
+        if (purchasedPrice.currency !== guestPurchase.currency ||
+            purchasedPrice.unit_amount !== guestPurchase.amount_total ||
+            purchasedPrice.recurring?.interval !== choice.interval ||
+            (purchasedPrice.recurring?.interval_count ?? 1) !== 1) {
+          throw new Error("Guest purchase amount, currency or billing interval failed verification.");
+        }
+        const guestSubscription = await stripe.subscriptions.retrieve(subscriptionId);
+        const customerId = stripeObjectId(session.customer);
+        if (guestSubscription.status !== "active" || guestSubscription.trial_start || guestSubscription.trial_end ||
+            !customerId || stripeObjectId(guestSubscription.customer) !== customerId) {
+          throw new Error("Guest subscription is not confirmed active, paid and without a trial.");
+        }
+        const { data: paidPurchase, error: paidError } = await admin.from("pending_purchases")
+          .update({
+            status: "paid",
+            stripe_checkout_session_id: session.id,
+            stripe_customer_id: customerId,
+            stripe_subscription_id: subscriptionId,
+            paid_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", guestPurchase.id)
+          .in("status", ["created","checkout_open"])
+          .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + session.id)
+          .select("id")
+          .maybeSingle();
+        if (paidError) throw paidError;
+        if (!paidPurchase) throw new Error("Guest purchase could not be atomically marked paid.");
+        await setEventState(admin, event.id, "processed");
+        return NextResponse.json({ received: true, awaitingAccountClaim: true });
       }
 
       const { data: pending, error: pendingError } = await admin.from("pending_checkouts")

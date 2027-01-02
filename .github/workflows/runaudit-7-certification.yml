@@ -1,0 +1,124 @@
+name: RunAudit 7.0 Build Package 1 Certification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runaudit-7-certification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-package-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run all automated tests
+        run: npm test
+      - name: Type-check and production build
+        run: npm run build
+      - name: Preview guest-checkout and webhook configuration probes
+        id: preview
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          PREVIEW_URL: https://iposhells-site-git-feat-runaudit-ded445-richs-projects-bbfddc43.vercel.app
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          const base = new URL(process.env.PREVIEW_URL);
+          if (base.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
+          const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+          const headers = {
+            "content-type": "application/json",
+            ...(bypass ? { "x-vercel-protection-bypass": bypass } : {}),
+          };
+          const checkout = await fetch(new URL("/api/stripe/guest-checkout", base), {
+            method: "POST", headers, body: JSON.stringify({}), redirect: "manual"
+          });
+          const webhook = await fetch(new URL("/api/stripe/webhook", base), {
+            method: "POST", headers, body: "{}", redirect: "manual"
+          });
+          const database = await fetch(new URL("/api/internal/release-readiness", base), {
+            method: "GET", headers, redirect: "manual"
+          });
+          if (checkout.status !== 400) throw new Error("Guest checkout config/input preflight expected HTTP 400; received " + checkout.status);
+          if (webhook.status !== 400) throw new Error("Unsigned webhook expected HTTP 400; received " + webhook.status);
+          if (database.status !== 200) throw new Error("Isolated TEST service-role database probe expected HTTP 200; received " + database.status);
+          const databaseResult = await database.json();
+          if (databaseResult.ok !== true || databaseResult.supabaseProjectRef !== "bylzhmpcsyexhibfzcmx" || databaseResult.serviceRoleDatabaseAccess !== "verified") {
+            throw new Error("Preview is not verified against the isolated TEST database.");
+          }
+          const checkoutMatrix = [
+            ["core-ops-controls", "month"], ["core-ops-controls", "year"],
+            ["finance-data-governance", "month"], ["finance-data-governance", "year"],
+            ["enterprise-suite", "month"], ["enterprise-suite", "year"],
+          ];
+          const checkoutResults = [];
+          for (const [planId, interval] of checkoutMatrix) {
+            const probeEmail = "runaudit-ci-" + process.env.GITHUB_RUN_ID + "-" + planId + "-" + interval + "@example.com";
+            const liveCheckout = await fetch(new URL("/api/stripe/guest-checkout", base), {
+              method: "POST",
+              headers: { ...headers, origin: base.origin },
+              body: JSON.stringify({ email: probeEmail, planId, interval }),
+              redirect: "manual"
+            });
+            const checkoutResult = await liveCheckout.json();
+            if (liveCheckout.status !== 200 || !checkoutResult.url || !checkoutResult.purchaseReference) {
+              throw new Error("TEST Checkout creation failed for " + planId + "/" + interval + ": " + liveCheckout.status + " " + JSON.stringify(checkoutResult));
+            }
+            const cancellation = await fetch(new URL("/api/stripe/guest-cancel", base), {
+              method: "POST",
+              headers: { ...headers, origin: base.origin },
+              body: JSON.stringify({ purchaseReference: checkoutResult.purchaseReference }),
+              redirect: "manual"
+            });
+            if (cancellation.status !== 200) {
+              throw new Error("TEST Checkout cancellation failed for " + planId + "/" + interval + ": " + cancellation.status);
+            }
+            const cancelResult = await cancellation.json();
+            if (cancelResult.ok !== true || cancelResult.cancelled !== true) {
+              throw new Error("TEST Checkout was not confirmed cancelled for " + planId + "/" + interval);
+            }
+            checkoutResults.push({ planId, interval, checkout: liveCheckout.status, cancelled: cancellation.status });
+          }
+          console.log(JSON.stringify({
+            guest_checkout_preflight: checkout.status,
+            unsigned_webhook: webhook.status,
+            database_service_role: database.status,
+            supabase_project: databaseResult.supabaseProjectRef,
+            no_charge_checkout_matrix: checkoutResults,
+            result: "PASS"
+          }, null, 2));
+          NODE
+      - name: Fail release if Preview configuration probes fail
+        if: always() && steps.preview.outcome == 'failure'
+        run: exit 1
+
+      - name: Generate and validate exact-commit release manifest
+        env:
+          RUN_AUDIT_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_AUDIT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          RUN_AUDIT_MIGRATION_VERSION: 20270102132831
+        run: node scripts/generate-release-manifest.mjs
+      - name: Upload release evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: runaudit-7-release-manifest-${{ github.event.pull_request.head.sha || github.sha }}
+          path: release-manifest.json
+          if-no-files-found: error
+          retention-days: 90
