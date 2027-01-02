@@ -16,7 +16,7 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     const purchaseReference = typeof body?.purchaseReference === "string" ? body.purchaseReference : "";
-    if (!/^[0-9a-f-]{36}$/i.test(purchaseReference)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(purchaseReference)) {
       return NextResponse.json({ error: "A valid purchase reference is required." }, { status: 400 });
     }
 
