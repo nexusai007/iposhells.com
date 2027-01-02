@@ -45,3 +45,17 @@ The branch ancestry synchronization changes commit identity, not application sou
 - Review/resolve Supabase leaked-password protection warning without an unapproved paid-plan change.
 
 No LIVE Stripe payment links, prices, tax settings, Production migrations or Production deployment are changed by this candidate. Production promotion remains on hold until the external gates are proven.
+
+
+## 2027-01-02 — Current-head verification and checkout recovery correction
+
+- Current PR #63 head at this verification snapshot: `ed72d2afec060be63f2c261d8098955987746720`; base is PR #62 at `159fa367b0bef86a749b243812b2e92731c733f1`. PR #63 remains open and draft; GitHub reports mergeable.
+- Exact-head 7.0 workflow run `53303423362` was queued at the time of this addendum. Do not reuse earlier green results as proof for this newer code.
+- Vercel Preview deployment `dpl_EfnPd6pwqAgYiPUXbA7forgqFjWW` was building from the exact same head. Earlier READY deployment `dpl_G4as5os2wTiyLpCpBFKCoJWy9hUk` was on prior head `26d3eb21354d7c15a9fe2f65777fc4ab7ede102b`.
+- Found and corrected a guest checkout cancellation mismatch: the checkout return page previously called the legacy account-bound cancellation endpoint, which rejects unauthenticated visitors. Added a guest cancellation endpoint that checks same-origin requests, matches the Stripe Session to the durable purchase/email/mode/reference, refuses completed payments, expires only the matching open unpaid Session, and conditionally closes the pending purchase. The Stripe cancel URL now returns the Session ID.
+- Found and corrected a stale-session lock: the guest checkout API previously compared package choice before checking Stripe's one-hour Session expiry, while its database retention window was 24 hours. It now retrieves the authoritative Session first, preserves/resumes open or completed sessions, and expires a genuinely expired Session before allowing a new package selection.
+- Added source-contract regression assertions for guest cancellation and abandoned-session expiry recovery. These are source-level tests; provider-backed browser checkout remains outstanding.
+- Vercel Preview branch configuration: branch-specific Supabase URL and publishable key point to isolated TEST project `bylzhmpcsyexhibfzcmx`; `STRIPE_EXPECTED_MODE=test`; branch-specific `NEXT_PUBLIC_SITE_URL` matches the stable 7.0 branch alias; branch-specific webhook secret is sensitive. Shared Preview `STRIPE_SECRET_KEY` and `SUPABASE_SERVICE_ROLE_KEY` entries exist but their secret values are not exposed by the connected Vercel interface, so their account/project identity cannot be independently attested here.
+- No 7.0 branch-specific Intuit credentials or notification delivery provider configuration are present. QuickBooks continuous monitoring remains disabled/deferred. Notification preference APIs exist, but provider delivery/cooldown/delivery-status behavior is not yet certified.
+- The 7.0 workflow manifest and CI do not certify the six completed hosted TEST checkout paths, verified account claim, authenticated two-tenant upload/private-PDF journey, notification delivery or real QuickBooks OAuth. Those remain external release gates.
+- No Production deployment, Production Supabase migration, LIVE Stripe object, price, tax setting or customer entitlement was changed.
