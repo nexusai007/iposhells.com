@@ -40,7 +40,6 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           node --input-type=module <<'NODE'
-          import { appendFileSync } from "node:fs";
           const base = new URL(process.env.PREVIEW_URL);
           if (base.protocol !== "https:") throw new Error("Preview URL must use HTTPS");
           const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
@@ -62,8 +61,7 @@ jobs:
           const protectedByVercel = !bypass && checkout.status === 401 &&
             (!webhookType.includes("application/json") || /authentication required|vercel.*protect/i.test(webhookBody));
           if (protectedByVercel) {
-            appendFileSync(process.env.GITHUB_OUTPUT, "blocked=true" + String.fromCharCode(10));
-            console.log(JSON.stringify({ guest_checkout: checkout.status, unsigned_webhook: webhook.status, result: "BLOCKED_BY_VERCEL_PROTECTION" }, null, 2));
+            throw new Error("Vercel protection blocked the release probe; runtime configuration remains unverified.");
           } else {
             if (checkout.status !== 400) throw new Error("Guest checkout configuration/input probe expected HTTP 400; received " + checkout.status);
             if (webhook.status !== 400) throw new Error("Unsigned webhook expected HTTP 400 (signature rejection); received " + webhook.status);
@@ -76,7 +74,7 @@ jobs:
           }
           NODE
       - name: Fail release if Preview configuration probes fail
-        if: always() && steps.preview.outcome == 'failure' && steps.preview.outputs.blocked != 'true'
+        if: always() && steps.preview.outcome == 'failure'
         run: exit 1
 
       - name: Generate and validate exact-commit release manifest
