@@ -15,9 +15,9 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-    const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
-    if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
-      return NextResponse.json({ error: "A valid checkout reference is required." }, { status: 400 });
+    const purchaseReference = typeof body?.purchaseReference === "string" ? body.purchaseReference : "";
+    if (!/^[0-9a-f-]{36}$/i.test(purchaseReference)) {
+      return NextResponse.json({ error: "A valid purchase reference is required." }, { status: 400 });
     }
 
     const secret = process.env.STRIPE_SECRET_KEY;
@@ -31,10 +31,11 @@ export async function POST(request: Request) {
 
     const { data: purchase, error: purchaseError } = await admin.from("pending_purchases")
       .select("purchase_reference,checkout_email,stripe_mode,status,stripe_checkout_session_id")
-      .eq("stripe_checkout_session_id", sessionId)
+      .eq("purchase_reference", purchaseReference)
       .maybeSingle();
     if (purchaseError) throw purchaseError;
-    if (!purchase || purchase.stripe_mode !== mode || purchase.stripe_checkout_session_id !== sessionId) {
+    const sessionId = purchase?.stripe_checkout_session_id || "";
+    if (!purchase || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId) || purchase.stripe_mode !== mode) {
       return NextResponse.json({ error: "The checkout could not be matched to an active RunAudit purchase." }, { status: 404 });
     }
     if (purchase.status === "paid" || purchase.status === "claimed") {
