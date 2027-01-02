@@ -54,6 +54,9 @@ jobs:
           const webhook = await fetch(new URL("/api/stripe/webhook", base), {
             method: "POST", headers, body: "{}", redirect: "manual"
           });
+          const database = await fetch(new URL("/api/internal/release-readiness", base), {
+            method: "GET", headers, redirect: "manual"
+          });
           const webhookType = webhook.headers.get("content-type") || "";
           const webhookBody = await webhook.text();
           const protectedByVercel = !bypass && checkout.status === 401 &&
@@ -64,7 +67,12 @@ jobs:
           } else {
             if (checkout.status !== 400) throw new Error("Guest checkout configuration/input probe expected HTTP 400; received " + checkout.status);
             if (webhook.status !== 400) throw new Error("Unsigned webhook expected HTTP 400 (signature rejection); received " + webhook.status);
-            console.log(JSON.stringify({ guest_checkout: checkout.status, unsigned_webhook: webhook.status, result: "PASS" }, null, 2));
+            if (database.status !== 200) throw new Error("Isolated TEST service-role database probe expected HTTP 200; received " + database.status);
+            const databaseResult = await database.json();
+            if (databaseResult.ok !== true || databaseResult.supabaseProjectRef !== "bylzhmpcsyexhibfzcmx" || databaseResult.serviceRoleDatabaseAccess !== "verified") {
+              throw new Error("Preview is not verified against the isolated TEST database.");
+            }
+            console.log(JSON.stringify({ guest_checkout: checkout.status, unsigned_webhook: webhook.status, database_service_role: database.status, supabase_project: databaseResult.supabaseProjectRef, result: "PASS" }, null, 2));
           }
           NODE
       - name: Fail release if Preview configuration probes fail
