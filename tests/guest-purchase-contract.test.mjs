@@ -91,14 +91,15 @@ const checkoutPage = read("../app/checkout/page.tsx");
 
 test("guest cancellation expires only the matching unpaid checkout and preserves completed payments", () => {
   assert.ok(guestCancel.includes('headers.get("origin")'));
-  assert.ok(guestCancel.includes("stripe.checkout.sessions.retrieve"));
+  assert.ok(guestCancel.includes("stripe.checkout.sessions.retrieve(sessionId)"));
+  assert.ok(guestCancel.includes('.eq("purchase_reference", purchaseReference)'));
   assert.ok(guestCancel.includes("session.client_reference_id !== purchase.purchase_reference"));
   assert.ok(guestCancel.includes("session.metadata?.guest_purchase_reference"));
   assert.ok(guestCancel.includes('session.status === "complete"'));
   assert.ok(guestCancel.includes("stripe.checkout.sessions.expire"));
   assert.ok(guestCancel.includes('.eq("status", "checkout_open")'));
   assert.ok(checkoutPage.includes("/api/stripe/guest-cancel"));
-  assert.ok(checkout.includes("session_id={CHECKOUT_SESSION_ID}"));
+  assert.ok(checkout.includes("purchase_reference=" + " + encodeURIComponent(reference)"));
 });
 
 test("abandoned Stripe Sessions are reconciled before the database retention window blocks package switching", () => {
