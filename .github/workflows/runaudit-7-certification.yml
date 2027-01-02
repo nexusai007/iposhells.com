@@ -35,7 +35,7 @@ jobs:
         env:
           RUN_AUDIT_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_AUDIT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
-          RUN_AUDIT_MIGRATION_VERSION: 20270101154527
+          RUN_AUDIT_MIGRATION_VERSION: 20270102132831
         run: node scripts/generate-release-manifest.mjs
       - name: Upload release evidence
         uses: actions/upload-artifact@v4
