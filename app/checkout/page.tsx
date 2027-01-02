@@ -34,21 +34,26 @@ export default function CheckoutPage() {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
       setCancellationReady(false);
-      fetch("/api/stripe/checkout/cancel", { method: "POST" })
+      const sessionId = params.get("session_id") || "";
+      if (!sessionId) {
+        setNotice("Your previous checkout reference was not returned. Do not pay again from another tab; refresh this page and resume the same package if it is still open.");
+        setCancellationReady(true);
+        setCancelling(false);
+        return;
+      }
+      fetch("/api/stripe/guest-cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId })
+      })
         .then(async response => {
           const data = await response.json();
-          if (response.status === 409) {
-            const recoveryResponse = await fetch("/api/stripe/checkout/reconcile", { method: "POST" });
-            const recovery = await recoveryResponse.json();
-            if (recoveryResponse.ok && recovery?.ok === true && recovery?.reconciled === true) {
-              window.location.replace("/dashboard/command-center");
-              return;
-            }
-            window.location.replace("/account?checkout=success");
+          if (response.status === 409 && data.code === "PURCHASE_CONFIRMATION_PENDING" && data.claimUrl) {
+            window.location.replace(data.claimUrl);
             return;
           }
-          if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed.");
-          setNotice("Checkout cancelled. No payment was taken. You can safely choose a package or try again.");
+          if (!response.ok) throw new Error(data.error || "Previous checkout could not be closed safely.");
+          setNotice("Checkout cancelled. No payment was taken. You can safely choose another package or billing interval.");
           setCancellationReady(true);
         })
         .catch(cause => setError(cause instanceof Error ? cause.message : "Previous checkout could not be closed."))
