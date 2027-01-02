@@ -87,25 +87,30 @@ export async function POST(request: Request) {
     if (existing?.status === "paid") {
       return NextResponse.json({ error: "A payment is already confirmed for this email. Create or sign in to the verified account for this email to claim it.", code: "PURCHASE_AWAITING_CLAIM", claimUrl: existing.stripe_checkout_session_id ? "/checkout/claim?session_id=" + encodeURIComponent(existing.stripe_checkout_session_id) : null }, { status: 409 });
     }
-    if (existing && (existing.package_id !== plan.id || existing.billing_interval !== interval)) {
-      return NextResponse.json({ error: "A purchase is already in progress for this email. Complete it or allow it to expire before selecting another package." }, { status: 409 });
-    }
-    if (existing && new Date(existing.expires_at).getTime() <= Date.now()) {
-      await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
-        .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
-      existing = null;
-    }
     if (existing?.stripe_checkout_session_id) {
       const previous = await stripe.checkout.sessions.retrieve(existing.stripe_checkout_session_id);
-      if (previous.status === "open" && previous.url) {
-        return NextResponse.json({ url: previous.url, resumed: true });
-      }
       if (previous.status === "complete") {
         return NextResponse.json({ error: "Payment is being verified. Do not submit another payment; continue to secure activation.", code: "PURCHASE_CONFIRMATION_PENDING", claimUrl: "/checkout/claim?session_id=" + encodeURIComponent(existing.stripe_checkout_session_id) }, { status: 409 });
       }
+      if (previous.status === "open" && previous.url) {
+        if (existing.package_id !== plan.id || existing.billing_interval !== interval) {
+          return NextResponse.json({ error: "A checkout is already open for this email. Return to that checkout and cancel it before choosing another package.", code: "CHECKOUT_ALREADY_OPEN" }, { status: 409 });
+        }
+        return NextResponse.json({ url: previous.url, resumed: true });
+      }
+      // Stripe's hosted Session expires after one hour. Reconcile that authoritative
+      // state before enforcing the longer database retention window, so abandoned
+      // checkouts do not lock an email out of package selection for 24 hours.
       await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
         .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
       existing = null;
+    } else if (existing && new Date(existing.expires_at).getTime() <= Date.now()) {
+      await admin.from("pending_purchases").update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("purchase_reference", existing.purchase_reference).in("status", ["created","checkout_open"]);
+      existing = null;
+    }
+    if (existing && (existing.package_id !== plan.id || existing.billing_interval !== interval)) {
+      return NextResponse.json({ error: "A purchase is already in progress for this email. Complete it or allow it to expire before selecting another package." }, { status: 409 });
     }
 
     const reference = existing?.purchase_reference || randomUUID();
@@ -144,7 +149,7 @@ export async function POST(request: Request) {
       line_items: [{ price: choice.priceId, quantity: 1 }],
       expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
       success_url: new URL("/checkout/claim?session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
-      cancel_url: new URL("/checkout?checkout=cancelled", siteUrl).toString(),
+      cancel_url: new URL("/checkout?checkout=cancelled&session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
       allow_promotion_codes: false,
       billing_address_collection: paymentLink.automatic_tax.enabled ? "required" : "auto",
       automatic_tax: { enabled: paymentLink.automatic_tax.enabled },
