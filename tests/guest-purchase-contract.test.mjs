@@ -99,7 +99,7 @@ test("guest cancellation expires only the matching unpaid checkout and preserves
   assert.ok(guestCancel.includes("stripe.checkout.sessions.expire"));
   assert.ok(guestCancel.includes('.eq("status", "checkout_open")'));
   assert.ok(checkoutPage.includes("/api/stripe/guest-cancel"));
-  assert.ok(checkout.includes("purchase_reference=" + " + encodeURIComponent(reference)"));
+  assert.ok(checkout.includes('purchase_reference=" + encodeURIComponent(reference)'));
 });
 
 test("abandoned Stripe Sessions are reconciled before the database retention window blocks package switching", () => {
