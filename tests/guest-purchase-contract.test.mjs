@@ -93,6 +93,7 @@ test("guest cancellation expires only the matching unpaid checkout and preserves
   assert.ok(guestCancel.includes('headers.get("origin")'));
   assert.ok(guestCancel.includes("stripe.checkout.sessions.retrieve(sessionId)"));
   assert.ok(guestCancel.includes('.eq("purchase_reference", purchaseReference)'));
+  assert.ok(guestCancel.includes("4[0-9a-f]{3}"));
   assert.ok(guestCancel.includes("session.client_reference_id !== purchase.purchase_reference"));
   assert.ok(guestCancel.includes("session.metadata?.guest_purchase_reference"));
   assert.ok(guestCancel.includes('session.status === "complete"'));
