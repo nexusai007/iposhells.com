@@ -85,3 +85,25 @@ test("guest checkout serializes concurrent purchases and resumes the same Sessio
   assert.match(route, /insertError\.code === "23505"/);
   assert.match(route, /purchase is already in progress/i);
 });
+
+const guestCancel = read("../app/api/stripe/guest-cancel/route.ts");
+test("guest cancellation expires only the matching unpaid checkout and preserves completed payments", () => {
+  assert.match(guestCancel, /headers\.get\("origin"\)/);
+  assert.match(guestCancel, /stripe\.checkout\.sessions\.retrieve/);
+  assert.match(guestCancel, /session\.client_reference_id !== purchase\.purchase_reference/);
+  assert.match(guestCancel, /session\.metadata\?\.guest_purchase_reference/);
+  assert.match(guestCancel, /session\.status === "complete"/);
+  assert.match(guestCancel, /stripe\.checkout\.sessions\.expire/);
+  assert.match(guestCancel, /\.eq\("status", "checkout_open"\)/);
+  assert.match(page, /api\/stripe\/guest-cancel/);
+  assert.match(checkout, /session_id=\{CHECKOUT_SESSION_ID\}/);
+});
+
+test("abandoned Stripe Sessions are reconciled before the database retention window blocks package switching", () => {
+  const retrieve = route.indexOf("stripe.checkout.sessions.retrieve(existing.stripe_checkout_session_id)");
+  const packageMismatch = route.indexOf("existing.package_id !== plan.id");
+  assert.ok(retrieve >= 0 && packageMismatch > retrieve);
+  assert.match(route, /previous\.status === "open"/);
+  assert.match(route, /previous\.status === "complete"/);
+  assert.match(route, /Stripe's hosted Session expires after one hour/);
+});
