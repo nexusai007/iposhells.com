@@ -34,9 +34,9 @@ export default function CheckoutPage() {
       setNotice("Closing the previous Stripe checkout safely…");
       setCancelling(true);
       setCancellationReady(false);
-      const sessionId = params.get("session_id") || "";
-      if (!sessionId) {
-        setNotice("Your previous checkout reference was not returned. Do not pay again from another tab; refresh this page and resume the same package if it is still open.");
+      const purchaseReference = params.get("purchase_reference") || "";
+      if (!purchaseReference) {
+        setNotice("Your previous purchase reference was not returned. Do not pay again from another tab; refresh this page and resume the same package if it is still open.");
         setCancellationReady(true);
         setCancelling(false);
         return;
@@ -44,7 +44,7 @@ export default function CheckoutPage() {
       fetch("/api/stripe/guest-cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId })
+        body: JSON.stringify({ purchaseReference })
       })
         .then(async response => {
           const data = await response.json();
