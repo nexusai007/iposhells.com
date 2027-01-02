@@ -1,7 +1,7 @@
 # RunAudit 7.0 — Build Package 1 Engineering Contract
 
-Status: implementation workstream opened; charter frozen.
-Base: RunAudit 6.0 head `423e7c6a063b5446064d7215da7c018203a5588d`.
+Status: Build Package 1 implementation is present on PR #63; release certification remains evidence-gated.
+Base: exact PR #63 base branch head at the current review snapshot: `159fa367b0bef86a749b243812b2e92731c733f1` (RunAudit 6.0 branch).
 Scope: visitor-first acquisition and activation, tenant-scoped evidence API contract, and the stage-adaptive 10-second dashboard.
 
 This document translates the approved January 2027 RunAudit 7.0 charter into buildable acceptance criteria. It does not claim that any capability is implemented or certified.
