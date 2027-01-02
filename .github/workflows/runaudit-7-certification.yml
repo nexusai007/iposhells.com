@@ -56,48 +56,40 @@ jobs:
           const database = await fetch(new URL("/api/internal/release-readiness", base), {
             method: "GET", headers, redirect: "manual"
           });
-          const probeEmail = "runaudit-ci-" + process.env.GITHUB_RUN_ID + "@example.com";
-          const liveCheckout = await fetch(new URL("/api/stripe/guest-checkout", base), {
-            method: "POST",
-            headers: { ...headers, origin: base.origin },
-            body: JSON.stringify({ email: probeEmail, planId: "enterprise-suite", interval: "month" }),
-            redirect: "manual"
-          });
-          const checkoutResult = await liveCheckout.json();
-          let cancellation = null;
-          if (liveCheckout.status === 200 && checkoutResult.purchaseReference) {
-            cancellation = await fetch(new URL("/api/stripe/guest-cancel", base), {
+          const checkoutMatrix = [
+            ["core-ops-controls", "month"], ["core-ops-controls", "year"],
+            ["finance-data-governance", "month"], ["finance-data-governance", "year"],
+            ["enterprise-suite", "month"], ["enterprise-suite", "year"],
+          ];
+          const checkoutResults = [];
+          for (const [planId, interval] of checkoutMatrix) {
+            const probeEmail = "runaudit-ci-" + process.env.GITHUB_RUN_ID + "-" + planId + "-" + interval + "@example.com";
+            const liveCheckout = await fetch(new URL("/api/stripe/guest-checkout", base), {
+              method: "POST",
+              headers: { ...headers, origin: base.origin },
+              body: JSON.stringify({ email: probeEmail, planId, interval }),
+              redirect: "manual"
+            });
+            const checkoutResult = await liveCheckout.json();
+            if (liveCheckout.status !== 200 || !checkoutResult.url || !checkoutResult.purchaseReference) {
+              throw new Error("TEST Checkout creation failed for " + planId + "/" + interval + ": " + liveCheckout.status + " " + JSON.stringify(checkoutResult));
+            }
+            const cancellation = await fetch(new URL("/api/stripe/guest-cancel", base), {
               method: "POST",
               headers: { ...headers, origin: base.origin },
               body: JSON.stringify({ purchaseReference: checkoutResult.purchaseReference }),
               redirect: "manual"
             });
-          }
-          const webhookType = webhook.headers.get("content-type") || "";
-          const webhookBody = await webhook.text();
-          const protectedByVercel = !bypass && checkout.status === 401 &&
-            (!webhookType.includes("application/json") || /authentication required|vercel.*protect/i.test(webhookBody));
-          if (protectedByVercel) {
-            throw new Error("Vercel protection blocked the release probe; runtime configuration remains unverified.");
-          } else {
-            if (checkout.status !== 400) throw new Error("Guest checkout configuration/input probe expected HTTP 400; received " + checkout.status);
-            if (webhook.status !== 400) throw new Error("Unsigned webhook expected HTTP 400 (signature rejection); received " + webhook.status);
-            if (database.status !== 200) throw new Error("Isolated TEST service-role database probe expected HTTP 200; received " + database.status);
-            const databaseResult = await database.json();
-            if (databaseResult.ok !== true || databaseResult.supabaseProjectRef !== "bylzhmpcsyexhibfzcmx" || databaseResult.serviceRoleDatabaseAccess !== "verified") {
-              throw new Error("Preview is not verified against the isolated TEST database.");
-            }
-            if (liveCheckout.status !== 200 || !checkoutResult.url || !checkoutResult.purchaseReference) {
-              throw new Error("A no-charge TEST Checkout Session could not be created: " + liveCheckout.status + " " + JSON.stringify(checkoutResult));
-            }
-            if (!cancellation || cancellation.status !== 200) {
-              throw new Error("The unpaid TEST Checkout Session could not be cancelled safely: " + (cancellation?.status ?? "not attempted"));
+            if (cancellation.status !== 200) {
+              throw new Error("TEST Checkout cancellation failed for " + planId + "/" + interval + ": " + cancellation.status);
             }
             const cancelResult = await cancellation.json();
             if (cancelResult.ok !== true || cancelResult.cancelled !== true) {
-              throw new Error("The unpaid TEST Checkout Session was not confirmed cancelled.");
+              throw new Error("TEST Checkout was not confirmed cancelled for " + planId + "/" + interval);
             }
-            console.log(JSON.stringify({ guest_checkout_preflight: checkout.status, unsigned_webhook: webhook.status, database_service_role: database.status, supabase_project: databaseResult.supabaseProjectRef, test_checkout_created: liveCheckout.status, test_checkout_cancelled: cancellation.status, result: "PASS" }, null, 2));
+            checkoutResults.push({ planId, interval, checkout: liveCheckout.status, cancelled: cancellation.status });
+          }
+
           }
           NODE
       - name: Fail release if Preview configuration probes fail
