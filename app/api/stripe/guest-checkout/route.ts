@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       line_items: [{ price: choice.priceId, quantity: 1 }],
       expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
       success_url: new URL("/checkout/claim?session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
-      cancel_url: new URL("/checkout?checkout=cancelled&session_id={CHECKOUT_SESSION_ID}", siteUrl).toString(),
+      cancel_url: new URL("/checkout?checkout=cancelled&purchase_reference=" + encodeURIComponent(reference), siteUrl).toString(),
       allow_promotion_codes: false,
       billing_address_collection: paymentLink.automatic_tax.enabled ? "required" : "auto",
       automatic_tax: { enabled: paymentLink.automatic_tax.enabled },
