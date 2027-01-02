@@ -120,3 +120,13 @@ test("a Stripe-confirmed paid guest purchase does not expire before verified acc
   assert.ok(paidClaimExpiryFix.includes("for update"));
   assert.ok(paidClaimExpiryFix.includes("grant execute on function public.claim_run_audit_guest_purchase"));
 });
+
+const readinessProbe = read("../app/api/internal/release-readiness/route.ts");
+test("Preview release-readiness probe is isolated, read-only and verifies the expected TEST service-role binding", () => {
+  assert.ok(readinessProbe.includes('process.env.VERCEL_ENV !== "preview"'));
+  assert.ok(readinessProbe.includes('const expectedProjectRef = "bylzhmpcsyexhibfzcmx"'));
+  assert.ok(readinessProbe.includes("createSupabaseAdminClient"));
+  assert.ok(readinessProbe.includes('from("pending_purchases").select("id", { head: true, count: "exact" })'));
+  assert.ok(readinessProbe.includes('serviceRoleDatabaseAccess: "verified"'));
+  assert.ok(!readinessProbe.includes("SUPABASE_SERVICE_ROLE_KEY:"));
+});
