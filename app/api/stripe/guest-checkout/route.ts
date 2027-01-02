@@ -96,7 +96,7 @@ export async function POST(request: Request) {
         if (existing.package_id !== plan.id || existing.billing_interval !== interval) {
           return NextResponse.json({ error: "A checkout is already open for this email. Return to that checkout and cancel it before choosing another package.", code: "CHECKOUT_ALREADY_OPEN" }, { status: 409 });
         }
-        return NextResponse.json({ url: previous.url, resumed: true });
+        return NextResponse.json({ url: previous.url, resumed: true, purchaseReference: existing.purchase_reference });
       }
       // Stripe's hosted Session expires after one hour. Reconcile that authoritative
       // state before enforcing the longer database retention window, so abandoned
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
       .in("status", ["created","checkout_open"])
       .or("stripe_checkout_session_id.is.null,stripe_checkout_session_id.eq." + session.id);
     if (updateError) throw updateError;
-    return NextResponse.json({ url: session.url });
+    return NextResponse.json({ url: session.url, purchaseReference: reference });
   } catch (error) {
     console.error("RunAudit guest checkout initiation failed", {
       message: error instanceof Error ? error.message : "Unknown error"
