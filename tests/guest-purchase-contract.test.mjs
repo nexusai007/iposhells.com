@@ -131,3 +131,8 @@ test("Preview release-readiness probe is isolated, read-only and verifies the ex
   assert.ok(readinessProbe.includes('serviceRoleDatabaseAccess: "verified"'));
   assert.ok(!readinessProbe.includes("SUPABASE_SERVICE_ROLE_KEY:"));
 });
+
+test("guest checkout returns only its opaque purchase reference for safe cancellation", () => {
+  assert.ok(checkout.includes("purchaseReference: existing.purchase_reference"));
+  assert.ok(checkout.includes("purchaseReference: reference"));
+});
