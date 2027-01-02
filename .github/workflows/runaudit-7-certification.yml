@@ -59,7 +59,7 @@ jobs:
           const protectedByVercel = !bypass && checkout.status === 401 &&
             (!webhookType.includes("application/json") || /authentication required|vercel.*protect/i.test(webhookBody));
           if (protectedByVercel) {
-            appendFileSync(process.env.GITHUB_OUTPUT, "blocked=true\\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "blocked=true" + String.fromCharCode(10));
             console.log(JSON.stringify({ guest_checkout: checkout.status, unsigned_webhook: webhook.status, result: "BLOCKED_BY_VERCEL_PROTECTION" }, null, 2));
           } else {
             if (checkout.status !== 400) throw new Error("Guest checkout configuration/input probe expected HTTP 400; received " + checkout.status);
