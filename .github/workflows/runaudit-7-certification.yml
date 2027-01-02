@@ -56,6 +56,13 @@ jobs:
           const database = await fetch(new URL("/api/internal/release-readiness", base), {
             method: "GET", headers, redirect: "manual"
           });
+          if (checkout.status !== 400) throw new Error("Guest checkout config/input preflight expected HTTP 400; received " + checkout.status);
+          if (webhook.status !== 400) throw new Error("Unsigned webhook expected HTTP 400; received " + webhook.status);
+          if (database.status !== 200) throw new Error("Isolated TEST service-role database probe expected HTTP 200; received " + database.status);
+          const databaseResult = await database.json();
+          if (databaseResult.ok !== true || databaseResult.supabaseProjectRef !== "bylzhmpcsyexhibfzcmx" || databaseResult.serviceRoleDatabaseAccess !== "verified") {
+            throw new Error("Preview is not verified against the isolated TEST database.");
+          }
           const checkoutMatrix = [
             ["core-ops-controls", "month"], ["core-ops-controls", "year"],
             ["finance-data-governance", "month"], ["finance-data-governance", "year"],
@@ -89,8 +96,14 @@ jobs:
             }
             checkoutResults.push({ planId, interval, checkout: liveCheckout.status, cancelled: cancellation.status });
           }
-
-          }
+          console.log(JSON.stringify({
+            guest_checkout_preflight: checkout.status,
+            unsigned_webhook: webhook.status,
+            database_service_role: database.status,
+            supabase_project: databaseResult.supabaseProjectRef,
+            no_charge_checkout_matrix: checkoutResults,
+            result: "PASS"
+          }, null, 2));
           NODE
       - name: Fail release if Preview configuration probes fail
         if: always() && steps.preview.outcome == 'failure'
